@@ -1,0 +1,22 @@
+{
+  "background_color": "#eceef0",
+  "description": "مصمم مطابخ ألوميتال ثلاثي الأبعاد: تصميم الوحدات، جدول التقطيع، وعرض سعر للعميل. المشاريع محفوظة على الجهاز نفسه.",
+  "dir": "rtl",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "./icon.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "id": "./",
+  "lang": "ar",
+  "name": "مصمم مطابخ ألوميتال 3D",
+  "orientation": "any",
+  "scope": "./",
+  "short_name": "مطابخ ألوميتال",
+  "start_url": "./",
+  "theme_color": "#e85d26"
+}
