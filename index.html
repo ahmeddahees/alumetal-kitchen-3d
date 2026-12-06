@@ -102,7 +102,11 @@ input[type="checkbox"]{width:20px;height:20px;min-height:20px;accent-color:var(-
 .cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
 @media (min-width:640px){.cat-grid{grid-template-columns:repeat(3,1fr)}}
 @media (min-width:1024px){.cat-grid{grid-template-columns:repeat(4,1fr)}}
-.cat-btn{min-height:46px;text-align:start;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text);padding:7px 10px}
+.cat-btn{min-height:46px;text-align:start;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text);padding:7px 10px;display:flex;gap:8px;align-items:center}
+.u-thumb{flex:0 0 auto;width:56px;height:44px;border:1px solid var(--border);border-radius:6px;background:#f4f6f8;overflow:hidden}
+.u-thumb svg{display:block;width:100%;height:100%}
+.unit-list li{display:flex;gap:6px;align-items:center}
+.unit-list li>button:first-child{flex:1;display:flex;gap:8px;align-items:center}
 .cat-btn b{display:block;font-size:14px}
 .cat-btn span{display:block;font-size:12px;color:var(--dim)}
 
@@ -201,6 +205,7 @@ main{padding-bottom:40px}
         <button type="button" class="vbtn" id="btnDoors" aria-pressed="false">فتح الضلف</button>
         <button type="button" class="vbtn" id="btnDrag" aria-pressed="false">سحب مغناطيسي</button>
         <button type="button" class="vbtn" id="btnDelSel">حذف المختارة</button>
+        <button type="button" class="vbtn" id="btnExportImg">تصدير صورة 3D</button>
         <span class="vchip hidden" id="selChip"></span>
       </div>
       <p class="vempty hidden" id="emptyHint">الغرفة فاضية — اختار الحائط وضيف أول وحدة من المكتبة تحت، وهتظهر هنا فورًا في الـ 3D.</p>
@@ -572,6 +577,32 @@ var PRICE_FIELDS = [
 ];
 
 var WALLS = [ {id:"back",name:"الحائط الخلفي"}, {id:"left",name:"الحائط الأيسر"}, {id:"right",name:"الحائط الأيمن"} ];
+function unitThumb(w, h, d, doors, drawers, style, extra){
+  var W = 56, H = 44, pad = 3;
+  var bh = Math.max(14, Math.min(38, Math.round(10 + (h / 2100) * 30)));
+  var y = Math.round((H - bh) / 2);
+  var bw = Math.min(50, Math.round(20 + (w / 1200) * 28));
+  var x = Math.round((W - bw) / 2);
+  var fill = style === "glass" ? "#bcd8e8" : "#dfe5ea";
+  var out = '<svg viewBox="0 0 56 44" xmlns="http://www.w3.org/2000/svg"><rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + bh + '" fill="' + fill + '" stroke="#333" stroke-width="1.2"/>';
+  var i, dw = doors > 0 ? bw / doors : 0;
+  for (i = 1; i < doors; i++){ var lx = x + Math.round(dw * i); out += '<line x1="' + lx + '" y1="' + y + '" x2="' + lx + '" y2="' + (y + bh) + '" stroke="#333" stroke-width="0.8"/>'; }
+  if (drawers > 0){ var dh = Math.round(bh / 3); for (i = 1; i <= drawers; i++){ var ly = y + dh * i; out += '<line x1="' + x + '" y1="' + ly + '" x2="' + (x + bw) + '" y2="' + ly + '" stroke="#333" stroke-width="0.8"/>'; } }
+  if (extra === "sink"){ out += '<ellipse cx="' + (x + bw / 2) + '" cy="' + (y + 6) + '" rx="' + Math.round(bw / 3) + '" ry="4" fill="#fff" stroke="#333" stroke-width="0.8"/>'; }
+  if (extra === "stove"){ out += '<circle cx="' + (x + bw / 3) + '" cy="' + (y + 6) + '" r="3" fill="none" stroke="#333" stroke-width="0.8"/><circle cx="' + (x + 2 * bw / 3) + '" cy="' + (y + 6) + '" r="3" fill="none" stroke="#333" stroke-width="0.8"/>'; }
+  if (extra === "dishrack"){ for (i = 0; i < 4; i++){ var px = x + 6 + i * Math.round((bw - 12) / 3); out += '<line x1="' + px + '" y1="' + (y + 6) + '" x2="' + px + '" y2="' + (y + bh - 6) + '" stroke="#333" stroke-width="0.8"/>'; } }
+  if (extra === "cornerL"){ out += '<rect x="' + (x + bw - 6) + '" y="' + (y + bh - 8) + '" width="10" height="8" fill="' + fill + '" stroke="#333" stroke-width="1"/>'; }
+  return out + '</svg>';
+}
+function thumbForType(t){
+  var extra = t.sink ? "sink" : t.stove ? "stove" : t.dishRack ? "dishrack" : t.cornerL ? "cornerL" : "";
+  return unitThumb(t.defW, t.defH, t.defD, t.doors, t.drawers, t.doorStyle, extra);
+}
+function thumbForUnit(u){
+  var t = unitType(u.type);
+  var extra = unitSink(u) ? "sink" : unitStove(u) ? "stove" : unitDishRack(u) ? "dishrack" : u.cornerL ? "cornerL" : "";
+  return unitThumb(u.width, u.height, u.depth, u.doors, u.drawers, u.doorStyle, extra);
+}
 function wallName(id){ for (var i=0;i<WALLS.length;i++) if (WALLS[i].id===id) return WALLS[i].name; return id; }
 var ROOM_PRESETS = [
   { name:"٣٠٠ × ٢٥٠ سم", width:3000, depth:2500 }, { name:"٣٦٠ × ٣٠٠ سم", width:3600, depth:3000 },
@@ -1059,7 +1090,7 @@ function buildStaticSections(){
       var b = document.createElement("button");
       b.type = "button"; b.className = "cat-btn";
       b.setAttribute("aria-label", "إضافة " + t.name);
-      b.innerHTML = "<b>" + esc(t.name) + "</b><span class='tabnums'>" + cm(t.defW) + "×" + cm(t.defH) + "×" + cm(t.defD) + " سم</span>";
+      b.innerHTML = "<span class='u-thumb'>" + thumbForType(t) + "</span><span><b>" + esc(t.name) + "</b><br><span class='tabnums'>" + cm(t.defW) + "×" + cm(t.defH) + "×" + cm(t.defD) + " سم</span></span>";
       b.addEventListener("click", function(){ addUnit(t.id); });
       grid.appendChild(b);
     });
@@ -1167,8 +1198,8 @@ function renderDesign(){
     var b = document.createElement("button");
     b.type = "button";
     b.setAttribute("aria-pressed", state.selectedId === u.id ? "true" : "false");
-    b.innerHTML = "<span class='u-name'>" + esc(unitLabel(u)) + "</span><span class='u-meta tabnums'>" +
-      cm(u.width) + "×" + cm(u.height) + "×" + cm(u.depth) + " سم — على بُعد " + cm(u.offset) + " سم</span>";
+    b.innerHTML = "<span class='u-thumb'>" + thumbForUnit(u) + "</span><span><span class='u-name'>" + esc(unitLabel(u)) + "</span><br><span class='u-meta tabnums'>" +
+      cm(u.width) + "×" + cm(u.height) + "×" + cm(u.depth) + " سم — على بُعد " + cm(u.offset) + " سم</span></span>";
     b.addEventListener("click", function(){ state.selectedId = u.id; afterChange(false); });
     li.appendChild(b);
     var del = document.createElement("button"); del.type = "button"; del.className = "btn sm danger-o"; del.textContent = "✕ حذف";
@@ -1413,7 +1444,8 @@ var GL3D = (function(){
   if (!window.THREE || !THREE.OrbitControls || !mount) return null;
   var renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.domElement.style.touchAction = "none";
   } catch (e) {
     $("glFail").classList.remove("hidden");
     return null;
@@ -1920,7 +1952,8 @@ var GL3D = (function(){
     if (!id) return;
     var u = findUnit(id); if (!u) return;
     var pt = floorPoint(e); if (!pt) return;
-    drag = { id: id, wall: u.wall, grab: alongWall(pt, u) - u.offset, moved: false, offset: u.offset };
+    drag = { id: id, wall: u.wall, grab: alongWall(pt, u) - u.offset, moved: false, offset: u.offset, targetOffset: u.offset, targetWall: u.wall };
+    renderer.domElement.style.cursor = "grabbing";
     controls.enabled = false;
     state.selectedId = id;
     try { renderer.domElement.setPointerCapture(e.pointerId); } catch(err) {}
@@ -1942,22 +1975,21 @@ var GL3D = (function(){
     var tmp = {}; for (var k2 in u) tmp[k2] = u[k2]; tmp.wall = drag.wall;
     var raw = alongWall(pt, tmp) - drag.grab;
     var v = clampOffset(tmp, raw);
-    if (Math.abs(v - drag.offset) > 0 || tmp.wall !== u.wall) drag.moved = true;
-    drag.offset = v;
-    tmp.offset = v;
-    var grp = findGroup(drag.id);
-    if (grp){ positionUnitGroup(grp, tmp); if (selectedHelper) selectedHelper.update(); }
-    showMagnet(tmp, v);
-    var chip = document.getElementById("selChip");
-    if (chip){ chip.classList.remove("hidden"); chip.textContent = unitLabel(u) + " — مغناطيس ماسك في حيطة " + wallAr(tmp.wall) + " — " + (v / 10) + " سم من بداية الحيطة"; }
+    if (Math.abs(v - drag.targetOffset) > 0 || tmp.wall !== drag.targetWall) drag.moved = true;
+    drag.targetOffset = v; drag.targetWall = tmp.wall;
   });
   renderer.domElement.addEventListener("pointerup", function(e){
     if (drag){
       var d = drag; drag = null; controls.enabled = true; magnetHelper.visible = false;
+      renderer.domElement.style.cursor = "";
       if (d.moved){
         var u2 = findUnit(d.id);
-        if (u2 && (u2.offset !== d.offset || u2.wall !== d.wall)) patchUnit(d.id, { offset: d.offset, wall: d.wall });
-        else afterChange();
+        if (u2){
+          var snap = {}; for (var k3 in u2) snap[k3] = u2[k3]; snap.wall = d.targetWall;
+          var finalOff = clampOffset(snap, d.offset);
+          if (u2.offset !== finalOff || u2.wall !== d.targetWall) patchUnit(d.id, { offset: finalOff, wall: d.targetWall });
+          else afterChange();
+        } else afterChange();
       }
       return;
     }
@@ -1967,13 +1999,28 @@ var GL3D = (function(){
     afterChange(false);
     if (window.GL3D) GL3D.rebuild(state.data, state.selectedId);
   });
-  renderer.domElement.addEventListener("pointercancel", function(){ if (drag){ drag = null; controls.enabled = true; magnetHelper.visible = false; } });
+  renderer.domElement.addEventListener("pointercancel", function(){ if (drag){ drag = null; controls.enabled = true; magnetHelper.visible = false; renderer.domElement.style.cursor = ""; } });
   resize();
   if (window.ResizeObserver) new ResizeObserver(resize).observe(mount);
   window.addEventListener("resize", resize);
   (function loop(){
     requestAnimationFrame(loop);
     try {
+      if (drag && lastData){
+        var du = findUnit(drag.id);
+        if (du){
+          var diff = drag.targetOffset - drag.offset;
+          drag.offset += diff * 0.35;
+          if (Math.abs(diff) < 1) drag.offset = drag.targetOffset;
+          drag.wall = drag.targetWall;
+          var dt = {}; for (var k4 in du) dt[k4] = du[k4]; dt.wall = drag.wall; dt.offset = Math.round(drag.offset);
+          var dgrp = findGroup(drag.id);
+          if (dgrp){ positionUnitGroup(dgrp, dt); if (selectedHelper) selectedHelper.update(); }
+          showMagnet(dt, Math.round(drag.offset));
+          var dchip = document.getElementById("selChip");
+          if (dchip){ dchip.classList.remove("hidden"); dchip.textContent = unitLabel(du) + " — مغناطيس ماسك في حيطة " + wallAr(dt.wall) + " — " + (Math.round(drag.offset) / 10) + " سم من بداية الحيطة"; }
+        }
+      }
       var target = state.doorsOpen ? 1 : 0;
       openAmount += (target - openAmount) * 0.12;
       doors.forEach(function(d){ d.group.rotation.y = openAmount * d.dir * 1.85; });
@@ -1982,7 +2029,16 @@ var GL3D = (function(){
       renderer.render(scene, camera);
     } catch (e) { /* keep the loop alive on transient errors */ }
   })();
-  return { rebuild: rebuild, resize: resize, setView: setView, setDragMode: setDragMode };
+  function exportImage(){
+    try {
+      renderer.render(scene, camera);
+      var url = renderer.domElement.toDataURL("image/png");
+      var a = document.createElement("a"); a.href = url; a.download = "kitchen-3d.png";
+      document.body.appendChild(a); a.click(); a.remove();
+      return true;
+    } catch (e) { return false; }
+  }
+  return { rebuild: rebuild, resize: resize, setView: setView, setDragMode: setDragMode, exportImage: exportImage };
 })();
 
 // ---------------- GitHub package downloads ----------------
@@ -2143,6 +2199,10 @@ function wire(){
     var w = $("colWall").value, off = Number($("colOffset").value || 0) * 10, wd = Number($("colWidth").value || 40) * 10, dp = Number($("colDepth").value || 20) * 10;
     addColumn(w, off, wd, dp);
     setStatus("اتضاف العمود على " + wallName(w), "ok");
+  });
+  $("btnExportImg").addEventListener("click", function(){
+    if (window.GL3D && GL3D.exportImage()) setStatus("اتحفظت صورة التصميم 3D على جهازك (kitchen-3d.png)", "ok");
+    else setStatus("تعذّر تصدير الصورة — جرّب تاني بعد ما يظهر الـ 3D", "err");
   });
   $("btnDelSel").addEventListener("click", function(){
     var u = selectedUnit();
