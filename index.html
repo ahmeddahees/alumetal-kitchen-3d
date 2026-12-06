@@ -199,6 +199,7 @@ main{padding-bottom:40px}
         <button type="button" class="vbtn" id="viewFront">واجهة</button>
         <button type="button" class="vbtn" id="viewTop">من أعلى</button>
         <button type="button" class="vbtn" id="btnDoors" aria-pressed="false">فتح الضلف</button>
+        <button type="button" class="vbtn" id="btnDrag" aria-pressed="false">سحب الوحدات</button>
         <span class="vchip hidden" id="selChip"></span>
       </div>
       <p class="vempty hidden" id="emptyHint">الغرفة فاضية — اختار الحائط وضيف أول وحدة من المكتبة تحت، وهتظهر هنا فورًا في الـ 3D.</p>
@@ -448,7 +449,17 @@ var UNIT_TYPES = [
   { id:"wall-open", name:"علوية أرفف مفتوحة", kind:"wall", defW:600, defH:720, defD:320, doors:0, drawers:0, shelves:3, doorStyle:"solid" },
   { id:"wall-hood", name:"علوية شفاط قصيرة", kind:"wall", defW:900, defH:450, defD:320, doors:2, drawers:0, shelves:1, doorStyle:"solid" },
   { id:"tall-store", name:"طويلة مخزن", kind:"tall", defW:600, defH:2100, defD:560, doors:2, drawers:0, shelves:4, doorStyle:"solid" },
-  { id:"tall-oven", name:"طويلة فرن وميكروويف", kind:"tall", defW:600, defH:2100, defD:560, doors:1, drawers:1, shelves:1, doorStyle:"solid" }
+  { id:"tall-oven", name:"طويلة فرن وميكروويف", kind:"tall", defW:600, defH:2100, defD:560, doors:1, drawers:1, shelves:1, doorStyle:"solid" },
+  { id:"base-3d", name:"سفلية 3 ضلف", kind:"base", defW:1200, defH:860, defD:560, doors:3, drawers:0, shelves:1, doorStyle:"solid" },
+  { id:"base-drawers4", name:"سفلية أدراج 4", kind:"base", defW:450, defH:860, defD:560, doors:0, drawers:4, shelves:0, doorStyle:"solid" },
+  { id:"base-dish", name:"وحدة غسالة أطباق", kind:"base", defW:600, defH:860, defD:560, doors:1, drawers:0, shelves:0, doorStyle:"solid" },
+  { id:"base-glass", name:"سفلية زجاج", kind:"base", defW:800, defH:860, defD:560, doors:2, drawers:0, shelves:1, doorStyle:"glass" },
+  { id:"wall-corner", name:"علوية ركن", kind:"wall", defW:600, defH:720, defD:320, doors:1, drawers:0, shelves:2, doorStyle:"solid" },
+  { id:"wall-micro", name:"علوية ميكروويف مفتوحة", kind:"wall", defW:600, defH:720, defD:320, doors:0, drawers:0, shelves:1, doorStyle:"solid" },
+  { id:"wall-3d", name:"علوية 3 ضلف", kind:"wall", defW:1200, defH:720, defD:320, doors:3, drawers:0, shelves:2, doorStyle:"solid" },
+  { id:"wall-tall", name:"علوية عالية", kind:"wall", defW:600, defH:900, defD:320, doors:2, drawers:0, shelves:2, doorStyle:"solid" },
+  { id:"tall-fridge", name:"طويلة ثلاجة", kind:"tall", defW:700, defH:2100, defD:650, doors:1, drawers:0, shelves:2, doorStyle:"solid" },
+  { id:"tall-pantry", name:"طويلة مخزن بأدراج", kind:"tall", defW:800, defH:2100, defD:560, doors:2, drawers:2, shelves:3, doorStyle:"solid" }
 ];
 function unitType(id){ for (var i=0;i<UNIT_TYPES.length;i++) if (UNIT_TYPES[i].id===id) return UNIT_TYPES[i]; return UNIT_TYPES[0]; }
 function unitLabel(u){ var c=(u.customName||"").trim(); return c || unitType(u.type).name; }
@@ -678,6 +689,7 @@ var state = {
   selectedId: null,
   activeWall: "back",
   doorsOpen: false,
+  dragMode: false,
   prices: (function(){ var p = lsGet(LS_PRICES, null); var out = {}; for (var k in DEFAULT_PRICES) out[k] = DEFAULT_PRICES[k]; if (p) for (var k2 in DEFAULT_PRICES) if (typeof p[k2] === "number") out[k2] = p[k2]; return out; })(),
   confirmDelete: false
 };
@@ -1224,6 +1236,54 @@ var GL3D = (function(){
   var unitsGroup = new THREE.Group();
   scene.add(unitsGroup);
   var doors = [], drawers = [], openAmount = 0, selectedHelper = null;
+  var dragMode = false, drag = null, lastData = null;
+  function makeLabel(text){
+    var c = document.createElement("canvas"); c.width = 512; c.height = 128;
+    var g = c.getContext("2d");
+    g.fillStyle = "rgba(20,22,26,0.85)"; g.fillRect(0, 16, 512, 96);
+    g.strokeStyle = "#e85d26"; g.lineWidth = 6; g.strokeRect(3, 19, 506, 90);
+    g.fillStyle = "#ffffff"; g.font = "bold 52px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(text, 256, 66);
+    var tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+    sp.scale.set(0.7, 0.175, 1); sp.renderOrder = 10;
+    return sp;
+  }
+  function positionUnitGroup(grp, u){
+    var W = u.width * S, D = u.depth * S;
+    var RW = lastData.room.width * S, RD = lastData.room.depth * S;
+    var mountY = unitKind(u) === "wall" ? 1.45 : 0;
+    grp.rotation.y = 0;
+    if (u.wall === "back"){ grp.position.set(u.offset * S + W / 2, mountY, D / 2); }
+    else if (u.wall === "left"){ grp.rotation.y = Math.PI / 2; grp.position.set(D / 2, mountY, u.offset * S + W / 2); }
+    else { grp.rotation.y = -Math.PI / 2; grp.position.set(RW - D / 2, mountY, RD - (u.offset * S + W / 2)); }
+  }
+  function setDragMode(v){ dragMode = !!v; if (!dragMode && drag){ drag = null; controls.enabled = true; } }
+  function alongWall(pt, u){
+    var RD = lastData.room.depth * S;
+    if (u.wall === "back") return pt.x * 1000;
+    if (u.wall === "left") return pt.z * 1000;
+    return RD * 1000 - pt.z * 1000;
+  }
+  function clampOffset(u, raw){
+    var maxOff = Math.max(0, wallLength(lastData, u.wall) - u.width);
+    var v = Math.max(0, Math.min(maxOff, Math.round(raw / 10) * 10));
+    var edges = [0, maxOff];
+    lastData.units.forEach(function(o){
+      if (o.id === u.id || o.wall !== u.wall || unitKind(o) !== unitKind(u)) return;
+      edges.push(o.offset, o.offset + o.width);
+    });
+    edges.forEach(function(e){ if (Math.abs(v - e) <= 20) v = e; if (Math.abs(v + u.width - e) <= 20) v = e - u.width; });
+    v = Math.max(0, Math.min(maxOff, v));
+    var sibs = lastData.units.filter(function(o){ return o.id !== u.id && o.wall === u.wall && unitKind(o) === unitKind(u); })
+      .sort(function(a,b){ return a.offset - b.offset; });
+    sibs.forEach(function(o){
+      if (v < o.offset + o.width && v + u.width > o.offset){
+        v = (v + u.width / 2 < o.offset + o.width / 2) ? o.offset - u.width : o.offset + o.width;
+      }
+    });
+    return Math.max(0, Math.min(maxOff, v));
+  }
 
   function mat(hex, metalness, roughness){
     return new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), metalness: metalness, roughness: roughness });
@@ -1411,6 +1471,7 @@ var GL3D = (function(){
       selectedHelper.geometry.dispose(); selectedHelper.material.dispose();
       selectedHelper = null;
     }
+    lastData = data;
     var oldRoom = scene.getObjectByName("room");
     if (oldRoom){ scene.remove(oldRoom); disposeGroup(oldRoom); }
     var profile = swatch(PROFILE_COLORS, data.profileColor);
@@ -1439,6 +1500,13 @@ var GL3D = (function(){
     floor.position.set(RW / 2, 0, RD / 2);
     floor.receiveShadow = true;
     room.add(floor);
+    var grid = new THREE.GridHelper(RW, Math.max(1, Math.round(RW / 0.5)), 0x8a8378, 0xa39c8e);
+    grid.position.set(RW / 2, 0.002, RD / 2);
+    grid.material.transparent = true; grid.material.opacity = 0.35;
+    room.add(grid);
+    var roomLabel = makeLabel((data.room.width / 10) + " x " + (data.room.depth / 10) + " سم");
+    roomLabel.position.set(RW / 2, 0.35, RD / 2);
+    room.add(roomLabel);
     var wallMat = new THREE.MeshStandardMaterial({ color: "#ddd6c9", roughness: 0.95 });
     var backWall = new THREE.Mesh(new THREE.PlaneGeometry(RW, RH), wallMat);
     backWall.position.set(RW / 2, RH / 2, 0); backWall.receiveShadow = true; room.add(backWall);
@@ -1460,6 +1528,9 @@ var GL3D = (function(){
       if (u.id === selectedId){
         selectedHelper = new THREE.BoxHelper(grp, new THREE.Color("#e85d26"));
         scene.add(selectedHelper);
+        var lab = makeLabel((u.width / 10) + " x " + (u.height / 10) + " سم");
+        lab.position.set(0, (u.height * S) + 0.3, (u.depth * S) / 2 + 0.1);
+        grp.add(lab);
       }
     });
   }
@@ -1485,28 +1556,76 @@ var GL3D = (function(){
     }
     controls.update();
   }
-  // click-to-select (ignore drags)
+  // click-to-select (ignore drags) + drag & drop along the wall when drag mode is on
   var raycaster = new THREE.Raycaster();
   var downX = 0, downY = 0;
-  renderer.domElement.addEventListener("pointerdown", function(e){ downX = e.clientX; downY = e.clientY; });
-  renderer.domElement.addEventListener("pointerup", function(e){
-    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+  function pickUnit(e){
     var rect = renderer.domElement.getBoundingClientRect();
     var ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
     var hits = raycaster.intersectObjects(unitsGroup.children, true);
-    var id = null;
-    for (var i = 0; i < hits.length && !id; i++){
+    for (var i = 0; i < hits.length; i++){
       var obj = hits[i].object;
       while (obj){
-        if (typeof obj.userData.unitId === "string"){ id = obj.userData.unitId; break; }
+        if (typeof obj.userData.unitId === "string") return obj.userData.unitId;
         obj = obj.parent;
       }
     }
+    return null;
+  }
+  function floorPoint(e){
+    var rect = renderer.domElement.getBoundingClientRect();
+    var ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    var plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    var pt = new THREE.Vector3();
+    return raycaster.ray.intersectPlane(plane, pt) ? pt : null;
+  }
+  function findUnit(id){ for (var i=0;i<lastData.units.length;i++) if (lastData.units[i].id===id) return lastData.units[i]; return null; }
+  function findGroup(id){ for (var i=0;i<unitsGroup.children.length;i++) if (unitsGroup.children[i].userData.unitId===id) return unitsGroup.children[i]; return null; }
+  renderer.domElement.addEventListener("pointerdown", function(e){
+    downX = e.clientX; downY = e.clientY;
+    if (!dragMode || !lastData) return;
+    var id = pickUnit(e);
+    if (!id) return;
+    var u = findUnit(id); if (!u) return;
+    var pt = floorPoint(e); if (!pt) return;
+    drag = { id: id, grab: alongWall(pt, u) - u.offset, moved: false, offset: u.offset };
+    controls.enabled = false;
+    state.selectedId = id;
+    try { renderer.domElement.setPointerCapture(e.pointerId); } catch(err) {}
+  });
+  renderer.domElement.addEventListener("pointermove", function(e){
+    if (!drag || !lastData) return;
+    var u = findUnit(drag.id); if (!u) return;
+    var pt = floorPoint(e); if (!pt) return;
+    var raw = alongWall(pt, u) - drag.grab;
+    var v = clampOffset(u, raw);
+    if (Math.abs(v - drag.offset) > 0) drag.moved = true;
+    drag.offset = v;
+    var tmp = {}; for (var k in u) tmp[k] = u[k]; tmp.offset = v;
+    var grp = findGroup(drag.id);
+    if (grp){ positionUnitGroup(grp, tmp); if (selectedHelper) selectedHelper.update(); }
+    var chip = document.getElementById("selChip");
+    if (chip){ chip.classList.remove("hidden"); chip.textContent = unitLabel(u) + " — " + (v / 10) + " سم من بداية الحائط"; }
+  });
+  renderer.domElement.addEventListener("pointerup", function(e){
+    if (drag){
+      var d = drag; drag = null; controls.enabled = true;
+      if (d.moved){
+        var u2 = findUnit(d.id);
+        if (u2 && u2.offset !== d.offset) patchUnit(d.id, { offset: d.offset });
+        else afterChange();
+      }
+      return;
+    }
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+    var id = pickUnit(e);
     state.selectedId = id;
     afterChange(false);
     if (window.GL3D) GL3D.rebuild(state.data, state.selectedId);
   });
+  renderer.domElement.addEventListener("pointercancel", function(){ if (drag){ drag = null; controls.enabled = true; } });
   resize();
   if (window.ResizeObserver) new ResizeObserver(resize).observe(mount);
   window.addEventListener("resize", resize);
@@ -1521,7 +1640,7 @@ var GL3D = (function(){
       renderer.render(scene, camera);
     } catch (e) { /* keep the loop alive on transient errors */ }
   })();
-  return { rebuild: rebuild, resize: resize, setView: setView };
+  return { rebuild: rebuild, resize: resize, setView: setView, setDragMode: setDragMode };
 })();
 
 // ---------------- GitHub package downloads ----------------
@@ -1669,6 +1788,15 @@ function wire(){
   $("viewPersp").addEventListener("click", function(){ if (window.GL3D) GL3D.setView("perspective", state.data.room); });
   $("viewFront").addEventListener("click", function(){ if (window.GL3D) GL3D.setView("front", state.data.room); });
   $("viewTop").addEventListener("click", function(){ if (window.GL3D) GL3D.setView("top", state.data.room); });
+  $("btnDrag").addEventListener("click", function(){
+    state.dragMode = !state.dragMode;
+    var b = $("btnDrag");
+    b.textContent = state.dragMode ? "إيقاف السحب" : "سحب الوحدات";
+    b.setAttribute("aria-pressed", state.dragMode ? "true" : "false");
+    b.classList.toggle("on", state.dragMode);
+    if (window.GL3D) GL3D.setDragMode(state.dragMode);
+    setStatus(state.dragMode ? "وضع السحب شغال — اسحب أي وحدة على حائطها في الـ 3D، وبتتثبت كل 1 سم" : "", state.dragMode ? "ok" : "");
+  });
   $("btnDoors").addEventListener("click", function(){
     state.doorsOpen = !state.doorsOpen;
     var b = $("btnDoors");
