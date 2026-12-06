@@ -248,7 +248,7 @@ main{padding-bottom:40px}
             <select id="cuKind">
               <option value="base">سفلية (على الأرض)</option>
               <option value="wall">علوية (على الحائط)</option>
-              <option value="tall">طويلة (من الأرض للسقف)</option>
+              <option value="tall">طويلة (من الأرض للسقف)</option><option value="top">دور علوي (فوق العلوي)</option>
             </select>
           </label>
         </div>
@@ -298,7 +298,7 @@ main{padding-bottom:40px}
           <select id="edKind">
             <option value="base">سفلية</option>
             <option value="wall">علوية</option>
-            <option value="tall">طويلة</option>
+            <option value="tall">طويلة</option><option value="top">دور علوي</option>
           </select>
         </label>
       </div>
@@ -488,7 +488,12 @@ var UNIT_TYPES = [
   { id:"wall-corner-l", name:"ركن L علوي", kind:"wall", defW:900, defH:720, defD:320, doors:1, drawers:0, shelves:2, doorStyle:"solid", cornerL:true },
   { id:"fixed-base", name:"ثابت سفلي (جنب بوتاجاز)", kind:"base", defW:150, defH:860, defD:560, doors:0, drawers:0, shelves:0, doorStyle:"solid" },
   { id:"fixed-wall", name:"ثابت علوي", kind:"wall", defW:150, defH:720, defD:320, doors:0, drawers:0, shelves:0, doorStyle:"solid" },
-  { id:"fixed-tall", name:"ثابت طويل", kind:"tall", defW:150, defH:2100, defD:560, doors:0, drawers:0, shelves:0, doorStyle:"solid" }
+  { id:"fixed-tall", name:"ثابت طويل", kind:"tall", defW:150, defH:2100, defD:560, doors:0, drawers:0, shelves:0, doorStyle:"solid" },
+  { id:"top-1d", name:"دور علوي ضلفة", kind:"top", defW:450, defH:600, defD:320, doors:1, drawers:0, shelves:1, doorStyle:"solid" },
+  { id:"top-2d", name:"دور علوي ضلفتين زجاج", kind:"top", defW:800, defH:600, defD:320, doors:2, drawers:0, shelves:1, doorStyle:"glass" },
+  { id:"top-3d", name:"دور علوي 3 ضلف", kind:"top", defW:1200, defH:600, defD:320, doors:3, drawers:0, shelves:1, doorStyle:"solid" },
+  { id:"top-corner", name:"دور علوي ركن", kind:"top", defW:600, defH:600, defD:320, doors:1, drawers:0, shelves:1, doorStyle:"solid", cornerL:true },
+  { id:"top-open", name:"دور علوي أرفف مفتوحة", kind:"top", defW:600, defH:600, defD:320, doors:0, drawers:0, shelves:2, doorStyle:"solid" }
 ];
 function unitType(id){ for (var i=0;i<UNIT_TYPES.length;i++) if (UNIT_TYPES[i].id===id) return UNIT_TYPES[i]; return UNIT_TYPES[0]; }
 function unitLabel(u){ var c=(u.customName||"").trim(); return c || unitType(u.type).name; }
@@ -539,7 +544,8 @@ var ROOM_PRESETS = [
   { name:"٤٠٠ × ٣٠٠ سم", width:4000, depth:3000 }, { name:"٤٥٠ × ٣٥٠ سم", width:4500, depth:3500 },
   { name:"٥٠٠ × ٤٠٠ سم", width:5000, depth:4000 }
 ];
-var KIND_DEFAULTS = { base:{height:860,depth:560}, wall:{height:720,depth:320}, tall:{height:2100,depth:560} };
+var KIND_DEFAULTS = { base:{height:860,depth:560}, wall:{height:720,depth:320}, tall:{height:2100,depth:560}, top:{height:600,depth:320} };
+function mountYFor(kind){ return kind === "wall" ? 1450 : kind === "top" ? 2170 : 0; }
 var BAR_LENGTH_MM = 6000;
 
 function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", units:[], columns:[], notes:"" }; }
@@ -620,7 +626,7 @@ function cutUnit(u, defaultSheet){
     addSheet(sheets, "ظهر", W, H, 1, sheet);
     addSheet(sheets, "قاعدة", W, D, 1, sheet);
   }
-  if (kind === "wall"){
+  if (kind === "wall" || kind === "top"){
     if (_hasNt){ addSheet(sheets, "سقف رئيسي (بعد الخلع)", W - _nt.w, D, 1, sheet); addSheet(sheets, "سقف أمام الخلع", _nt.w, D - _nt.d, 1, sheet); }
     else addSheet(sheets, "سقف وحدة", W, D, 1, sheet);
   }
@@ -1008,7 +1014,7 @@ function buildStaticSections(){
   });
   // catalogue
   var cat = $("catalogue"); cat.innerHTML = "";
-  [["base","وحدات سفلية"],["wall","وحدات علوية"],["tall","وحدات طويلة"]].forEach(function(pair){
+  [["base","وحدات سفلية"],["wall","وحدات علوية"],["top","دور علوي — فوق العلوي"],["tall","وحدات طويلة"]].forEach(function(pair){
     var h = document.createElement("h3");
     h.className = "dim"; h.style.marginTop = "12px"; h.textContent = pair[1];
     cat.appendChild(h);
@@ -1100,10 +1106,10 @@ function renderDesign(){
     return data.units.filter(function(u){ return u.wall === state.activeWall && kinds.indexOf(unitKind(u)) >= 0; })
       .reduce(function(end, u){ return Math.max(end, u.offset + u.width); }, 0);
   }
-  var floorUsed = runEnd(["base","tall"]), upperUsed = runEnd(["wall"]);
+  var floorUsed = runEnd(["base","tall"]), upperUsed = runEnd(["wall"]), topUsed = runEnd(["top"]);
   var meter = "طول " + wallName(state.activeWall) + ": <b class='tabnums'>" + cm(len) + "</b> سم — مستخدم سفلي/طويل: <b class='tabnums'>" +
     cm(floorUsed) + "</b> سم (متبقي <b class='tabnums'>" + cm(Math.max(0, len - floorUsed)) + "</b>) — مستخدم علوي: <b class='tabnums'>" +
-    cm(upperUsed) + "</b> سم (متبقي <b class='tabnums'>" + cm(Math.max(0, len - upperUsed)) + "</b>)";
+    cm(upperUsed) + "</b> سم (متبقي <b class='tabnums'>" + cm(Math.max(0, len - upperUsed)) + "</b>) — مستخدم دور علوي: <b class='tabnums'>" + cm(topUsed) + "</b> سم (متبقي <b class='tabnums'>" + cm(Math.max(0, len - topUsed)) + "</b>)";
   if (floorUsed > len || upperUsed > len) meter += " <span style='color:var(--danger);font-weight:700'>— تنبيه: الوحدات أطول من الحائط، صغّر عرض وحدة أو كبّر الغرفة.</span>";
   $("wallMeter").innerHTML = meter;
   // catalogue title + custom add button label
@@ -1310,10 +1316,12 @@ function exportSketch(){
   var backUnits = data.units.filter(function(u){ return u.wall === "back"; }).sort(function(a,b){ return a.offset - b.offset; });
   var escale = 700 / Math.max(RW, 1000);
   var elev = backUnits.map(function(u){
-    return '<rect x="' + (u.offset*escale).toFixed(1) + '" y="' + (0).toFixed(1) + '" width="' + (u.width*escale).toFixed(1) + '" height="' + (u.height*escale).toFixed(1) + '" fill="#e8ecf1" stroke="#333" stroke-width="2"/>' +
-      '<text x="' + ((u.offset + u.width/2)*escale).toFixed(1) + '" y="' + ((u.height*escale)/2).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="bold">' + esc(unitLabel(u)) + ' ' + (u.width/10) + ' سم</text>';
+    var my = mountYFor(unitKind(u));
+    var ey = (2700 - my - u.height) * escale;
+    return '<rect x="' + (u.offset*escale).toFixed(1) + '" y="' + ey.toFixed(1) + '" width="' + (u.width*escale).toFixed(1) + '" height="' + (u.height*escale).toFixed(1) + '" fill="#e8ecf1" stroke="#333" stroke-width="2"/>' +
+      '<text x="' + ((u.offset + u.width/2)*escale).toFixed(1) + '" y="' + (ey + (u.height*escale)/2).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="bold">' + esc(unitLabel(u)) + ' ' + (u.width/10) + ' سم</text>';
   }).join("");
-  var elevSvg = '<svg width="' + Math.round(RW*escale) + '" height="' + Math.round(2200*escale + 20) + '" viewBox="0 0 ' + Math.round(RW*escale) + ' ' + Math.round(2200*escale + 20) + '" style="border:3px solid #333;background:#fff">' + elev + '</svg>';
+  var elevSvg = '<svg width="' + Math.round(RW*escale) + '" height="' + Math.round(2700*escale + 20) + '" viewBox="0 0 ' + Math.round(RW*escale) + ' ' + Math.round(2200*escale + 20) + '" style="border:3px solid #333;background:#fff">' + elev + '</svg>';
   var rows = data.units.map(function(u){
     return '<tr><td>' + esc(unitLabel(u)) + '</td><td>' + wallAr(u.wall) + '</td><td>' + (u.offset/10) + '</td><td>' + (u.width/10) + ' × ' + (u.height/10) + ' × ' + (u.depth/10) + '</td><td>' + u.doors + '</td><td>' + u.drawers + '</td></tr>';
   }).join("");
@@ -1406,7 +1414,7 @@ var GL3D = (function(){
   function showMagnet(u, offset){
     var W = u.width * S, H = u.height * S, D = u.depth * S;
     var RW = lastData.room.width * S, RD = lastData.room.depth * S;
-    var mountY = unitKind(u) === "wall" ? 1.45 : 0;
+    var mountY = mountYFor(unitKind(u)) * S;
     magnetHelper.scale.set(W, H, 1); magnetHelper.rotation.set(0, 0, 0);
     if (u.wall === "back") magnetHelper.position.set(offset * S + W / 2, mountY + H / 2, 0.03);
     else if (u.wall === "left"){ magnetHelper.rotation.y = Math.PI / 2; magnetHelper.position.set(0.03, mountY + H / 2, offset * S + W / 2); }
@@ -1429,7 +1437,7 @@ var GL3D = (function(){
   function positionUnitGroup(grp, u){
     var W = u.width * S, D = u.depth * S;
     var RW = lastData.room.width * S, RD = lastData.room.depth * S;
-    var mountY = unitKind(u) === "wall" ? 1.45 : 0;
+    var mountY = mountYFor(unitKind(u)) * S;
     grp.rotation.y = 0;
     if (u.wall === "back"){ grp.position.set(u.offset * S + W / 2, mountY, D / 2); }
     else if (u.wall === "left"){ grp.rotation.y = Math.PI / 2; grp.position.set(D / 2, mountY, u.offset * S + W / 2); }
@@ -1495,10 +1503,10 @@ var GL3D = (function(){
     var glassMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color("#bcd6dd"), metalness: 0, roughness: 0.08,
       transparent: true, opacity: 0.45, depthWrite: false });
     var W = u.width * S, H = u.height * S, D = u.depth * S;
-    var isBase = kind === "base", isWall = kind === "wall";
+    var isBase = kind === "base", isWall = kind === "wall", isTop = kind === "top";
     var legH = isBase ? 0.1 : 0;
     var bodyH = H - legH;
-    var mountY = isWall ? 1.45 : 0;
+    var mountY = mountYFor(kind) * S;
     var grp = new THREE.Group();
     function box(w, h, d, material, x, y, z, shadow){
       var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
@@ -1534,6 +1542,10 @@ var GL3D = (function(){
       box(W, panel, D, sheetMat, 0, y0 + bodyH - panel / 2, 0);
       box(W, panel, D, sheetMat, 0, y0 + panel / 2, 0);
       box(W, bodyH, panel, sheetMat, 0, yc, -D / 2 + panel / 2);
+    }
+    if (isWall || isTop){
+      var led = new THREE.Mesh(new THREE.BoxGeometry(W - 0.06, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
+      led.position.set(0, y0 - 0.015, frontZ - 0.01); grp.add(led);
     }
     var post = 0.028;
     [-1, 1].forEach(function(sx){ [-1, 1].forEach(function(sz){
