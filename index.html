@@ -199,7 +199,7 @@ main{padding-bottom:40px}
         <button type="button" class="vbtn" id="viewFront">واجهة</button>
         <button type="button" class="vbtn" id="viewTop">من أعلى</button>
         <button type="button" class="vbtn" id="btnDoors" aria-pressed="false">فتح الضلف</button>
-        <button type="button" class="vbtn" id="btnDrag" aria-pressed="false">سحب الوحدات</button>
+        <button type="button" class="vbtn" id="btnDrag" aria-pressed="false">سحب مغناطيسي</button>
         <span class="vchip hidden" id="selChip"></span>
       </div>
       <p class="vempty hidden" id="emptyHint">الغرفة فاضية — اختار الحائط وضيف أول وحدة من المكتبة تحت، وهتظهر هنا فورًا في الـ 3D.</p>
@@ -216,6 +216,20 @@ main{padding-bottom:40px}
       <h3 class="dim" style="margin-top:16px">الحائط اللي بتضيف عليه</h3>
       <div class="seg" id="wallSeg" role="group" aria-label="اختيار الحائط"></div>
       <p class="tiny dim" id="wallMeter" style="margin-top:8px;line-height:1.9"></p>
+    </div>
+
+    <!-- columns -->
+    <div class="card">
+      <h2>أعمدة مبنية في الحيطة</h2>
+      <p class="small dim" style="margin-top:2px">لو في عمود خرسانة أو مباني بارز من الحيطة، ضيفه هنا بمقاسه ومكانه — الوحدات مش هتتداخل معاه في السحب ولا في الإضافة، وهيظهر في الـ 3D وفي الكروكي.</p>
+      <div class="grid3" style="margin-top:10px">
+        <label class="flabel"><span>الحيطة</span><select id="colWall"><option value="back">حيطة الظهر</option><option value="left">الحيطة الشمال</option><option value="right">الحيطة اليمين</option></select></label>
+        <label class="flabel"><span>البُعد من بداية الحيطة (سم)</span><input type="number" id="colOffset" value="100" min="0" step="5"></label>
+        <label class="flabel"><span>عرض العمود (سم)</span><input type="number" id="colWidth" value="40" min="10" step="5"></label>
+        <label class="flabel"><span>بروز العمود من الحيطة (سم)</span><input type="number" id="colDepth" value="20" min="5" step="5"></label>
+      </div>
+      <div class="btnrow" style="margin-top:10px"><button type="button" class="btn primary" id="btnAddColumn">إضافة العمود</button></div>
+      <ul class="perunit" id="colList" style="margin-top:10px"></ul>
     </div>
 
     <!-- catalogue -->
@@ -384,6 +398,7 @@ main{padding-bottom:40px}
         </details>
         <div class="btnrow">
           <button type="button" class="btn dark" id="btnCutCsv">تحميل جدول التقطيع CSV</button>
+          <button type="button" class="btn dark" id="btnSketch">تصدير كروكي PDF للصنايعي</button>
         </div>
       </div>
     </div>
@@ -459,7 +474,9 @@ var UNIT_TYPES = [
   { id:"wall-3d", name:"علوية 3 ضلف", kind:"wall", defW:1200, defH:720, defD:320, doors:3, drawers:0, shelves:2, doorStyle:"solid" },
   { id:"wall-tall", name:"علوية عالية", kind:"wall", defW:600, defH:900, defD:320, doors:2, drawers:0, shelves:2, doorStyle:"solid" },
   { id:"tall-fridge", name:"طويلة ثلاجة", kind:"tall", defW:700, defH:2100, defD:650, doors:1, drawers:0, shelves:2, doorStyle:"solid" },
-  { id:"tall-pantry", name:"طويلة مخزن بأدراج", kind:"tall", defW:800, defH:2100, defD:560, doors:2, drawers:2, shelves:3, doorStyle:"solid" }
+  { id:"tall-pantry", name:"طويلة مخزن بأدراج", kind:"tall", defW:800, defH:2100, defD:560, doors:2, drawers:2, shelves:3, doorStyle:"solid" },
+  { id:"base-corner-l", name:"ركن L سفلي", kind:"base", defW:900, defH:860, defD:560, doors:1, drawers:0, shelves:1, doorStyle:"solid", cornerL:true },
+  { id:"wall-corner-l", name:"ركن L علوي", kind:"wall", defW:900, defH:720, defD:320, doors:1, drawers:0, shelves:2, doorStyle:"solid", cornerL:true }
 ];
 function unitType(id){ for (var i=0;i<UNIT_TYPES.length;i++) if (UNIT_TYPES[i].id===id) return UNIT_TYPES[i]; return UNIT_TYPES[0]; }
 function unitLabel(u){ var c=(u.customName||"").trim(); return c || unitType(u.type).name; }
@@ -511,11 +528,11 @@ var ROOM_PRESETS = [
 var KIND_DEFAULTS = { base:{height:860,depth:560}, wall:{height:720,depth:320}, tall:{height:2100,depth:560} };
 var BAR_LENGTH_MM = 6000;
 
-function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", units:[], notes:"" }; }
+function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", units:[], columns:[], notes:"" }; }
 var uidCounter = 0;
 function newUid(){ uidCounter += 1; return "u" + Date.now().toString(36) + "-" + uidCounter; }
 function makeUnit(t, wall, offset){
-  return { id:newUid(), type:t.id, wall:wall, offset:offset, width:t.defW, height:t.defH, depth:t.defD,
+  return { id:newUid(), type:t.id, wall:wall, offset:offset, width:t.defW, height:t.defH, depth:t.defD, cornerL:!!t.cornerL,
     doors:t.doors, drawers:t.drawers, shelves:t.shelves, doorStyle:t.doorStyle, sheetOverride:null };
 }
 function makeCustomUnit(spec, wall, offset){
@@ -800,6 +817,8 @@ function addUnit(typeId){
   var t = unitType(typeId);
   var unit = makeUnit(t, state.activeWall, nextOffset(state.data, state.activeWall, t.kind));
   unit.offset = Math.min(unit.offset, Math.max(0, wallLength(state.data, state.activeWall) - unit.width));
+  var col1 = columnAt(state.activeWall, unit.offset, unit.width);
+  if (col1) unit.offset = Math.min(col1.offset + col1.width, Math.max(0, wallLength(state.data, state.activeWall) - unit.width));
   state.data.units.push(unit);
   state.selectedId = unit.id;
   afterChange();
@@ -811,6 +830,8 @@ function addCustomUnit(){
       doorStyle: custom.doorStyle, sink: custom.sink, stove: custom.stove },
     state.activeWall, nextOffset(state.data, state.activeWall, custom.kind));
   unit.offset = Math.min(unit.offset, Math.max(0, wallLength(state.data, state.activeWall) - unit.width));
+  var col2 = columnAt(state.activeWall, unit.offset, unit.width);
+  if (col2) unit.offset = Math.min(col2.offset + col2.width, Math.max(0, wallLength(state.data, state.activeWall) - unit.width));
   state.data.units.push(unit);
   state.selectedId = unit.id;
   afterChange();
@@ -819,6 +840,20 @@ function removeUnit(id){
   state.data.units = state.data.units.filter(function(u){ return u.id !== id; });
   if (state.selectedId === id) state.selectedId = null;
   afterChange();
+}
+function addColumn(wall, offset, width, depth){
+  var cols = state.data.columns || (state.data.columns = []);
+  var c = { id:newUid(), wall:wall, offset:Math.max(0, Math.round(offset)), width:Math.max(100, Math.round(width)), depth:Math.max(50, Math.round(depth)) };
+  cols.push(c); afterChange();
+}
+function removeColumn(id){
+  state.data.columns = (state.data.columns || []).filter(function(c){ return c.id !== id; });
+  afterChange();
+}
+function columnAt(wall, offset, width){
+  var cols = state.data.columns || [];
+  for (var i=0;i<cols.length;i++){ var c=cols[i]; if (c.wall===wall && offset < c.offset+c.width && offset+width > c.offset) return c; }
+  return null;
 }
 function duplicateUnit(u){
   var copy = {}; for (var k in u) copy[k] = u[k];
@@ -876,7 +911,7 @@ function loadProjectById(id){
   var src = found.data || {};
   d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor;
   d.sheetType = src.sheetType || d.sheetType; d.countertop = src.countertop || d.countertop;
-  d.units = Array.isArray(src.units) ? src.units : []; d.notes = src.notes || "";
+  d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.notes = src.notes || "";
   state.data = d;
   state.selectedId = null;
   state.confirmDelete = false;
@@ -1058,6 +1093,15 @@ function renderDesign(){
     li.appendChild(b); ul.appendChild(li);
   });
   $("wallUnitsEmpty").classList.toggle("hidden", wallUnits.length > 0);
+  var cl = $("colList"); if (cl){ cl.innerHTML = "";
+    (data.columns || []).forEach(function(c){
+      var li = document.createElement("li");
+      li.innerHTML = "<b>عمود</b> — " + esc(wallName(c.wall)) + " — على بُعد <span class='tabnums'>" + (c.offset/10) + "</span> سم، عرض <span class='tabnums'>" + (c.width/10) + "</span> سم، بروز <span class='tabnums'>" + (c.depth/10) + "</span> سم ";
+      var b = document.createElement("button"); b.type="button"; b.className="btn danger-o"; b.textContent="حذف";
+      b.addEventListener("click", function(){ removeColumn(c.id); });
+      li.appendChild(b); cl.appendChild(li);
+    });
+  }
   var cut = cutProject(data);
   $("projTotals").textContent = "إجمالي الوحدات في المشروع: " + data.units.length + " — إجمالي طول الوحدات السفلية: " + cm(cut.baseLinearMeters * 1000) + " سم";
   // empty hint over viewport
@@ -1171,6 +1215,61 @@ function renderQuote(){
   $("btnWhats").href = "https://wa.me/?text=" + encodeURIComponent(text);
 }
 
+
+// ---------------- sketch PDF for the craftsman (top view + back-wall elevation) ----------------
+function exportSketch(){
+  var data = state.data, RW = data.room.width, RD = data.room.depth;
+  function wallAr(w){ return w === "back" ? "الظهر" : w === "left" ? "الشمال" : "اليمين"; }
+  var scale = 700 / Math.max(RW, RD);
+  var Wpx = Math.round(RW * scale), Hpx = Math.round(RD * scale);
+  function topRect(u){
+    var x, y, w, h;
+    if (u.wall === "back"){ x = u.offset; y = 0; w = u.width; h = u.depth; }
+    else if (u.wall === "left"){ x = 0; y = u.offset; w = u.depth; h = u.width; }
+    else { x = RW - u.depth; y = RD - u.offset - u.width; w = u.depth; h = u.width; }
+    return '<rect x="' + (x*scale).toFixed(1) + '" y="' + (y*scale).toFixed(1) + '" width="' + (w*scale).toFixed(1) + '" height="' + (h*scale).toFixed(1) + '" fill="#f4e8d8" stroke="#8a6844" stroke-width="2"/>' +
+      '<text x="' + ((x + w/2)*scale).toFixed(1) + '" y="' + ((y + h/2)*scale - 2).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="bold">' + esc(unitLabel(u)) + '</text>' +
+      '<text x="' + ((x + w/2)*scale).toFixed(1) + '" y="' + ((y + h/2)*scale + 13).toFixed(1) + '" text-anchor="middle" font-size="10">' + (u.width/10) + 'x' + (u.height/10) + ' سم</text>';
+  }
+  function topCol(c){
+    var x, y, w, h;
+    if (c.wall === "back"){ x = c.offset; y = 0; w = c.width; h = c.depth; }
+    else if (c.wall === "left"){ x = 0; y = c.offset; w = c.depth; h = c.width; }
+    else { x = RW - c.depth; y = RD - c.offset - c.width; w = c.depth; h = c.width; }
+    return '<rect x="' + (x*scale).toFixed(1) + '" y="' + (y*scale).toFixed(1) + '" width="' + (w*scale).toFixed(1) + '" height="' + (h*scale).toFixed(1) + '" fill="#999" stroke="#333" stroke-width="2"/>' +
+      '<text x="' + ((x + w/2)*scale).toFixed(1) + '" y="' + ((y + h/2)*scale).toFixed(1) + '" text-anchor="middle" font-size="10" fill="#fff">عمود</text>';
+  }
+  var topSvg = '<svg width="' + Wpx + '" height="' + Hpx + '" viewBox="0 0 ' + Wpx + ' ' + Hpx + '" style="border:3px solid #333;background:#fff">' +
+    '<rect x="0" y="0" width="' + Wpx + '" height="' + Hpx + '" fill="#f7f3ea"/>' +
+    (data.columns || []).map(topCol).join("") + data.units.map(topRect).join("") +
+    '<text x="' + (Wpx/2) + '" y="' + (Hpx - 8) + '" text-anchor="middle" font-size="12">الغرفة ' + (RW/10) + ' × ' + (RD/10) + ' سم — منظر علوي — المقاسات بالسنتيمتر</text></svg>';
+  var backUnits = data.units.filter(function(u){ return u.wall === "back"; }).sort(function(a,b){ return a.offset - b.offset; });
+  var escale = 700 / Math.max(RW, 1000);
+  var elev = backUnits.map(function(u){
+    return '<rect x="' + (u.offset*escale).toFixed(1) + '" y="' + (0).toFixed(1) + '" width="' + (u.width*escale).toFixed(1) + '" height="' + (u.height*escale).toFixed(1) + '" fill="#e8ecf1" stroke="#333" stroke-width="2"/>' +
+      '<text x="' + ((u.offset + u.width/2)*escale).toFixed(1) + '" y="' + ((u.height*escale)/2).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="bold">' + esc(unitLabel(u)) + ' ' + (u.width/10) + ' سم</text>';
+  }).join("");
+  var elevSvg = '<svg width="' + Math.round(RW*escale) + '" height="' + Math.round(2200*escale + 20) + '" viewBox="0 0 ' + Math.round(RW*escale) + ' ' + Math.round(2200*escale + 20) + '" style="border:3px solid #333;background:#fff">' + elev + '</svg>';
+  var rows = data.units.map(function(u){
+    return '<tr><td>' + esc(unitLabel(u)) + '</td><td>' + wallAr(u.wall) + '</td><td>' + (u.offset/10) + '</td><td>' + (u.width/10) + ' × ' + (u.height/10) + ' × ' + (u.depth/10) + '</td><td>' + u.doors + '</td><td>' + u.drawers + '</td></tr>';
+  }).join("");
+  var cols = (data.columns || []).map(function(c){
+    return '<tr><td>عمود</td><td>' + wallAr(c.wall) + '</td><td>' + (c.offset/10) + '</td><td>عرض ' + (c.width/10) + ' × بروز ' + (c.depth/10) + '</td><td>—</td><td>—</td></tr>';
+  }).join("");
+  var html = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كروكي مطبخ — ' + esc(state.projectName || "مطبخ") + '</title>' +
+    '<style>body{font-family:sans-serif;padding:24px;color:#111}h1{font-size:22px}h2{font-size:17px;margin-top:28px}table{border-collapse:collapse;width:100%;margin-top:8px}td,th{border:1px solid #999;padding:6px 8px;text-align:right;font-size:13px}svg{max-width:100%;height:auto}@media print{body{padding:0}}</style></head><body>' +
+    '<h1>كروكي مطبخ ألوميتال — ' + esc(state.projectName || "بدون اسم") + '</h1>' +
+    '<p>العميل: ' + esc(state.clientName || "—") + ' — الغرفة: ' + (RW/10) + ' × ' + (RD/10) + ' × ' + (data.room.height/10) + ' سم — عدد الوحدات: ' + data.units.length + ' — الأعمدة: ' + (data.columns || []).length + '</p>' +
+    '<h2>منظر علوي (من فوق)</h2>' + topSvg +
+    '<h2>واجهة حيطة الظهر</h2>' + elevSvg +
+    '<h2>جدول الوحدات والأعمدة</h2><table><tr><th>الوحدة</th><th>الحيطة</th><th>البُعد (سم)</th><th>المقاس (سم)</th><th>ضلف</th><th>أدراج</th></tr>' + rows + cols + '</table>' +
+    '<p style="margin-top:16px;font-size:13px">ملحوظة للصنايعي: المقاسات بالسنتيمتر، والعمود المبني موضح في الكروكي العلوي — الوحدات لا تتداخل معه. راجع جدول التقطيع المرفق للمقاسات النهائية.</p>' +
+    '<script>window.onload=function(){ setTimeout(function(){ window.print(); }, 300); }<' + '/script></body></html>';
+  var w = window.open("", "_blank");
+  if (!w){ setStatus("المتصفح منع فتح نافذة الكروكي — اسمح بالنوافذ المنبثقة وحاول تاني", "err"); return; }
+  w.document.write(html); w.document.close();
+}
+
 // ---------------- master render ----------------
 function afterChange(rerender3d){
   if (rerender3d !== false && window.GL3D) GL3D.rebuild(state.data, state.selectedId);
@@ -1237,6 +1336,20 @@ var GL3D = (function(){
   scene.add(unitsGroup);
   var doors = [], drawers = [], openAmount = 0, selectedHelper = null;
   var dragMode = false, drag = null, lastData = null;
+  var magnetHelper = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ color: 0xe85d26, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }));
+  magnetHelper.visible = false; magnetHelper.renderOrder = 9; scene.add(magnetHelper);
+  function showMagnet(u, offset){
+    var W = u.width * S, H = u.height * S, D = u.depth * S;
+    var RW = lastData.room.width * S, RD = lastData.room.depth * S;
+    var mountY = unitKind(u) === "wall" ? 1.45 : 0;
+    magnetHelper.scale.set(W, H, 1); magnetHelper.rotation.set(0, 0, 0);
+    if (u.wall === "back") magnetHelper.position.set(offset * S + W / 2, mountY + H / 2, 0.03);
+    else if (u.wall === "left"){ magnetHelper.rotation.y = Math.PI / 2; magnetHelper.position.set(0.03, mountY + H / 2, offset * S + W / 2); }
+    else { magnetHelper.rotation.y = -Math.PI / 2; magnetHelper.position.set(RW - 0.03, mountY + H / 2, RD - (offset * S + W / 2)); }
+    magnetHelper.visible = true;
+  }
+  function wallAr(w){ return w === "back" ? "الظهر" : w === "left" ? "الشمال" : "اليمين"; }
   function makeLabel(text){
     var c = document.createElement("canvas"); c.width = 512; c.height = 128;
     var g = c.getContext("2d");
@@ -1268,18 +1381,28 @@ var GL3D = (function(){
   function clampOffset(u, raw){
     var maxOff = Math.max(0, wallLength(lastData, u.wall) - u.width);
     var v = Math.max(0, Math.min(maxOff, Math.round(raw / 10) * 10));
+    // floor/wall magnet: snap to the 5 cm floor grid when close to a grid line
+    var g5 = Math.round(v / 50) * 50;
+    if (Math.abs(v - g5) <= 20) v = g5;
     var edges = [0, maxOff];
     lastData.units.forEach(function(o){
       if (o.id === u.id || o.wall !== u.wall || unitKind(o) !== unitKind(u)) return;
       edges.push(o.offset, o.offset + o.width);
     });
-    edges.forEach(function(e){ if (Math.abs(v - e) <= 20) v = e; if (Math.abs(v + u.width - e) <= 20) v = e - u.width; });
+    edges.forEach(function(e){ if (Math.abs(v - e) <= 50) v = e; if (Math.abs(v + u.width - e) <= 50) v = e - u.width; });
     v = Math.max(0, Math.min(maxOff, v));
     var sibs = lastData.units.filter(function(o){ return o.id !== u.id && o.wall === u.wall && unitKind(o) === unitKind(u); })
       .sort(function(a,b){ return a.offset - b.offset; });
     sibs.forEach(function(o){
       if (v < o.offset + o.width && v + u.width > o.offset){
         v = (v + u.width / 2 < o.offset + o.width / 2) ? o.offset - u.width : o.offset + o.width;
+      }
+    });
+    // built columns are full-height obstacles on the same wall
+    (lastData.columns || []).forEach(function(c){
+      if (c.wall !== u.wall) return;
+      if (v < c.offset + c.width && v + u.width > c.offset){
+        v = (v + u.width / 2 < c.offset + c.width / 2) ? c.offset - u.width : c.offset + c.width;
       }
     });
     return Math.max(0, Math.min(maxOff, v));
@@ -1446,6 +1569,11 @@ var GL3D = (function(){
       micro.position.set(0, y0 + bodyH * 0.72, frontZ + 0.012); grp.add(micro);
       makeHandle(grp, 0, y0 + bodyH * 0.42 + 0.32, frontZ + 0.035, W * 0.6);
     }
+    if (u.cornerL){
+      var armD = D, armX = (u.offset < wallLength(data, u.wall) / 2) ? (-W / 2 + armD / 2) : (W / 2 - armD / 2);
+      box(armD, bodyH, armD, sheetMat, armX, yc, D / 2 + armD / 2);
+      box(armD, post, post, profileMat, armX, y0 + bodyH - post / 2, D + armD / 2);
+    }
     var RW = data.room.width * S, RD = data.room.depth * S;
     if (u.wall === "back"){
       grp.position.set(u.offset * S + W / 2, mountY, D / 2);
@@ -1518,6 +1646,16 @@ var GL3D = (function(){
       new THREE.MeshStandardMaterial({ color: "#8d99a3", roughness: 0.35, metalness: 0.3 }));
     splash.position.set(RW / 2, 1.15, 0.004);
     room.add(splash);
+    (data.columns || []).forEach(function(c){
+      var cw = c.width * S, cd = c.depth * S;
+      var col = new THREE.Mesh(new THREE.BoxGeometry(cw, RH, cd),
+        new THREE.MeshStandardMaterial({ color: "#b9b3a8", roughness: 0.9 }));
+      col.castShadow = true; col.receiveShadow = true;
+      if (c.wall === "back") col.position.set(c.offset * S + cw / 2, RH / 2, cd / 2);
+      else if (c.wall === "left") col.position.set(cd / 2, RH / 2, c.offset * S + cw / 2);
+      else col.position.set(RW - cd / 2, RH / 2, RD - (c.offset * S + cw / 2));
+      room.add(col);
+    });
     scene.add(room);
     // units
     data.units.forEach(function(u){
@@ -1590,7 +1728,7 @@ var GL3D = (function(){
     if (!id) return;
     var u = findUnit(id); if (!u) return;
     var pt = floorPoint(e); if (!pt) return;
-    drag = { id: id, grab: alongWall(pt, u) - u.offset, moved: false, offset: u.offset };
+    drag = { id: id, wall: u.wall, grab: alongWall(pt, u) - u.offset, moved: false, offset: u.offset };
     controls.enabled = false;
     state.selectedId = id;
     try { renderer.domElement.setPointerCapture(e.pointerId); } catch(err) {}
@@ -1599,22 +1737,34 @@ var GL3D = (function(){
     if (!drag || !lastData) return;
     var u = findUnit(drag.id); if (!u) return;
     var pt = floorPoint(e); if (!pt) return;
-    var raw = alongWall(pt, u) - drag.grab;
-    var v = clampOffset(u, raw);
-    if (Math.abs(v - drag.offset) > 0) drag.moved = true;
+    // wall magnet: if the pointer is close to another wall, the unit sticks to that wall
+    var RWm = lastData.room.width * S, RDm = lastData.room.depth * S;
+    var dists = { back: pt.z, left: pt.x, right: RWm - pt.x };
+    var candWall = drag.wall, best = 0.8;
+    ["back","left","right"].forEach(function(w){ if (dists[w] < best){ best = dists[w]; candWall = w; } });
+    if (candWall !== drag.wall){
+      var tmpW = {}; for (var k in u) tmpW[k] = u[k]; tmpW.wall = candWall;
+      drag.grab = alongWall(pt, tmpW) - drag.offset;
+      drag.wall = candWall;
+    }
+    var tmp = {}; for (var k2 in u) tmp[k2] = u[k2]; tmp.wall = drag.wall;
+    var raw = alongWall(pt, tmp) - drag.grab;
+    var v = clampOffset(tmp, raw);
+    if (Math.abs(v - drag.offset) > 0 || tmp.wall !== u.wall) drag.moved = true;
     drag.offset = v;
-    var tmp = {}; for (var k in u) tmp[k] = u[k]; tmp.offset = v;
+    tmp.offset = v;
     var grp = findGroup(drag.id);
     if (grp){ positionUnitGroup(grp, tmp); if (selectedHelper) selectedHelper.update(); }
+    showMagnet(tmp, v);
     var chip = document.getElementById("selChip");
-    if (chip){ chip.classList.remove("hidden"); chip.textContent = unitLabel(u) + " — " + (v / 10) + " سم من بداية الحائط"; }
+    if (chip){ chip.classList.remove("hidden"); chip.textContent = unitLabel(u) + " — مغناطيس ماسك في حيطة " + wallAr(tmp.wall) + " — " + (v / 10) + " سم من بداية الحيطة"; }
   });
   renderer.domElement.addEventListener("pointerup", function(e){
     if (drag){
-      var d = drag; drag = null; controls.enabled = true;
+      var d = drag; drag = null; controls.enabled = true; magnetHelper.visible = false;
       if (d.moved){
         var u2 = findUnit(d.id);
-        if (u2 && u2.offset !== d.offset) patchUnit(d.id, { offset: d.offset });
+        if (u2 && (u2.offset !== d.offset || u2.wall !== d.wall)) patchUnit(d.id, { offset: d.offset, wall: d.wall });
         else afterChange();
       }
       return;
@@ -1625,7 +1775,7 @@ var GL3D = (function(){
     afterChange(false);
     if (window.GL3D) GL3D.rebuild(state.data, state.selectedId);
   });
-  renderer.domElement.addEventListener("pointercancel", function(){ if (drag){ drag = null; controls.enabled = true; } });
+  renderer.domElement.addEventListener("pointercancel", function(){ if (drag){ drag = null; controls.enabled = true; magnetHelper.visible = false; } });
   resize();
   if (window.ResizeObserver) new ResizeObserver(resize).observe(mount);
   window.addEventListener("resize", resize);
@@ -1791,11 +1941,16 @@ function wire(){
   $("btnDrag").addEventListener("click", function(){
     state.dragMode = !state.dragMode;
     var b = $("btnDrag");
-    b.textContent = state.dragMode ? "إيقاف السحب" : "سحب الوحدات";
+    b.textContent = state.dragMode ? "إيقاف السحب" : "سحب مغناطيسي";
     b.setAttribute("aria-pressed", state.dragMode ? "true" : "false");
     b.classList.toggle("on", state.dragMode);
     if (window.GL3D) GL3D.setDragMode(state.dragMode);
-    setStatus(state.dragMode ? "وضع السحب شغال — اسحب أي وحدة على حائطها في الـ 3D، وبتتثبت كل 1 سم" : "", state.dragMode ? "ok" : "");
+    setStatus(state.dragMode ? "وضع السحب المغناطيسي شغال — اسحب الوحدة، ولو قربتها من حيطة تانية هتمسك فيها، ولو نزلتها على الأرض هتثبت على الأرض" : "", state.dragMode ? "ok" : "");
+  });
+  $("btnAddColumn").addEventListener("click", function(){
+    var w = $("colWall").value, off = Number($("colOffset").value || 0) * 10, wd = Number($("colWidth").value || 40) * 10, dp = Number($("colDepth").value || 20) * 10;
+    addColumn(w, off, wd, dp);
+    setStatus("اتضاف العمود على " + wallName(w), "ok");
   });
   $("btnDoors").addEventListener("click", function(){
     state.doorsOpen = !state.doorsOpen;
@@ -1829,6 +1984,7 @@ function wire(){
   $("edDup").addEventListener("click", function(){ var u = selectedUnit(); if (u) duplicateUnit(u); });
   $("edDel").addEventListener("click", function(){ var u = selectedUnit(); if (u) removeUnit(u.id); });
   // cut + quote actions
+  $("btnSketch").addEventListener("click", function(){ exportSketch(); });
   $("btnCutCsv").addEventListener("click", function(){
     downloadCsv("cutlist-" + (state.projectName || "kitchen") + ".csv", cutListCsv(state.data));
   });
@@ -1872,7 +2028,7 @@ function wire(){
     var d = emptyProject(), src = draft.data;
     d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor;
     d.sheetType = src.sheetType || d.sheetType; d.countertop = src.countertop || d.countertop;
-    d.units = Array.isArray(src.units) ? src.units : []; d.notes = src.notes || "";
+    d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.notes = src.notes || "";
     state.data = d;
     $("inpName").value = state.projectName;
     $("inpClient").value = state.clientName;
@@ -1886,7 +2042,7 @@ function wire(){
       var d2 = emptyProject(), src2 = list[0].data || {};
       d2.room = src2.room || d2.room; d2.profileColor = src2.profileColor || d2.profileColor;
       d2.sheetType = src2.sheetType || d2.sheetType; d2.countertop = src2.countertop || d2.countertop;
-      d2.units = Array.isArray(src2.units) ? src2.units : []; d2.notes = src2.notes || "";
+      d2.units = Array.isArray(src2.units) ? src2.units : []; d2.columns = Array.isArray(src2.columns) ? src2.columns : []; d2.notes = src2.notes || "";
       state.data = d2;
       $("inpName").value = state.projectName;
       $("inpClient").value = state.clientName;
