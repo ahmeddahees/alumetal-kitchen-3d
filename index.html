@@ -206,6 +206,7 @@ main{padding-bottom:40px}
         <button type="button" class="vbtn" id="btnDrag" aria-pressed="false">سحب مغناطيسي</button>
         <button type="button" class="vbtn" id="btnDelSel">حذف المختارة</button>
         <button type="button" class="vbtn" id="btnExportImg">تصدير صورة 3D</button>
+        <button type="button" class="vbtn" id="btnExport4k">تصدير 4K</button>
         <span class="vchip hidden" id="selChip"></span>
       </div>
       <p class="vempty hidden" id="emptyHint">الغرفة فاضية — اختار الحائط وضيف أول وحدة من المكتبة تحت، وهتظهر هنا فورًا في الـ 3D.</p>
@@ -521,7 +522,9 @@ var UNIT_TYPES = [
   { id:"top-3d", name:"دور علوي 3 ضلف", kind:"top", defW:1200, defH:600, defD:320, doors:3, drawers:0, shelves:1, doorStyle:"solid" },
   { id:"top-corner", name:"دور علوي ركن", kind:"top", defW:600, defH:600, defD:320, doors:1, drawers:0, shelves:1, doorStyle:"solid", cornerL:true },
   { id:"top-open", name:"دور علوي أرفف مفتوحة", kind:"top", defW:600, defH:600, defD:320, doors:0, drawers:0, shelves:2, doorStyle:"solid" },
-  { id:"wall-dishrack", name:"علوية مطبقية", kind:"wall", defW:800, defH:720, defD:320, doors:2, drawers:0, shelves:1, doorStyle:"glass", dishRack:true }
+  { id:"wall-dishrack", name:"علوية مطبقية", kind:"wall", defW:800, defH:720, defD:320, doors:2, drawers:0, shelves:1, doorStyle:"glass", dishRack:true },
+  { id:"wall-diag", name:"ركن زاوية مائل (علوي)", kind:"wall", defW:700, defH:720, defD:600, doors:1, drawers:0, shelves:2, doorStyle:"glass", diagonal:true },
+  { id:"base-diag", name:"ركن زاوية مائل (سفلي)", kind:"base", defW:800, defH:860, defD:800, doors:1, drawers:0, shelves:1, doorStyle:"solid", diagonal:true }
 ];
 function unitType(id){ for (var i=0;i<UNIT_TYPES.length;i++) if (UNIT_TYPES[i].id===id) return UNIT_TYPES[i]; return UNIT_TYPES[0]; }
 function unitLabel(u){ var c=(u.customName||"").trim(); return c || unitType(u.type).name; }
@@ -529,6 +532,7 @@ function unitKind(u){ return u.customKind || unitType(u.type).kind; }
 function unitSink(u){ return u.sink != null ? !!u.sink : !!unitType(u.type).sink; }
 function unitStove(u){ return u.stove != null ? !!u.stove : !!unitType(u.type).stove; }
 function unitDishRack(u){ return u.dishRack != null ? !!u.dishRack : !!unitType(u.type).dishRack; }
+function unitDiagonal(u){ return u.diagonal != null ? !!u.diagonal : !!unitType(u.type).diagonal; }
 function getNotch(u){ var n = u.notch || {}; return { w: Math.max(0, n.w || 0), d: Math.max(0, n.d || 0), side: n.side === "right" ? "right" : "left" }; }
 function getFixed(u){ var f = u.fixed || {}; return { w: Math.max(0, f.w || 0), side: f.side === "left" ? "left" : "right" }; }
 
@@ -625,7 +629,7 @@ function makeCustomUnit(spec, wall, offset){
     doors:spec.doors, drawers:spec.drawers, shelves:spec.shelves, doorStyle:spec.doorStyle, sheetOverride:null,
     customName:(spec.name||"").trim() || "وحدة مخصصة", customKind:spec.kind,
     sink: spec.kind==="base" ? !!spec.sink : false, stove: spec.kind==="base" ? !!spec.stove : false,
-    notch:{w:0,d:0,side:'left'}, fixed:{w:0,side:'right'}, dishRack:false };
+    notch:{w:0,d:0,side:'left'}, fixed:{w:0,side:'right'}, dishRack:false, diagonal:false };
 }
 function wallLength(data, wall){ return wall === "back" ? data.room.width : data.room.depth; }
 function nextOffset(data, wall, kind){
@@ -903,6 +907,7 @@ function patchUnit(id, patch){
     if (u.id !== id) return u;
     var out = {}; for (var k in u) out[k] = u[k];
     for (var k2 in patch) out[k2] = patch[k2];
+    if (unitDiagonal(out)) out.offset = Math.max(0, wallLength(state.data, out.wall) - out.width);
     return out;
   });
   afterChange();
@@ -922,6 +927,7 @@ function setRoom(patch){
 function addUnit(typeId){
   var t = unitType(typeId);
   var unit = makeUnit(t, state.activeWall, nextOffset(state.data, state.activeWall, t.kind));
+  if (unitDiagonal(unit)) unit.offset = Math.max(0, wallLength(state.data, state.activeWall) - unit.width);
   unit.offset = Math.min(unit.offset, Math.max(0, wallLength(state.data, state.activeWall) - unit.width));
   var col1 = columnAt(state.activeWall, unit.offset, unit.width);
   if (col1) unit.offset = Math.min(col1.offset + col1.width, Math.max(0, wallLength(state.data, state.activeWall) - unit.width));
@@ -1360,6 +1366,13 @@ function exportSketch(){
     var out = '<rect x="' + (x*scale).toFixed(1) + '" y="' + (y*scale).toFixed(1) + '" width="' + (w*scale).toFixed(1) + '" height="' + (h*scale).toFixed(1) + '" fill="#f4e8d8" stroke="#8a6844" stroke-width="2"/>' +
       '<text x="' + ((x + w/2)*scale).toFixed(1) + '" y="' + ((y + h/2)*scale - 2).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="bold">' + esc(unitLabel(u)) + '</text>' +
       '<text x="' + ((x + w/2)*scale).toFixed(1) + '" y="' + ((y + h/2)*scale + 13).toFixed(1) + '" text-anchor="middle" font-size="10">' + (u.width/10) + 'x' + (u.height/10) + ' سم</text>';
+    if (unitDiagonal(u)){
+      var dx1, dy1, dx2, dy2;
+      if (u.wall === "back"){ dx1 = x + w; dy1 = y + h - Math.min(w, h) * 0.8; dx2 = x + w - Math.min(w, h) * 0.8; dy2 = y + h; }
+      else if (u.wall === "left"){ dx1 = x + w - Math.min(w, h) * 0.8; dy1 = y; dx2 = x + w; dy2 = y + Math.min(w, h) * 0.8; }
+      else { dx1 = x; dy1 = y + h - Math.min(w, h) * 0.8; dx2 = x + Math.min(w, h) * 0.8; dy2 = y + h; }
+      out += '<line x1="' + (dx1*scale).toFixed(1) + '" y1="' + (dy1*scale).toFixed(1) + '" x2="' + (dx2*scale).toFixed(1) + '" y2="' + (dy2*scale).toFixed(1) + '" stroke="#8a6844" stroke-width="2"/>';
+    }
     var nt = getNotch(u);
     if (nt.w > 0 && nt.d > 0){
       var nx = u.wall === "back" ? (nt.side === "left" ? x : x + w - nt.w) : u.wall === "left" ? x : x + w - nt.d;
@@ -1624,6 +1637,41 @@ var GL3D = (function(){
       }); });
     }
     var y0 = legH, yc = y0 + bodyH / 2, panel = 0.018;
+    if (unitDiagonal(u)){
+      var _a = Math.min(W, D) * 0.8, _diag = _a * Math.SQRT2;
+      var _right = (u.offset + u.width) >= wallLength(data, u.wall) - 10;
+      var _sgn = _right ? 1 : -1, _rot = _right ? -Math.PI * 3 / 4 : -Math.PI / 4;
+      if (isBase){ [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(p){
+        var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, legH, 12), darkMat);
+        leg.position.set(p[0] * (W / 2 - 0.06), legH / 2, p[1] * (D / 2 - 0.06)); leg.castShadow = true; grp.add(leg);
+      }); }
+      // pentagon carcass: main box + back side box (the front corner triangle is cut out)
+      box(W - _a, bodyH, D, sheetMat, -_sgn * _a / 2, yc, 0, true);
+      box(_a, bodyH, D - _a, sheetMat, _sgn * (W / 2 - _a / 2), yc, -_a / 2, true);
+      if (isBase){
+        box(W - _a, 0.04, D, topMat, -_sgn * _a / 2, y0 + bodyH + 0.02, 0, true);
+        box(_a, 0.04, D - _a, topMat, _sgn * (W / 2 - _a / 2), y0 + bodyH + 0.02, -_a / 2, true);
+      }
+      // interior glass shelves + warm LED along the diagonal
+      [0.35, 0.68].forEach(function(f){
+        box(W - _a - 0.06, 0.012, D - 0.06, glassMat, -_sgn * _a / 2, y0 + bodyH * f, 0, false);
+      });
+      var _led = new THREE.Mesh(new THREE.BoxGeometry(_diag - 0.08, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
+      _led.position.set(_sgn * (W / 2 - _a / 2), y0 + bodyH - 0.03, D / 2 - _a / 2); _led.rotation.y = _rot; grp.add(_led);
+      // angled door across the cut corner
+      var _dmat = (u.doorStyle === "glass") ? glassMat : doorMat;
+      var _door = new THREE.Mesh(new THREE.BoxGeometry(_diag, bodyH - 0.04, 0.02), _dmat);
+      _door.position.set(_sgn * (W / 2 - _a / 2), yc, D / 2 - _a / 2); _door.rotation.y = _rot; _door.castShadow = true; grp.add(_door);
+      box(panel, bodyH, panel, profileMat, _sgn * W / 2, yc, D / 2 - _a);
+      box(panel, bodyH, panel, profileMat, _sgn * (W / 2 - _a), yc, D / 2);
+      var _hnd = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.16, 0.02), darkMat);
+      _hnd.position.set(_sgn * (W / 2 - _a / 2) + _sgn * 0.021, yc, D / 2 - _a / 2 + 0.021); _hnd.rotation.y = _rot; grp.add(_hnd);
+      var _RW = data.room.width * S, _RD = data.room.depth * S;
+      if (u.wall === "back"){ grp.position.set(u.offset * S + W / 2, mountY, D / 2); }
+      else if (u.wall === "left"){ grp.rotation.y = Math.PI / 2; grp.position.set(D / 2, mountY, u.offset * S + W / 2); }
+      else { grp.rotation.y = -Math.PI / 2; grp.position.set(_RW - D / 2, mountY, _RD - (u.offset * S + W / 2)); }
+      return grp;
+    }
     var _n = getNotch(u), _hasN = _n.w > 0 && _n.d > 0;
     var _nW = _hasN ? Math.min(_n.w * S, W - 0.05) : 0, _nD = _hasN ? Math.min(_n.d * S, D - 0.05) : 0;
     var _nLeft = _n.side === "left";
@@ -2029,14 +2077,36 @@ var GL3D = (function(){
       renderer.render(scene, camera);
     } catch (e) { /* keep the loop alive on transient errors */ }
   })();
-  function exportImage(){
+  function exportImage(hiRes){
+    var saved = null;
     try {
+      if (hiRes && lastData){
+        saved = { w: mount.clientWidth, h: mount.clientHeight, aspect: camera.aspect,
+          bg: scene.background, doorsOpen: state.doorsOpen, openAmount: openAmount };
+        scene.background = new THREE.Color("#f2efe9");
+        setView("perspective", lastData.room);
+        state.doorsOpen = true; openAmount = 1;
+        doors.forEach(function(d){ d.group.rotation.y = openAmount * d.dir * 1.85; });
+        drawers.forEach(function(dr){ dr.group.position.z = dr.baseZ + openAmount * 0.3; });
+        renderer.setSize(3840, 2160, false);
+        camera.aspect = 3840 / 2160; camera.updateProjectionMatrix();
+      }
       renderer.render(scene, camera);
       var url = renderer.domElement.toDataURL("image/png");
-      var a = document.createElement("a"); a.href = url; a.download = "kitchen-3d.png";
+      var a = document.createElement("a"); a.href = url; a.download = hiRes ? "kitchen-3d-4k.png" : "kitchen-3d.png";
       document.body.appendChild(a); a.click(); a.remove();
+      if (saved){
+        state.doorsOpen = saved.doorsOpen; openAmount = saved.openAmount;
+        scene.background = saved.bg;
+        renderer.setSize(saved.w, saved.h, false);
+        camera.aspect = saved.aspect; camera.updateProjectionMatrix();
+        renderer.render(scene, camera);
+      }
       return true;
-    } catch (e) { return false; }
+    } catch (e) {
+      if (saved){ try { renderer.setSize(saved.w, saved.h, false); camera.aspect = saved.aspect; camera.updateProjectionMatrix(); scene.background = saved.bg; state.doorsOpen = saved.doorsOpen; openAmount = saved.openAmount; } catch (e2) {} }
+      return false;
+    }
   }
   return { rebuild: rebuild, resize: resize, setView: setView, setDragMode: setDragMode, exportImage: exportImage };
 })();
@@ -2203,6 +2273,13 @@ function wire(){
   $("btnExportImg").addEventListener("click", function(){
     if (window.GL3D && GL3D.exportImage()) setStatus("اتحفظت صورة التصميم 3D على جهازك (kitchen-3d.png)", "ok");
     else setStatus("تعذّر تصدير الصورة — جرّب تاني بعد ما يظهر الـ 3D", "err");
+  });
+  $("btnExport4k").addEventListener("click", function(){
+    setStatus("بجهّز صورة 4K… ثواني", "");
+    setTimeout(function(){
+      if (window.GL3D && GL3D.exportImage(true)) setStatus("اتحفظت صورة 4K (3840×2160) على جهازك — بمنظر منظور، والضلف مفتوحة، وخلفية فاتحة زي صور العرض", "ok");
+      else setStatus("تعذّر تصدير صورة 4K — جرّب تاني بعد ما يظهر الـ 3D", "err");
+    }, 60);
   });
   $("btnDelSel").addEventListener("click", function(){
     var u = selectedUnit();
