@@ -200,6 +200,7 @@ main{padding-bottom:40px}
         <button type="button" class="vbtn" id="viewTop">من أعلى</button>
         <button type="button" class="vbtn" id="btnDoors" aria-pressed="false">فتح الضلف</button>
         <button type="button" class="vbtn" id="btnDrag" aria-pressed="false">سحب مغناطيسي</button>
+        <button type="button" class="vbtn" id="btnDelSel">حذف المختارة</button>
         <span class="vchip hidden" id="selChip"></span>
       </div>
       <p class="vempty hidden" id="emptyHint">الغرفة فاضية — اختار الحائط وضيف أول وحدة من المكتبة تحت، وهتظهر هنا فورًا في الـ 3D.</p>
@@ -277,6 +278,7 @@ main{padding-bottom:40px}
       <ul class="unit-list" id="wallUnits"></ul>
       <p class="tiny dim" id="wallUnitsEmpty">لا توجد وحدات على هذا الحائط بعد.</p>
       <p class="tiny dim" id="projTotals" style="margin-top:8px"></p>
+      <div class="btnrow" style="margin-top:8px"><button type="button" class="btn danger-o" id="btnClearAll">مسح كل الوحدات</button></div>
     </div>
 
     <!-- selected unit editor -->
@@ -305,6 +307,9 @@ main{padding-bottom:40px}
       <div id="edFlags" style="display:flex;gap:16px;margin-top:4px">
         <label class="checkrow"><input type="checkbox" id="edSink"> فيها حوض</label>
         <label class="checkrow"><input type="checkbox" id="edStove"> فيها بوتاجاز</label>
+      </div>
+      <div style="display:flex;gap:16px;margin-top:4px">
+        <label class="checkrow"><input type="checkbox" id="edDishRack"> فيها مطبقية (رف أطباق ستانلس)</label>
       </div>
       <div class="grid3" style="margin-top:8px" id="edDims"></div>
       <div style="margin-top:8px" id="edOffsetWrap"></div>
@@ -339,6 +344,23 @@ main{padding-bottom:40px}
     <div class="card">
       <h2>الخامات والتشطيبات</h2>
       <div id="materials"></div>
+    </div>
+
+    <!-- custom colors & texture -->
+    <div class="card">
+      <h2>ألوان مخصصة وملمس</h2>
+      <p class="small dim" style="margin-top:2px">اختار أي لون بالظبط للقطاع أو الحشوة أو الضلف — اللون المخصص بيغلب لون الخامة المختارة فوق. ولو عندك صورة ملمس (خشب، رخام...) ارفعها وهتتطبق على الحشوات والجوانب في الـ 3D.</p>
+      <div class="grid3" style="margin-top:10px">
+        <label class="flabel"><span>لون القطاع (الألوميتال)</span><input type="color" id="customProfileColor" value="#c7cdd6"></label>
+        <label class="flabel"><span>لون الحشوة والجوانب</span><input type="color" id="customSheetColor" value="#9a6b43"></label>
+        <label class="flabel"><span>لون الضلف</span><input type="color" id="customDoorColor" value="#9a6b43"></label>
+      </div>
+      <div class="btnrow" style="margin-top:10px">
+        <button type="button" class="btn" id="btnClearCustom">إلغاء الألوان المخصصة</button>
+      </div>
+      <label class="flabel" style="margin-top:12px"><span>صورة ملمس للحشوات (JPG/PNG)</span><input type="file" id="texUpload" accept="image/*"></label>
+      <div class="btnrow" style="margin-top:8px"><button type="button" class="btn" id="btnClearTex">مسح الملمس</button></div>
+      <p class="tiny dim" id="texStatus" style="margin-top:6px"></p>
     </div>
 
     <!-- install -->
@@ -493,13 +515,15 @@ var UNIT_TYPES = [
   { id:"top-2d", name:"دور علوي ضلفتين زجاج", kind:"top", defW:800, defH:600, defD:320, doors:2, drawers:0, shelves:1, doorStyle:"glass" },
   { id:"top-3d", name:"دور علوي 3 ضلف", kind:"top", defW:1200, defH:600, defD:320, doors:3, drawers:0, shelves:1, doorStyle:"solid" },
   { id:"top-corner", name:"دور علوي ركن", kind:"top", defW:600, defH:600, defD:320, doors:1, drawers:0, shelves:1, doorStyle:"solid", cornerL:true },
-  { id:"top-open", name:"دور علوي أرفف مفتوحة", kind:"top", defW:600, defH:600, defD:320, doors:0, drawers:0, shelves:2, doorStyle:"solid" }
+  { id:"top-open", name:"دور علوي أرفف مفتوحة", kind:"top", defW:600, defH:600, defD:320, doors:0, drawers:0, shelves:2, doorStyle:"solid" },
+  { id:"wall-dishrack", name:"علوية مطبقية", kind:"wall", defW:800, defH:720, defD:320, doors:2, drawers:0, shelves:1, doorStyle:"glass", dishRack:true }
 ];
 function unitType(id){ for (var i=0;i<UNIT_TYPES.length;i++) if (UNIT_TYPES[i].id===id) return UNIT_TYPES[i]; return UNIT_TYPES[0]; }
 function unitLabel(u){ var c=(u.customName||"").trim(); return c || unitType(u.type).name; }
 function unitKind(u){ return u.customKind || unitType(u.type).kind; }
 function unitSink(u){ return u.sink != null ? !!u.sink : !!unitType(u.type).sink; }
 function unitStove(u){ return u.stove != null ? !!u.stove : !!unitType(u.type).stove; }
+function unitDishRack(u){ return u.dishRack != null ? !!u.dishRack : !!unitType(u.type).dishRack; }
 function getNotch(u){ var n = u.notch || {}; return { w: Math.max(0, n.w || 0), d: Math.max(0, n.d || 0), side: n.side === "right" ? "right" : "left" }; }
 function getFixed(u){ var f = u.fixed || {}; return { w: Math.max(0, f.w || 0), side: f.side === "left" ? "left" : "right" }; }
 
@@ -509,7 +533,11 @@ var PROFILE_COLORS = [
   { id:"black", name:"أسود", hex:"#23262b", metalness:0.6, roughness:0.5 },
   { id:"bronze", name:"برونزي", hex:"#8a6844", metalness:0.85, roughness:0.4 },
   { id:"white", name:"أبيض", hex:"#eceff1", metalness:0.2, roughness:0.5 },
-  { id:"anthracite", name:"أنثراسيت", hex:"#4a5058", metalness:0.7, roughness:0.45 }
+  { id:"anthracite", name:"أنثراسيت", hex:"#4a5058", metalness:0.7, roughness:0.45 },
+  { id:"gold", name:"ذهبي", hex:"#d4af37", metalness:0.9, roughness:0.3 },
+  { id:"copper", name:"نحاسي", hex:"#b87333", metalness:0.9, roughness:0.35 },
+  { id:"navy", name:"كحلي", hex:"#1f2a44", metalness:0.6, roughness:0.5 },
+  { id:"darkgreen", name:"أخضر غامق", hex:"#2e5d4b", metalness:0.5, roughness:0.5 }
 ];
 var SHEET_TYPES = [
   { id:"fiber-wood", name:"فيبر خشابي", hex:"#9a6b43", metalness:0.05, roughness:0.8 },
@@ -518,23 +546,29 @@ var SHEET_TYPES = [
   { id:"alu-sheet", name:"صاج ألوميتال فضي", hex:"#ccd2da", metalness:0.85, roughness:0.4 },
   { id:"acrylic-teal", name:"أكريليك أخضر مائي", hex:"#3f7d74", metalness:0.1, roughness:0.35 },
   { id:"acrylic-navy", name:"أكريليك كحلي", hex:"#2c3e5d", metalness:0.1, roughness:0.35 },
-  { id:"fiber-oak", name:"فيبر بلوط فاتح", hex:"#c8a878", metalness:0.05, roughness:0.8 }
+  { id:"fiber-oak", name:"فيبر بلوط فاتح", hex:"#c8a878", metalness:0.05, roughness:0.8 },
+  { id:"acrylic-white", name:"أكريليك أبيض لامع", hex:"#f5f5f5", metalness:0.1, roughness:0.25 },
+  { id:"acrylic-darkgray", name:"أكريليك رمادي غامق", hex:"#55595c", metalness:0.1, roughness:0.35 },
+  { id:"fiber-beige", name:"فيبر بيج", hex:"#d8cbb0", metalness:0.05, roughness:0.8 },
+  { id:"acrylic-red", name:"أكريليك أحمر", hex:"#a83232", metalness:0.1, roughness:0.35 }
 ];
 var COUNTERTOPS = [
   { id:"granite-black", name:"جرانيت أسود", hex:"#2b2b2e", metalness:0.1, roughness:0.25 },
   { id:"marble-white", name:"رخام أبيض", hex:"#e9e7e2", metalness:0.05, roughness:0.2 },
   { id:"corian-beige", name:"كوريان بيج", hex:"#d9cbb2", metalness:0.05, roughness:0.4 },
-  { id:"alu-top", name:"سطح ألوميتال", hex:"#c7cdd6", metalness:0.9, roughness:0.3 }
+  { id:"alu-top", name:"سطح ألوميتال", hex:"#c7cdd6", metalness:0.9, roughness:0.3 },
+  { id:"marble-gray", name:"رخام رمادي", hex:"#8a8d90", metalness:0.05, roughness:0.2 },
+  { id:"wood-top", name:"سطح خشابي", hex:"#a67c52", metalness:0.05, roughness:0.5 }
 ];
 function swatch(list, id){ for (var i=0;i<list.length;i++) if (list[i].id===id) return list[i]; return list[0]; }
 
 var DEFAULT_PRICES = { profilePerMeter:95, sheetPerM2:1450, glassPerM2:850, countertopPerMeter:1800,
-  hinge:45, handle:60, runner:220, leg:35, shelfSupport:8, sinkPrice:2400, laborPerMeter:900, profitPercent:15 };
+  hinge:45, handle:60, runner:220, leg:35, shelfSupport:8, sinkPrice:2400, dishRackPrice:650, laborPerMeter:900, profitPercent:15 };
 var PRICE_FIELDS = [
   ["profilePerMeter","القطاع (ج/متر)"],["sheetPerM2","الألواح (ج/م²)"],["glassPerM2","الزجاج (ج/م²)"],
   ["countertopPerMeter","سطح العمل (ج/متر)"],["hinge","مفصلة (ج)"],["handle","مقبض (ج)"],
   ["runner","مجرى درج (ج)"],["leg","رجل (ج)"],["shelfSupport","حامل رف (ج)"],
-  ["sinkPrice","حوض (ج)"],["laborPerMeter","مصنعية (ج/متر)"],["profitPercent","هامش الربح (٪)"]
+  ["sinkPrice","حوض (ج)"],["dishRackPrice","مطبقية (ج)"],["laborPerMeter","مصنعية (ج/متر)"],["profitPercent","هامش الربح (٪)"]
 ];
 
 var WALLS = [ {id:"back",name:"الحائط الخلفي"}, {id:"left",name:"الحائط الأيسر"}, {id:"right",name:"الحائط الأيمن"} ];
@@ -560,7 +594,7 @@ function makeCustomUnit(spec, wall, offset){
     doors:spec.doors, drawers:spec.drawers, shelves:spec.shelves, doorStyle:spec.doorStyle, sheetOverride:null,
     customName:(spec.name||"").trim() || "وحدة مخصصة", customKind:spec.kind,
     sink: spec.kind==="base" ? !!spec.sink : false, stove: spec.kind==="base" ? !!spec.stove : false,
-    notch:{w:0,d:0,side:'left'}, fixed:{w:0,side:'right'} };
+    notch:{w:0,d:0,side:'left'}, fixed:{w:0,side:'right'}, dishRack:false };
 }
 function wallLength(data, wall){ return wall === "back" ? data.room.width : data.room.depth; }
 function nextOffset(data, wall, kind){
@@ -644,17 +678,18 @@ function cutUnit(u, defaultSheet){
   }
   return { unit:u, profiles:profiles, sheets:sheets, hinges:doorCount * 2, handles:doorCount + u.drawers,
     runners:u.drawers, legs: kind === "base" ? 4 : 0, shelfSupports:u.shelves * 4,
-    hasSink:unitSink(u), hasStove:unitStove(u) };
+    hasSink:unitSink(u), hasStove:unitStove(u), dishRack: unitDishRack(u) ? 1 : 0 };
 }
 function cutProject(data){
   var perUnit = data.units.map(function(u){ return cutUnit(u, data.sheetType); });
   var profiles = [], sheets = [];
-  var hinges=0, handles=0, runners=0, legs=0, shelfSupports=0, sinks=0, baseLinearMm=0;
+  var hinges=0, handles=0, runners=0, legs=0, shelfSupports=0, sinks=0, dishRacks=0, baseLinearMm=0;
   perUnit.forEach(function(c){
     c.profiles.forEach(function(p){ addCut(profiles, p.label, p.length, p.count); });
     c.sheets.forEach(function(s){ addSheet(sheets, s.label, s.w, s.h, s.count, s.material); });
     hinges += c.hinges; handles += c.handles; runners += c.runners; legs += c.legs; shelfSupports += c.shelfSupports;
     if (c.hasSink) sinks += 1;
+    dishRacks += c.dishRack || 0;
     if (unitKind(c.unit) === "base") baseLinearMm += c.unit.width;
   });
   profiles.sort(function(a,b){ return b.length - a.length; });
@@ -667,7 +702,7 @@ function cutProject(data){
   return { perUnit:perUnit, profiles:profiles, sheets:sheets, totalProfileMm:totalProfileMm,
     barsNeeded: totalProfileMm === 0 ? 0 : Math.ceil(totalProfileMm / BAR_LENGTH_MM),
     sheetAreaM2:sheetArea, glassAreaM2:glassArea, hinges:hinges, handles:handles, runners:runners,
-    legs:legs, shelfSupports:shelfSupports, sinks:sinks, baseLinearMeters: baseLinearMm / 1000 };
+    legs:legs, shelfSupports:shelfSupports, sinks:sinks, dishRacks:dishRacks, baseLinearMeters: baseLinearMm / 1000 };
 }
 function quoteProject(data, prices){
   var cut = cutProject(data);
@@ -684,6 +719,7 @@ function quoteProject(data, prices){
   push("أرجل", cut.legs + " × " + fmt(prices.leg) + " ج", cut.legs * prices.leg);
   push("حوامل أرفف", cut.shelfSupports + " × " + fmt(prices.shelfSupport) + " ج", cut.shelfSupports * prices.shelfSupport);
   push("حوض", cut.sinks + " × " + fmt(prices.sinkPrice) + " ج", cut.sinks * prices.sinkPrice);
+  push("مطبقية ستانلس", cut.dishRacks + " × " + fmt(prices.dishRackPrice) + " ج", cut.dishRacks * prices.dishRackPrice);
   var materials = lines.reduce(function(s,l){ return s + l.amount; }, 0);
   var labor = cut.baseLinearMeters * prices.laborPerMeter;
   var profit = ((materials + labor) * prices.profitPercent) / 100;
@@ -948,7 +984,7 @@ function loadProjectById(id){
   state.clientName = found.clientName || "";
   var d = emptyProject();
   var src = found.data || {};
-  d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor;
+  d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor; d.customProfile = src.customProfile || ""; d.customSheet = src.customSheet || ""; d.customDoor = src.customDoor || "";
   d.sheetType = src.sheetType || d.sheetType; d.countertop = src.countertop || d.countertop;
   d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.notes = src.notes || "";
   state.data = d;
@@ -1059,7 +1095,12 @@ function buildStaticSections(){
       b.type = "button"; b.className = "swatch"; b.setAttribute("data-id", s.id);
       b.setAttribute("aria-label", row[0] + ": " + s.name);
       b.innerHTML = "<i style='background:" + s.hex + "'></i>" + esc(s.name);
-      (function(key, id){ b.addEventListener("click", function(){ state.data[key] = id; afterChange(); }); })(row[2], s.id);
+      (function(key, id){ b.addEventListener("click", function(){
+        state.data[key] = id;
+        if (key === "profileColor") state.data.customProfile = "";
+        if (key === "sheetType"){ state.data.customSheet = ""; state.data.customDoor = ""; }
+        afterChange();
+      }); })(row[2], s.id);
       div.appendChild(b);
     });
     mat.appendChild(h); mat.appendChild(div);
@@ -1129,7 +1170,11 @@ function renderDesign(){
     b.innerHTML = "<span class='u-name'>" + esc(unitLabel(u)) + "</span><span class='u-meta tabnums'>" +
       cm(u.width) + "×" + cm(u.height) + "×" + cm(u.depth) + " سم — على بُعد " + cm(u.offset) + " سم</span>";
     b.addEventListener("click", function(){ state.selectedId = u.id; afterChange(false); });
-    li.appendChild(b); ul.appendChild(li);
+    li.appendChild(b);
+    var del = document.createElement("button"); del.type = "button"; del.className = "btn sm danger-o"; del.textContent = "✕ حذف";
+    del.setAttribute("aria-label", "حذف " + unitLabel(u));
+    del.addEventListener("click", function(ev){ ev.stopPropagation(); removeUnit(u.id); });
+    li.appendChild(del); ul.appendChild(li);
   });
   $("wallUnitsEmpty").classList.toggle("hidden", wallUnits.length > 0);
   var cl = $("colList"); if (cl){ cl.innerHTML = "";
@@ -1179,6 +1224,7 @@ function renderEditor(sel){
   $("edStyle").value = sel.doorStyle;
   $("edSheet").value = sel.sheetOverride || "";
   $("edWall").value = sel.wall;
+  $("edDishRack").checked = unitDishRack(sel);
   (function(){
     var n = getNotch(sel), f = getFixed(sel);
     function setVal(id, v){ var el = $(id); if (document.activeElement !== el) el.value = v; }
@@ -1408,6 +1454,23 @@ var GL3D = (function(){
   scene.add(unitsGroup);
   var doors = [], drawers = [], openAmount = 0, selectedHelper = null;
   var dragMode = false, drag = null, lastData = null;
+  var texCache = { url: null, tex: null, loading: false };
+  function sheetTexture(){
+    var url = null; try { url = localStorage.getItem("alu3d.github.texture.v1"); } catch(e) {}
+    if (!url) return null;
+    if (texCache.url === url && texCache.tex) return texCache.tex;
+    if (texCache.loading) return texCache.tex;
+    texCache.loading = true; texCache.url = url;
+    var img = new Image();
+    img.onload = function(){
+      var t = new THREE.CanvasTexture(img); t.encoding = THREE.sRGBEncoding;
+      t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+      texCache.tex = t; texCache.loading = false;
+      if (lastData) rebuild(lastData, state.selectedId);
+    };
+    img.src = url;
+    return null;
+  }
   var magnetHelper = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
     new THREE.MeshBasicMaterial({ color: 0xe85d26, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }));
   magnetHelper.visible = false; magnetHelper.renderOrder = 9; scene.add(magnetHelper);
@@ -1497,7 +1560,11 @@ var GL3D = (function(){
   function buildUnit(u, data, profileMat, topMat, defaultSheet){
     var kind = unitKind(u), hasSink = unitSink(u), hasStove = unitStove(u);
     var sheetDef = u.sheetOverride ? swatch(SHEET_TYPES, u.sheetOverride) : defaultSheet;
-    var sheetMat = mat(sheetDef.hex, sheetDef.metalness, sheetDef.roughness);
+    var sheetMat = mat(data.customSheet || sheetDef.hex, sheetDef.metalness, sheetDef.roughness);
+    var _tex = sheetTexture();
+    if (_tex){ sheetMat.map = _tex; sheetMat.needsUpdate = true; }
+    var doorMat = data.customDoor ? mat(data.customDoor, sheetDef.metalness, sheetDef.roughness) : sheetMat;
+    if (_tex && data.customDoor){ doorMat.map = _tex; doorMat.needsUpdate = true; }
     var darkMat = mat("#26282c", 0.4, 0.5);
     var chromeMat = mat("#d7dce2", 1, 0.15);
     var glassMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color("#bcd6dd"), metalness: 0, roughness: 0.08,
@@ -1587,7 +1654,7 @@ var GL3D = (function(){
       mk(doorW, rail, 0, -doorH / 2 + rail / 2);
       mk(rail, doorH - 2 * rail, -doorW / 2 + rail / 2, 0);
       mk(rail, doorH - 2 * rail, doorW / 2 - rail / 2, 0);
-      var panelMesh = new THREE.Mesh(new THREE.BoxGeometry(doorW - 2 * rail + 0.01, doorH - 2 * rail + 0.01, 0.012), glazed ? glassMat : sheetMat);
+      var panelMesh = new THREE.Mesh(new THREE.BoxGeometry(doorW - 2 * rail + 0.01, doorH - 2 * rail + 0.01, 0.012), glazed ? glassMat : doorMat);
       panelMesh.position.z = -0.002;
       panelMesh.castShadow = true;
       if (glazed) panelMesh.renderOrder = 2;
@@ -1658,6 +1725,24 @@ var GL3D = (function(){
       micro.position.set(0, y0 + bodyH * 0.72, frontZ + 0.012); grp.add(micro);
       makeHandle(grp, 0, y0 + bodyH * 0.42 + 0.32, frontZ + 0.035, W * 0.6);
     }
+    if (unitDishRack(u)){
+      var rackY = y0 + bodyH * 0.52;
+      [-0.09, 0.09].forEach(function(dz){
+        var rail = new THREE.Mesh(new THREE.BoxGeometry(W - 0.08, 0.012, 0.012), chromeMat);
+        rail.position.set(0, rackY, dz); grp.add(rail);
+      });
+      var plateMat = new THREE.MeshStandardMaterial({ color: "#f4f2ee", roughness: 0.25, metalness: 0.05 });
+      for (var pi = 0; pi < 7; pi++){
+        var plate = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.008, 24), plateMat);
+        plate.rotation.x = Math.PI / 2 - 0.18;
+        plate.position.set(-W / 2 + 0.09 + pi * Math.min(0.09, (W - 0.18) / 6), rackY + 0.09, 0);
+        plate.castShadow = true; grp.add(plate);
+      }
+      for (var bi = 0; bi < 3; bi++){
+        var bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.045, 20), plateMat);
+        bowl.position.set(-W / 2 + 0.12 + bi * 0.14, y0 + bodyH * 0.3, 0); grp.add(bowl);
+      }
+    }
     if (u.cornerL){
       var armD = D, armX = (u.offset < wallLength(data, u.wall) / 2) ? (-W / 2 + armD / 2) : (W / 2 - armD / 2);
       box(armD, bodyH, armD, sheetMat, armX, yc, D / 2 + armD / 2);
@@ -1712,7 +1797,7 @@ var GL3D = (function(){
     var profile = swatch(PROFILE_COLORS, data.profileColor);
     var sheetDef = swatch(SHEET_TYPES, data.sheetType);
     var topDef = swatch(COUNTERTOPS, data.countertop);
-    var profileMat = mat(profile.hex, profile.metalness, profile.roughness);
+    var profileMat = mat(data.customProfile || profile.hex, profile.metalness, profile.roughness);
     var topMat = mat(topDef.hex, topDef.metalness, topDef.roughness);
     // room
     var room = new THREE.Group(); room.name = "room";
@@ -2059,6 +2144,22 @@ function wire(){
     addColumn(w, off, wd, dp);
     setStatus("اتضاف العمود على " + wallName(w), "ok");
   });
+  $("btnDelSel").addEventListener("click", function(){
+    var u = selectedUnit();
+    if (!u){ setStatus("اختار وحدة من الـ 3D أو من القايمة الأول", "err"); return; }
+    removeUnit(u.id); setStatus("اتحذفت: " + unitLabel(u), "ok");
+  });
+  $("btnClearAll").addEventListener("click", function(){
+    if (!state.confirmClearAll){
+      state.confirmClearAll = true;
+      $("btnClearAll").textContent = "متأكد؟ دوس تاني لمسح كل الوحدات";
+      setTimeout(function(){ state.confirmClearAll = false; var b = $("btnClearAll"); if (b) b.textContent = "مسح كل الوحدات"; }, 4000);
+      return;
+    }
+    state.confirmClearAll = false; $("btnClearAll").textContent = "مسح كل الوحدات";
+    state.data.units = []; state.selectedId = null; afterChange();
+    setStatus("اتمسحت كل الوحدات — الغرفة والخامات زي ما هي", "ok");
+  });
   $("btnDoors").addEventListener("click", function(){
     state.doorsOpen = !state.doorsOpen;
     var b = $("btnDoors");
@@ -2083,9 +2184,32 @@ function wire(){
   $("edKind").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { customKind: $("edKind").value }); });
   $("edSink").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { sink: $("edSink").checked }); });
   $("edStove").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { stove: $("edStove").checked }); });
+  $("edDishRack").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { dishRack: $("edDishRack").checked }); });
   $("edStyle").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { doorStyle: $("edStyle").value }); });
   $("edSheet").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { sheetOverride: $("edSheet").value || null }); });
   $("edWall").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { wall: $("edWall").value }); });
+  $("customProfileColor").addEventListener("input", function(){ state.data.customProfile = $("customProfileColor").value; afterChange(false); if (window.GL3D) GL3D.rebuild(state.data, state.selectedId); });
+  $("customSheetColor").addEventListener("input", function(){ state.data.customSheet = $("customSheetColor").value; afterChange(false); if (window.GL3D) GL3D.rebuild(state.data, state.selectedId); });
+  $("customDoorColor").addEventListener("input", function(){ state.data.customDoor = $("customDoorColor").value; afterChange(false); if (window.GL3D) GL3D.rebuild(state.data, state.selectedId); });
+  $("btnClearCustom").addEventListener("click", function(){ state.data.customProfile = ""; state.data.customSheet = ""; state.data.customDoor = ""; afterChange(); setStatus("اتلغت الألوان المخصصة ورجعنا لألوان الخامات", "ok"); });
+  $("texUpload").addEventListener("change", function(){
+    var f = $("texUpload").files && $("texUpload").files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function(){
+      var img = new Image();
+      img.onload = function(){
+        var sc = Math.min(1, 512 / Math.max(img.width, img.height));
+        var cv = document.createElement("canvas"); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+        try { localStorage.setItem("alu3d.github.texture.v1", cv.toDataURL("image/jpeg", 0.85)); $("texStatus").textContent = "الملمس اترفع واتطبق على الحشوات."; }
+        catch(e){ $("texStatus").textContent = "الصورة كبيرة — جرّب صورة أصغر."; return; }
+        afterChange();
+      };
+      img.src = rd.result;
+    };
+    rd.readAsDataURL(f);
+  });
+  $("btnClearTex").addEventListener("click", function(){ try { localStorage.removeItem("alu3d.github.texture.v1"); } catch(e){} $("texStatus").textContent = "اتمسح الملمس."; afterChange(); });
   $("edPrev").addEventListener("click", function(){ var u = selectedUnit(); if (u) swapWithNeighbor(u, -1); });
   $("edNext").addEventListener("click", function(){ var u = selectedUnit(); if (u) swapWithNeighbor(u, 1); });
   $("edDup").addEventListener("click", function(){ var u = selectedUnit(); if (u) duplicateUnit(u); });
@@ -2133,7 +2257,7 @@ function wire(){
     state.projectName = draft.projectName || "";
     state.clientName = draft.clientName || "";
     var d = emptyProject(), src = draft.data;
-    d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor;
+    d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor; d.customProfile = src.customProfile || ""; d.customSheet = src.customSheet || ""; d.customDoor = src.customDoor || "";
     d.sheetType = src.sheetType || d.sheetType; d.countertop = src.countertop || d.countertop;
     d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.notes = src.notes || "";
     state.data = d;
@@ -2147,7 +2271,7 @@ function wire(){
       state.projectName = list[0].name;
       state.clientName = list[0].clientName || "";
       var d2 = emptyProject(), src2 = list[0].data || {};
-      d2.room = src2.room || d2.room; d2.profileColor = src2.profileColor || d2.profileColor;
+      d2.room = src2.room || d2.room; d2.profileColor = src2.profileColor || d2.profileColor; d2.customProfile = src2.customProfile || ""; d2.customSheet = src2.customSheet || ""; d2.customDoor = src2.customDoor || "";
       d2.sheetType = src2.sheetType || d2.sheetType; d2.countertop = src2.countertop || d2.countertop;
       d2.units = Array.isArray(src2.units) ? src2.units : []; d2.columns = Array.isArray(src2.columns) ? src2.columns : []; d2.notes = src2.notes || "";
       state.data = d2;
