@@ -324,6 +324,15 @@ main{padding-bottom:40px}
       <label class="flabel" style="margin-top:8px"><span>حائط الوحدة</span>
         <select id="edWall"></select>
       </label>
+      <h3 class="dim" style="margin-top:14px">خلع للعمود وثابت ملاصق</h3>
+      <p class="tiny dim">الخلع: فراغ في ظهر الوحدة يلف حوالين عمود مبني — اكتب عرضه وعمقه بالسم واختار جهته، ولو صفر يبقى مفيش خلع. الثابت: لوح ثابت لازق في جنب الوحدة، مثلًا قصاد البوتاجاز عشان يسد الفراغ ويحمي من الحرارة — اكتب عرضه بالسم واختار جهته، ولو صفر يبقى مفيش ثابت.</p>
+      <div class="grid3" style="margin-top:8px">
+        <label class="flabel"><span>الخلع — العرض (سم)</span><input type="number" id="edNotchW" min="0" max="100" step="1"></label>
+        <label class="flabel"><span>الخلع — العمق (سم)</span><input type="number" id="edNotchD" min="0" max="60" step="1"></label>
+        <label class="flabel"><span>الخلع — الجهة</span><select id="edNotchSide"><option value="left">شمال الوحدة</option><option value="right">يمين الوحدة</option></select></label>
+        <label class="flabel"><span>الثابت — العرض (سم)</span><input type="number" id="edFixedW" min="0" max="60" step="1"></label>
+        <label class="flabel"><span>الثابت — الجهة</span><select id="edFixedSide"><option value="right">يمين الوحدة</option><option value="left">شمال الوحدة</option></select></label>
+      </div>
     </div>
 
     <!-- materials -->
@@ -476,13 +485,18 @@ var UNIT_TYPES = [
   { id:"tall-fridge", name:"طويلة ثلاجة", kind:"tall", defW:700, defH:2100, defD:650, doors:1, drawers:0, shelves:2, doorStyle:"solid" },
   { id:"tall-pantry", name:"طويلة مخزن بأدراج", kind:"tall", defW:800, defH:2100, defD:560, doors:2, drawers:2, shelves:3, doorStyle:"solid" },
   { id:"base-corner-l", name:"ركن L سفلي", kind:"base", defW:900, defH:860, defD:560, doors:1, drawers:0, shelves:1, doorStyle:"solid", cornerL:true },
-  { id:"wall-corner-l", name:"ركن L علوي", kind:"wall", defW:900, defH:720, defD:320, doors:1, drawers:0, shelves:2, doorStyle:"solid", cornerL:true }
+  { id:"wall-corner-l", name:"ركن L علوي", kind:"wall", defW:900, defH:720, defD:320, doors:1, drawers:0, shelves:2, doorStyle:"solid", cornerL:true },
+  { id:"fixed-base", name:"ثابت سفلي (جنب بوتاجاز)", kind:"base", defW:150, defH:860, defD:560, doors:0, drawers:0, shelves:0, doorStyle:"solid" },
+  { id:"fixed-wall", name:"ثابت علوي", kind:"wall", defW:150, defH:720, defD:320, doors:0, drawers:0, shelves:0, doorStyle:"solid" },
+  { id:"fixed-tall", name:"ثابت طويل", kind:"tall", defW:150, defH:2100, defD:560, doors:0, drawers:0, shelves:0, doorStyle:"solid" }
 ];
 function unitType(id){ for (var i=0;i<UNIT_TYPES.length;i++) if (UNIT_TYPES[i].id===id) return UNIT_TYPES[i]; return UNIT_TYPES[0]; }
 function unitLabel(u){ var c=(u.customName||"").trim(); return c || unitType(u.type).name; }
 function unitKind(u){ return u.customKind || unitType(u.type).kind; }
 function unitSink(u){ return u.sink != null ? !!u.sink : !!unitType(u.type).sink; }
 function unitStove(u){ return u.stove != null ? !!u.stove : !!unitType(u.type).stove; }
+function getNotch(u){ var n = u.notch || {}; return { w: Math.max(0, n.w || 0), d: Math.max(0, n.d || 0), side: n.side === "right" ? "right" : "left" }; }
+function getFixed(u){ var f = u.fixed || {}; return { w: Math.max(0, f.w || 0), side: f.side === "left" ? "left" : "right" }; }
 
 var PROFILE_COLORS = [
   { id:"silver", name:"فضي مطفي", hex:"#c7cdd6", metalness:0.9, roughness:0.35 },
@@ -539,7 +553,8 @@ function makeCustomUnit(spec, wall, offset){
   return { id:newUid(), type:"custom", wall:wall, offset:offset, width:spec.width, height:spec.height, depth:spec.depth,
     doors:spec.doors, drawers:spec.drawers, shelves:spec.shelves, doorStyle:spec.doorStyle, sheetOverride:null,
     customName:(spec.name||"").trim() || "وحدة مخصصة", customKind:spec.kind,
-    sink: spec.kind==="base" ? !!spec.sink : false, stove: spec.kind==="base" ? !!spec.stove : false };
+    sink: spec.kind==="base" ? !!spec.sink : false, stove: spec.kind==="base" ? !!spec.stove : false,
+    notch:{w:0,d:0,side:'left'}, fixed:{w:0,side:'right'} };
 }
 function wallLength(data, wall){ return wall === "back" ? data.room.width : data.room.depth; }
 function nextOffset(data, wall, kind){
@@ -592,10 +607,28 @@ function cutUnit(u, defaultSheet){
     if (solid > 0) addSheet(sheets, "حشوة ضلفة", doorW - 60, doorH - 60, solid, sheet);
     if (glazed > 0) addSheet(sheets, "زجاج ضلفة", doorW - 60, doorH - 60, glazed, "glass");
   }
-  addSheet(sheets, "جنب", D, H, 2, sheet);
-  addSheet(sheets, "ظهر", W, H, 1, sheet);
-  addSheet(sheets, "قاعدة", W, D, 1, sheet);
-  if (kind === "wall") addSheet(sheets, "سقف وحدة", W, D, 1, sheet);
+  var _nt = getNotch(u), _hasNt = _nt.w > 0 && _nt.d > 0;
+  var _fx = getFixed(u);
+  if (_hasNt){
+    addSheet(sheets, "جنب (بعد الخلع)", D - _nt.d, H, 1, sheet);
+    addSheet(sheets, "جنب", D, H, 1, sheet);
+    addSheet(sheets, "ظهر (بعد الخلع)", W - _nt.w, H, 1, sheet);
+    addSheet(sheets, "قاعدة رئيسية (بعد الخلع)", W - _nt.w, D, 1, sheet);
+    addSheet(sheets, "قاعدة أمام الخلع", _nt.w, D - _nt.d, 1, sheet);
+  } else {
+    addSheet(sheets, "جنب", D, H, 2, sheet);
+    addSheet(sheets, "ظهر", W, H, 1, sheet);
+    addSheet(sheets, "قاعدة", W, D, 1, sheet);
+  }
+  if (kind === "wall"){
+    if (_hasNt){ addSheet(sheets, "سقف رئيسي (بعد الخلع)", W - _nt.w, D, 1, sheet); addSheet(sheets, "سقف أمام الخلع", _nt.w, D - _nt.d, 1, sheet); }
+    else addSheet(sheets, "سقف وحدة", W, D, 1, sheet);
+  }
+  if (_fx.w > 0){
+    addSheet(sheets, "لوح ثابت ملاصق", _fx.w, H, 1, sheet);
+    addCut(profiles, "قائم ثابت", H, 2);
+    addCut(profiles, "عارضة ثابت", Math.max(50, _fx.w - 50), 2);
+  }
   if (u.shelves > 0) addSheet(sheets, "رف", W - 60, D - 60, u.shelves, sheet);
   if (u.drawers > 0){
     addCut(profiles, "جنب درج", D - 70, u.drawers * 2);
@@ -1140,6 +1173,20 @@ function renderEditor(sel){
   $("edStyle").value = sel.doorStyle;
   $("edSheet").value = sel.sheetOverride || "";
   $("edWall").value = sel.wall;
+  (function(){
+    var n = getNotch(sel), f = getFixed(sel);
+    function setVal(id, v){ var el = $(id); if (document.activeElement !== el) el.value = v; }
+    setVal("edNotchW", n.w / 10); setVal("edNotchD", n.d / 10); $("edNotchSide").value = n.side;
+    setVal("edFixedW", f.w / 10); $("edFixedSide").value = f.side;
+    function commitNF(){
+      var nw = Math.max(0, Math.min(1000, Math.round(Number($("edNotchW").value || 0) * 10)));
+      var nd = Math.max(0, Math.min(600, Math.round(Number($("edNotchD").value || 0) * 10)));
+      var fw = Math.max(0, Math.min(600, Math.round(Number($("edFixedW").value || 0) * 10)));
+      patchUnit(sel.id, { notch: { w: nw, d: nd, side: $("edNotchSide").value }, fixed: { w: fw, side: $("edFixedSide").value } });
+    }
+    $("edNotchW").onchange = commitNF; $("edNotchD").onchange = commitNF; $("edNotchSide").onchange = commitNF;
+    $("edFixedW").onchange = commitNF; $("edFixedSide").onchange = commitNF;
+  })();
   // rebuild dim fields + steppers for this unit
   var dims = $("edDims"); dims.innerHTML = "";
   var id = sel.id;
@@ -1227,9 +1274,26 @@ function exportSketch(){
     if (u.wall === "back"){ x = u.offset; y = 0; w = u.width; h = u.depth; }
     else if (u.wall === "left"){ x = 0; y = u.offset; w = u.depth; h = u.width; }
     else { x = RW - u.depth; y = RD - u.offset - u.width; w = u.depth; h = u.width; }
-    return '<rect x="' + (x*scale).toFixed(1) + '" y="' + (y*scale).toFixed(1) + '" width="' + (w*scale).toFixed(1) + '" height="' + (h*scale).toFixed(1) + '" fill="#f4e8d8" stroke="#8a6844" stroke-width="2"/>' +
+    var out = '<rect x="' + (x*scale).toFixed(1) + '" y="' + (y*scale).toFixed(1) + '" width="' + (w*scale).toFixed(1) + '" height="' + (h*scale).toFixed(1) + '" fill="#f4e8d8" stroke="#8a6844" stroke-width="2"/>' +
       '<text x="' + ((x + w/2)*scale).toFixed(1) + '" y="' + ((y + h/2)*scale - 2).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="bold">' + esc(unitLabel(u)) + '</text>' +
       '<text x="' + ((x + w/2)*scale).toFixed(1) + '" y="' + ((y + h/2)*scale + 13).toFixed(1) + '" text-anchor="middle" font-size="10">' + (u.width/10) + 'x' + (u.height/10) + ' سم</text>';
+    var nt = getNotch(u);
+    if (nt.w > 0 && nt.d > 0){
+      var nx = u.wall === "back" ? (nt.side === "left" ? x : x + w - nt.w) : u.wall === "left" ? x : x + w - nt.d;
+      var ny = u.wall === "back" ? y : nt.side === "left" ? y : y + h - nt.w;
+      var nw = u.wall === "back" ? nt.w : nt.d, nh = u.wall === "back" ? nt.d : nt.w;
+      out += '<rect x="' + (nx*scale).toFixed(1) + '" y="' + (ny*scale).toFixed(1) + '" width="' + (nw*scale).toFixed(1) + '" height="' + (nh*scale).toFixed(1) + '" fill="#fff" stroke="#c00" stroke-width="2" stroke-dasharray="4,3"/>' +
+        '<text x="' + ((nx + nw/2)*scale).toFixed(1) + '" y="' + ((ny + nh/2)*scale).toFixed(1) + '" text-anchor="middle" font-size="9" fill="#c00">خلع ' + (nt.w/10) + 'x' + (nt.d/10) + '</text>';
+    }
+    var fx = getFixed(u);
+    if (fx.w > 0){
+      var fxr = u.wall === "back" ? { x: fx.side === "right" ? x + w : x - fx.w, y: y, w: fx.w, h: h } :
+        u.wall === "left" ? { x: x, y: fx.side === "right" ? y + h : y - fx.w, w: w, h: fx.w } :
+        { x: x, y: fx.side === "right" ? y - fx.w : y + h, w: w, h: fx.w };
+      out += '<rect x="' + (fxr.x*scale).toFixed(1) + '" y="' + (fxr.y*scale).toFixed(1) + '" width="' + (fxr.w*scale).toFixed(1) + '" height="' + (fxr.h*scale).toFixed(1) + '" fill="#dfe8ff" stroke="#2c3e5d" stroke-width="2"/>' +
+        '<text x="' + ((fxr.x + fxr.w/2)*scale).toFixed(1) + '" y="' + ((fxr.y + fxr.h/2)*scale).toFixed(1) + '" text-anchor="middle" font-size="9">ثابت ' + (fx.w/10) + ' سم</text>';
+    }
+    return out;
   }
   function topCol(c){
     var x, y, w, h;
@@ -1453,11 +1517,24 @@ var GL3D = (function(){
       }); });
     }
     var y0 = legH, yc = y0 + bodyH / 2, panel = 0.018;
-    box(panel, bodyH, D, sheetMat, -W / 2 + panel / 2, yc, 0);
-    box(panel, bodyH, D, sheetMat, W / 2 - panel / 2, yc, 0);
-    box(W, panel, D, sheetMat, 0, y0 + bodyH - panel / 2, 0);
-    box(W, panel, D, sheetMat, 0, y0 + panel / 2, 0);
-    box(W, bodyH, panel, sheetMat, 0, yc, -D / 2 + panel / 2);
+    var _n = getNotch(u), _hasN = _n.w > 0 && _n.d > 0;
+    var _nW = _hasN ? Math.min(_n.w * S, W - 0.05) : 0, _nD = _hasN ? Math.min(_n.d * S, D - 0.05) : 0;
+    var _nLeft = _n.side === "left";
+    // side panels: the notch side is shorter in depth (the back corner is cut out for the column)
+    box(panel, bodyH, _hasN && _nLeft ? D - _nD : D, sheetMat, -W / 2 + panel / 2, yc, _hasN && _nLeft ? _nD / 2 : 0);
+    box(panel, bodyH, _hasN && !_nLeft ? D - _nD : D, sheetMat, W / 2 - panel / 2, yc, _hasN && !_nLeft ? _nD / 2 : 0);
+    // top / bottom: main piece + front piece in front of the notch
+    if (_hasN){
+      box(W - _nW, panel, D, sheetMat, _nLeft ? _nW / 2 : -_nW / 2, y0 + bodyH - panel / 2, 0);
+      box(_nW, panel, D - _nD, sheetMat, _nLeft ? -W / 2 + _nW / 2 : W / 2 - _nW / 2, y0 + bodyH - panel / 2, _nD / 2);
+      box(W - _nW, panel, D, sheetMat, _nLeft ? _nW / 2 : -_nW / 2, y0 + panel / 2, 0);
+      box(_nW, panel, D - _nD, sheetMat, _nLeft ? -W / 2 + _nW / 2 : W / 2 - _nW / 2, y0 + panel / 2, _nD / 2);
+      box(W - _nW, bodyH, panel, sheetMat, _nLeft ? _nW / 2 : -_nW / 2, yc, -D / 2 + panel / 2);
+    } else {
+      box(W, panel, D, sheetMat, 0, y0 + bodyH - panel / 2, 0);
+      box(W, panel, D, sheetMat, 0, y0 + panel / 2, 0);
+      box(W, bodyH, panel, sheetMat, 0, yc, -D / 2 + panel / 2);
+    }
     var post = 0.028;
     [-1, 1].forEach(function(sx){ [-1, 1].forEach(function(sz){
       box(post, bodyH, post, profileMat, sx * (W / 2 - post / 2), yc, sz * (D / 2 - post / 2));
@@ -1573,6 +1650,24 @@ var GL3D = (function(){
       var armD = D, armX = (u.offset < wallLength(data, u.wall) / 2) ? (-W / 2 + armD / 2) : (W / 2 - armD / 2);
       box(armD, bodyH, armD, sheetMat, armX, yc, D / 2 + armD / 2);
       box(armD, post, post, profileMat, armX, y0 + bodyH - post / 2, D + armD / 2);
+    }
+    // notch (khal'): dark recess at the back corner + split back panel is handled below by rebuilding panels
+    var notch = getNotch(u), hasNotch = notch.w > 0 && notch.d > 0;
+    var nW = Math.min(notch.w * S, W - 0.05), nD = Math.min(notch.d * S, D - 0.05);
+    var nX = notch.side === "left" ? (-W / 2 + nW / 2) : (W / 2 - nW / 2);
+    if (hasNotch){
+      var cav = new THREE.Mesh(new THREE.BoxGeometry(nW, bodyH, nD), new THREE.MeshStandardMaterial({ color: "#17181c", roughness: 1 }));
+      cav.position.set(nX, yc, -D / 2 + nD / 2); grp.add(cav);
+    }
+    // fixed panel (thabet) stuck to the unit side, e.g. facing a stove
+    var fixed = getFixed(u);
+    if (fixed.w > 0){
+      var fW = fixed.w * S, fX = fixed.side === "right" ? (W / 2 + fW / 2) : (-W / 2 - fW / 2);
+      box(fW, bodyH, D, sheetMat, fX, yc, 0);
+      box(post, bodyH, post, profileMat, fX - fW / 2 + post / 2, yc, D / 2 - post / 2);
+      box(post, bodyH, post, profileMat, fX + fW / 2 - post / 2, yc, D / 2 - post / 2);
+      box(post, bodyH, post, profileMat, fX - fW / 2 + post / 2, yc, -D / 2 + post / 2);
+      box(post, bodyH, post, profileMat, fX + fW / 2 - post / 2, yc, -D / 2 + post / 2);
     }
     var RW = data.room.width * S, RD = data.room.depth * S;
     if (u.wall === "back"){
