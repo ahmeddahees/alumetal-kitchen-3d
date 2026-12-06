@@ -1771,5 +1771,57 @@ function wire(){
   if (window.GL3D) GL3D.setView("perspective", state.data.room);
 })();
 </script>
+
+<script>
+// Auto-update (v2): when a new version is pushed to GitHub Pages, the service worker
+// downloads it in the background and shows this banner. Tapping "حدّث الآن" activates
+// the new version and reloads. Projects/draft/price list live in localStorage, which the
+// service worker never clears (only Cache Storage is cleared), so entered data is preserved.
+// A backup snapshot is also saved to localStorage just before reload.
+(function(){
+  if (!("serviceWorker" in navigator)) return;
+  var reloaded = false, waitingWorker = null;
+  function showBanner(){
+    if (document.getElementById("appUpdateBanner")) return;
+    var b = document.createElement("div");
+    b.id = "appUpdateBanner";
+    b.style.cssText = "position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;background:#1a7f37;color:#fff;padding:12px 14px;border-radius:12px;display:flex;gap:10px;align-items:center;justify-content:space-between;box-shadow:0 6px 24px rgba(0,0,0,.3);font-family:inherit;direction:rtl";
+    b.innerHTML = "<span>فيه تحديث جديد للتطبيق — مشاريعك محفوظة ومش هتضيع.</span>";
+    var btn = document.createElement("button");
+    btn.textContent = "حدّث الآن";
+    btn.style.cssText = "background:#fff;color:#1a7f37;border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;white-space:nowrap";
+    btn.onclick = function(){
+      try {
+        var snap = {};
+        for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); snap[k] = localStorage.getItem(k); }
+        localStorage.setItem("alumetal_update_backup", JSON.stringify(snap));
+      } catch(e) {}
+      if (waitingWorker) waitingWorker.postMessage({type:"SKIP_WAITING"});
+      else location.reload();
+    };
+    b.appendChild(btn);
+    document.body.appendChild(b);
+  }
+  navigator.serviceWorker.addEventListener("controllerchange", function(){
+    if (!reloaded) { reloaded = true; location.reload(); }
+  });
+  navigator.serviceWorker.ready.then(function(reg){
+    if (reg.waiting) { waitingWorker = reg.waiting; showBanner(); }
+    reg.addEventListener("updatefound", function(){
+      var nw = reg.installing;
+      if (!nw) return;
+      nw.addEventListener("statechange", function(){
+        if (nw.state === "installed" && navigator.serviceWorker.controller) {
+          waitingWorker = nw; showBanner();
+        }
+      });
+    });
+    // Check GitHub Pages for a new version every 30 minutes and when the app comes back to the foreground.
+    setInterval(function(){ reg.update().catch(function(){}); }, 30*60*1000);
+    document.addEventListener("visibilitychange", function(){ if (!document.hidden) reg.update().catch(function(){}); });
+    window.addEventListener("focus", function(){ reg.update().catch(function(){}); });
+  }).catch(function(){});
+})();
+</script>
 </body>
 </html>
