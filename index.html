@@ -150,6 +150,7 @@ details summary{min-height:38px;cursor:pointer;font-size:14px;font-weight:700;co
 .total-line{margin-top:16px;font-size:24px;font-weight:900;font-family:var(--font-head)}
 .total-line b{color:var(--accent)}
 .btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;z-index:9999;display:none;max-width:90vw;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.3)}
 .btnrow .btn,.btnrow a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .price-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 @media (min-width:640px){.price-grid{grid-template-columns:repeat(3,1fr)}}
@@ -2111,6 +2112,59 @@ function patchCorner(id, cpatch){
   for (var k2 in cpatch) c[k2] = cpatch[k2];
   patchUnit(id, { corner: c });
 }
+function toast(msg){
+  var el = $("toast"); if (!el) return;
+  el.textContent = msg; el.style.display = "block";
+  clearTimeout(el._t); el._t = setTimeout(function(){ el.style.display = "none"; }, 4000);
+}
+// first free gap on a wall for a unit with vertical range [y0, y0+h0) (-1 = no room)
+function firstFreeOffset(data, wall, y0, h0, width, excludeId){
+  var len = wallLength(data, wall), ivs = [];
+  data.units.forEach(function(u){
+    if (u.wall !== wall || u.id === excludeId) return;
+    var uy = unitY(u);
+    if (!(y0 < uy + u.height && uy < y0 + h0)) return;
+    ivs.push([u.offset, u.offset + u.width]);
+  });
+  (data.columns || []).forEach(function(c){
+    if (c.wall !== wall) return;
+    ivs.push([c.offset, c.offset + c.width]);
+  });
+  ivs.sort(function(a, b){ return a[0] - b[0]; });
+  var cur = 0;
+  for (var i = 0; i < ivs.length; i++){
+    if (ivs[i][0] - cur >= width) return cur;
+    cur = Math.max(cur, ivs[i][1]);
+  }
+  if (len - cur >= width) return cur;
+  return -1;
+}
+function overlapsAt(data, wall, off, width, y0, h0){
+  var hit = false;
+  data.units.forEach(function(u){
+    if (u.wall !== wall) return;
+    var uy = unitY(u);
+    if (y0 < uy + u.height && uy < y0 + h0 && off < u.offset + u.width && off + width > u.offset) hit = true;
+  });
+  (data.columns || []).forEach(function(c){
+    if (c.wall === wall && off < c.offset + c.width && off + width > c.offset) hit = true;
+  });
+  return hit;
+}
+// move already-overlapping units to the first free gap (runs on project load); returns how many moved
+function repairOverlaps(data){
+  var moved = 0;
+  ["back", "left", "right"].forEach(function(wall){
+    var us = data.units.filter(function(u){ return u.wall === wall; }).sort(function(a, b){ return a.offset - b.offset; });
+    us.forEach(function(u){
+      var bad = data.units.some(function(o){ return o.id !== u.id && o.wall === wall && vOverlap(u, o) && u.offset < o.offset + o.width && u.offset + u.width > o.offset; });
+      if (!bad) return;
+      var gap = firstFreeOffset(data, wall, unitY(u), u.height, u.width, u.id);
+      if (gap >= 0){ u.offset = gap; moved++; }
+    });
+  });
+  return moved;
+}
 
 // Corner (diagonal unit) customization panel: pentagon diagram like the reference
 // picture, one input per side (أ=depth, ب=bottom, ج=width, د=left), wall angle, results.
@@ -2200,11 +2254,24 @@ function setRoom(patch){
 }
 function addUnit(typeId){
   var t = unitType(typeId);
-  var unit = makeUnit(t, state.activeWall, nextOffset(state.data, state.activeWall, t.kind, t.defH));
-  if (unitDiagonal(unit)) unit.offset = Math.max(0, wallLength(state.data, state.activeWall) - unit.width);
-  unit.offset = Math.min(unit.offset, Math.max(0, wallLength(state.data, state.activeWall) - unit.width));
-  var col1 = columnAt(state.activeWall, unit.offset, unit.width);
-  if (col1) unit.offset = Math.min(col1.offset + col1.width, Math.max(0, wallLength(state.data, state.activeWall) - unit.width));
+  var wall = state.activeWall, len = wallLength(state.data, wall);
+  var unit = makeUnit(t, wall, 0);
+  var y0 = unitY(unit);
+  if (unitDiagonal(unit)){
+    unit.offset = Math.max(0, len - unit.width);
+    if (overlapsAt(state.data, wall, unit.offset, unit.width, y0, unit.height)){
+      toast("الركنة محتاجة آخر الحيطة فاضي — فضّي المكان الأول");
+      return;
+    }
+  } else {
+    var off = nextOffset(state.data, wall, t.kind, t.defH);
+    if (off + unit.width > len) off = firstFreeOffset(state.data, wall, y0, unit.height, unit.width);
+    if (off < 0){
+      toast("مفيش مكان فاضي على الحيطة دي للوحدة دي — كبّر الحيطة أو احذف وحدة");
+      return;
+    }
+    unit.offset = off;
+  }
   state.data.units.push(unit);
   state.selectedId = unit.id;
   afterChange();
@@ -2233,14 +2300,20 @@ function removeAppliance(id){
   afterChange();
 }
 function addCustomUnit(){
+  var wall = state.activeWall, len = wallLength(state.data, wall);
   var unit = makeCustomUnit(
     { name: custom.name, kind: custom.kind, width: custom.w, height: custom.h, depth: custom.d,
       doors: custom.doors, drawers: custom.drawers, shelves: custom.shelves,
       doorStyle: custom.doorStyle, sink: custom.sink, stove: custom.stove },
-    state.activeWall, nextOffset(state.data, state.activeWall, custom.kind, custom.height));
-  unit.offset = Math.min(unit.offset, Math.max(0, wallLength(state.data, state.activeWall) - unit.width));
-  var col2 = columnAt(state.activeWall, unit.offset, unit.width);
-  if (col2) unit.offset = Math.min(col2.offset + col2.width, Math.max(0, wallLength(state.data, state.activeWall) - unit.width));
+    wall, 0);
+  var y0 = unitY(unit);
+  var off = nextOffset(state.data, wall, custom.kind, custom.height);
+  if (off + unit.width > len) off = firstFreeOffset(state.data, wall, y0, unit.height, unit.width);
+  if (off < 0){
+    toast("مفيش مكان فاضي على الحيطة دي للوحدة دي — كبّر الحيطة أو احذف وحدة");
+    return;
+  }
+  unit.offset = off;
   state.data.units.push(unit);
   state.selectedId = unit.id;
   afterChange();
@@ -2322,6 +2395,7 @@ function loadProjectById(id){
   d.sheetType = src.sheetType || d.sheetType; d.countertop = src.countertop || d.countertop;
   d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.notes = src.notes || "";
   state.data = d;
+  var _fixed = repairOverlaps(d);
   state.selectedId = null;
   state.confirmDelete = false;
   $("inpName").value = state.projectName;
@@ -2329,6 +2403,7 @@ function loadProjectById(id){
   $("inpNotes").value = state.data.notes;
   setStatus("");
   afterChange(false);
+  if (_fixed > 0) toast("فكّيت تداخل " + _fixed + " وحدة — اتنقلت لمكان فاضي على الحيطة");
   renderProjectBar();
 }
 function newProject(){
@@ -3466,7 +3541,7 @@ var GL3D = (function(){
     var tanV = Math.tan(camera.fov * Math.PI / 360);
     var fitH = (RH * 1.15 / 2) / tanV;
     var fitW = (Math.max(RW, RD) * 1.15 / 2) / (tanV * camera.aspect);
-    var fitD = Math.max(fitH, fitW);
+    var fitD = Math.min(Math.max(fitH, fitW), Math.max(RW, RD) * 2.2);
     if (view === "perspective"){
       var px = cx + RW * 0.62, py = RH * 0.95, pz = cz + RD * 1.05;
       var tx = cx, ty = 0.75, tz = cz * 0.7;
@@ -3965,7 +4040,9 @@ function wire(){
       $("inpNotes").value = state.data.notes;
     }
   }
+  var _fixedInit = repairOverlaps(state.data);
   try { afterChange(); } catch (e) { try { window.__glDiag.initErr = "afterChange:" + (e && e.message); } catch (e2) {} }
+  if (_fixedInit > 0) toast("فكّيت تداخل " + _fixedInit + " وحدة — اتنقلت لمكان فاضي على الحيطة");
   try { renderProjectBar(); } catch (e) { try { window.__glDiag.initErr += " renderProjectBar:" + (e && e.message); } catch (e2) {} }
   setTab("design");
   if (window.GL3D) GL3D.setView("perspective", state.data.room);
@@ -4037,5 +4114,6 @@ function wire(){
   }).catch(function(){});
 })();
 </script>
+<div id="toast"></div>
 </body>
 </html>
