@@ -211,6 +211,7 @@ main{padding-bottom:40px}
         <span class="vchip hidden" id="selChip"></span>
       </div>
       <p class="vempty hidden" id="emptyHint">الغرفة فاضية — اختار الحائط وضيف أول وحدة من المكتبة تحت، وهتظهر هنا فورًا في الـ 3D.</p>
+      <p class="vempty" id="glLoading">جاري تحميل العرض 3D…</p>
       <p class="vempty hidden" id="glFail">تعذّر تشغيل العارض ثلاثي الأبعاد على هذا الجهاز — باقي الأدوات (المكتبة والتقطيع وعرض السعر) شغالة عادي.</p>
     </div>
     <p class="tiny dim" style="margin-top:6px">اسحب للتدوير، وقرّب بإصبعين للتكبير، ودوس على أي وحدة عشان تختارها وتعدّلها.</p>
@@ -3330,6 +3331,7 @@ var GL3D = (function(){
       var grp = buildAppliance(a, t, data);
       unitsGroup.add(grp);
     });
+    resize();
   }
 
   function resize(){
@@ -3462,6 +3464,7 @@ var GL3D = (function(){
       drawers.forEach(function(dr){ dr.group.position.z = dr.baseZ + openAmount * 0.3; });
       controls.update();
       renderer.render(scene, camera);
+      if (!window.__glFirstFrame){ window.__glFirstFrame = true; var _gl = document.getElementById("glLoading"); if (_gl) _gl.classList.add("hidden"); }
     } catch (e) { /* keep the loop alive on transient errors */ }
   })();
   function exportImage(hiRes){
@@ -3809,6 +3812,7 @@ function wire(){
   afterChange();
   setTab("design");
   if (window.GL3D) GL3D.setView("perspective", state.data.room);
+  else { var _gl2 = document.getElementById("glLoading"); if (_gl2) _gl2.classList.add("hidden"); var _gf = document.getElementById("glFail"); if (_gf) _gf.classList.remove("hidden"); }
 })();
 </script>
 
