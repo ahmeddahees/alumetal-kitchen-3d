@@ -248,6 +248,23 @@ main{padding-bottom:40px}
       <ul class="perunit" id="colList" style="margin-top:10px"></ul>
     </div>
 
+    <!-- doors & windows -->
+    <div class="card">
+      <h2>أبواب وشبابيك</h2>
+      <p class="small dim" style="margin-top:2px">ضيف باب أو شباك على الحيطة بمقاسه ومكانه — هيظهر في الـ 3D وفي المخطط والكروكي، والوحدات مش هتتداخل معاه في السحب ولا في الإضافة.</p>
+      <div class="grid3" style="margin-top:10px">
+        <label class="flabel"><span>النوع</span><select id="opKind"><option value="door">باب</option><option value="window">شباك</option></select></label>
+        <label class="flabel"><span>الحيطة</span><select id="opWall"><option value="back">حيطة الظهر</option><option value="left">الحيطة الشمال</option><option value="right">الحيطة اليمين</option></select></label>
+        <label class="flabel"><span>البُعد من بداية الحيطة (سم)</span><input type="number" id="opOffset" value="150" min="0" step="5"></label>
+        <label class="flabel"><span>العرض (سم)</span><input type="number" id="opWidth" value="90" min="30" step="5"></label>
+        <label class="flabel"><span>الارتفاع (سم)</span><input type="number" id="opHeight" value="210" min="30" step="5"></label>
+        <label class="flabel"><span>ارتفاع العتبة من الأرض (سم) — للشباك بس</span><input type="number" id="opSill" value="90" min="0" step="5"></label>
+        <label class="flabel"><span>مفصلة الباب (من جوه المطبخ)</span><select id="opSwing"><option value="left">على الشمال</option><option value="right">على اليمين</option></select></label>
+      </div>
+      <div class="btnrow" style="margin-top:10px"><button type="button" class="btn primary" id="btnAddOpening">إضافة</button></div>
+      <ul class="perunit" id="opList" style="margin-top:10px"></ul>
+    </div>
+
     <!-- catalogue -->
     <div class="card">
       <h2 id="catTitle">مكتبة الوحدات</h2>
@@ -1793,7 +1810,7 @@ function cornerAngle(u){ var c = u.corner || {}; return (c.angle != null ? c.ang
 function cornerDiagCm(u){ var ax = (u.width - cornerB(u)) / 10, az = (u.depth - cornerD(u)) / 10; var th = cornerAngle(u) * Math.PI / 180; return Math.sqrt(Math.max(0, ax * ax + az * az - 2 * ax * az * Math.cos(th))); }
 var BAR_LENGTH_MM = 6000;
 
-function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", units:[], columns:[], appliances:[], notes:"" }; }
+function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", units:[], columns:[], appliances:[], openings:[], notes:"" }; }
 var uidCounter = 0;
 function newUid(){ uidCounter += 1; return "u" + Date.now().toString(36) + "-" + uidCounter; }
 function makeUnit(t, wall, offset){
@@ -1816,6 +1833,16 @@ function nextOffset(data, wall, kind, heightMm){
     var uy = unitY(u);
     if (!(y0 < uy + u.height && uy < y0 + h0)) return;
     end = Math.max(end, u.offset + u.width);
+  });
+  (data.columns || []).forEach(function(c){
+    if (c.wall !== wall) return;
+    end = Math.max(end, c.offset + c.width);
+  });
+  (data.openings || []).forEach(function(o){
+    if (o.wall !== wall) return;
+    var oy = openingY0(o);
+    if (!(y0 < oy + openingH(o) && oy < y0 + h0)) return;
+    end = Math.max(end, o.offset + o.width);
   });
   return end;
 }
@@ -2130,6 +2157,12 @@ function firstFreeOffset(data, wall, y0, h0, width, excludeId){
     if (c.wall !== wall) return;
     ivs.push([c.offset, c.offset + c.width]);
   });
+  (data.openings || []).forEach(function(o){
+    if (o.wall !== wall) return;
+    var oy = openingY0(o);
+    if (!(y0 < oy + openingH(o) && oy < y0 + h0)) return;
+    ivs.push([o.offset, o.offset + o.width]);
+  });
   ivs.sort(function(a, b){ return a[0] - b[0]; });
   var cur = 0;
   for (var i = 0; i < ivs.length; i++){
@@ -2148,6 +2181,11 @@ function overlapsAt(data, wall, off, width, y0, h0){
   });
   (data.columns || []).forEach(function(c){
     if (c.wall === wall && off < c.offset + c.width && off + width > c.offset) hit = true;
+  });
+  (data.openings || []).forEach(function(o){
+    if (o.wall !== wall) return;
+    var oy = openingY0(o);
+    if (y0 < oy + openingH(o) && oy < y0 + h0 && off < o.offset + o.width && off + width > o.offset) hit = true;
   });
   return hit;
 }
@@ -2356,6 +2394,29 @@ function columnAt(wall, offset, width){
   for (var i=0;i<cols.length;i++){ var c=cols[i]; if (c.wall===wall && offset < c.offset+c.width && offset+width > c.offset) return c; }
   return null;
 }
+
+// ---------------- doors & windows (openings) ----------------
+// an opening is a door (floor to 210cm) or a window (sill to sill+height) on a wall;
+// units may not overlap its vertical band, like built columns
+function openingY0(o){ return o.kind === "door" ? 0 : (o.sill || 0); }
+function openingH(o){ return o.kind === "door" ? (o.height || 2100) : (o.height || 1200); }
+function openingName(o){ return o.kind === "door" ? "باب" : "شباك"; }
+function addOpening(kind, wall, offset, width, height, sill, swing){
+  var ops = state.data.openings || (state.data.openings = []);
+  var len = wallLength(state.data, wall);
+  var o = { id:newUid(), kind:kind, wall:wall,
+    offset:Math.max(0, Math.round(offset)), width:Math.max(300, Math.round(width)),
+    height:Math.max(300, Math.round(height)),
+    sill: kind === "door" ? 0 : Math.max(0, Math.round(sill || 0)),
+    swing: swing || "left" };
+  if (o.offset + o.width > len) o.offset = Math.max(0, len - o.width);
+  ops.push(o);
+  afterChange();
+}
+function removeOpening(id){
+  state.data.openings = (state.data.openings || []).filter(function(o){ return o.id !== id; });
+  afterChange();
+}
 function duplicateUnit(u){
   var copy = {}; for (var k in u) copy[k] = u[k];
   copy.id = newUid();
@@ -2412,7 +2473,7 @@ function loadProjectById(id){
   var src = found.data || {};
   d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor; d.customProfile = src.customProfile || ""; d.customSheet = src.customSheet || ""; d.customDoor = src.customDoor || "";
   d.sheetType = src.sheetType || d.sheetType; d.countertop = src.countertop || d.countertop;
-  d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.notes = src.notes || "";
+  d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.notes = src.notes || "";
   state.data = d;
   var _fixed = repairOverlaps(d);
   state.selectedId = null;
@@ -2622,6 +2683,10 @@ function renderDesign(){
       cm(u.width) + "×" + cm(u.height) + "×" + cm(u.depth) + " سم — على بُعد " + cm(u.offset) + " سم</span></span>";
     b.addEventListener("click", function(){ state.selectedId = u.id; afterChange(false); });
     li.appendChild(b);
+    var dup = document.createElement("button"); dup.type = "button"; dup.className = "btn sm"; dup.textContent = "⧉ نسخ";
+    dup.setAttribute("aria-label", "نسخ " + unitLabel(u));
+    dup.addEventListener("click", function(ev){ ev.stopPropagation(); duplicateUnit(u); });
+    li.appendChild(dup);
     var del = document.createElement("button"); del.type = "button"; del.className = "btn sm danger-o"; del.textContent = "✕ حذف";
     del.setAttribute("aria-label", "حذف " + unitLabel(u));
     del.addEventListener("click", function(ev){ ev.stopPropagation(); removeUnit(u.id); });
@@ -2635,6 +2700,18 @@ function renderDesign(){
       var b = document.createElement("button"); b.type="button"; b.className="btn danger-o"; b.textContent="حذف";
       b.addEventListener("click", function(){ removeColumn(c.id); });
       li.appendChild(b); cl.appendChild(li);
+    });
+  }
+  var ol = $("opList"); if (ol){ ol.innerHTML = "";
+    (data.openings || []).forEach(function(o){
+      var li = document.createElement("li");
+      var desc = "<b>" + openingName(o) + "</b> — " + esc(wallName(o.wall)) + " — على بُعد <span class='tabnums'>" + (o.offset/10) + "</span> سم، عرض <span class='tabnums'>" + (o.width/10) + "</span> سم، ارتفاع <span class='tabnums'>" + (openingH(o)/10) + "</span> سم";
+      if (o.kind === "window") desc += "، عتبة <span class='tabnums'>" + ((o.sill||0)/10) + "</span> سم";
+      if (o.kind === "door") desc += "، المفصلة " + (o.swing === "left" ? "شمال" : "يمين");
+      li.innerHTML = desc + " ";
+      var b = document.createElement("button"); b.type="button"; b.className="btn danger-o"; b.textContent="حذف";
+      b.addEventListener("click", function(){ removeOpening(o.id); });
+      li.appendChild(b); ol.appendChild(li);
     });
   }
   var cut = cutProject(data);
@@ -2799,9 +2876,20 @@ function renderPlan(){
   }
   var svg = '<svg width="' + (PW + 150) + '" height="' + (PH + 150) + '" viewBox="0 0 ' + (PW + 150) + ' ' + (PH + 150) + '" style="max-width:100%;height:auto;background:#fff">';
   svg += '<rect x="' + ox + '" y="' + oy + '" width="' + PW + '" height="' + PH + '" fill="#faf7f1" stroke="#333" stroke-width="2"/>';
-  svg += '<line x1="' + ox + '" y1="' + oy + '" x2="' + (ox + PW) + '" y2="' + oy + '" stroke="#333" stroke-width="5"/>';
-  svg += '<line x1="' + ox + '" y1="' + oy + '" x2="' + ox + '" y2="' + (oy + PH) + '" stroke="#333" stroke-width="5"/>';
-  svg += '<line x1="' + (ox + PW) + '" y1="' + oy + '" x2="' + (ox + PW) + '" y2="' + (oy + PH) + '" stroke="#333" stroke-width="5"/>';
+  function wallSegs(wall){
+    var len = wallLength(data, wall);
+    var ops = (data.openings || []).filter(function(o){ return o.wall === wall; }).sort(function(a,b){ return a.offset - b.offset; });
+    var segs = [], cur = 0;
+    ops.forEach(function(o){ if (o.offset > cur) segs.push([cur, o.offset]); cur = Math.max(cur, o.offset + o.width); });
+    if (cur < len) segs.push([cur, len]);
+    return segs;
+  }
+  function wallLine(wall, a, b){
+    if (wall === "back") return '<line x1="' + (ox + a*sc).toFixed(1) + '" y1="' + oy + '" x2="' + (ox + b*sc).toFixed(1) + '" y2="' + oy + '" stroke="#333" stroke-width="5"/>';
+    if (wall === "left") return '<line x1="' + ox + '" y1="' + (oy + a*sc).toFixed(1) + '" x2="' + ox + '" y2="' + (oy + b*sc).toFixed(1) + '" stroke="#333" stroke-width="5"/>';
+    return '<line x1="' + (ox + PW) + '" y1="' + (oy + (RD - b)*sc).toFixed(1) + '" x2="' + (ox + PW) + '" y2="' + (oy + (RD - a)*sc).toFixed(1) + '" stroke="#333" stroke-width="5"/>';
+  }
+  ["back","left","right"].forEach(function(w){ wallSegs(w).forEach(function(sg){ svg += wallLine(w, sg[0], sg[1]); }); });
   data.units.forEach(function(u){
     var x, y, w, h;
     if (u.wall === "back"){ x = ox + u.offset * sc; y = oy; w = u.width * sc; h = u.depth * sc; }
@@ -2831,6 +2919,34 @@ function renderPlan(){
     else { x = ox + PW - t.d * sc; y = oy + RD * sc - (a.offset + t.w) * sc; w = t.d * sc; h = t.w * sc; }
     svg += planRect(x, y, w, h, "#dfe8f0", "#2c5f8a", t.name, (t.w / 10) + " سم");
   });
+  (data.openings || []).forEach(function(o){
+    var w = o.width;
+    function P(a, d){
+      if (o.wall === "back") return [ox + a*sc, oy + d*sc];
+      if (o.wall === "left") return [ox + d*sc, oy + a*sc];
+      return [ox + PW - d*sc, oy + (RD - a)*sc];
+    }
+    // hinge along-coordinate, as seen facing the wall from inside the room
+    var hingeA = (o.wall === "back")
+      ? (o.swing === "left" ? o.offset : o.offset + w)
+      : (o.swing === "left" ? o.offset + w : o.offset);
+    var otherA = hingeA === o.offset ? o.offset + w : o.offset;
+    if (o.kind === "door"){
+      var H = P(hingeA, 0), L = P(hingeA, w), J = P(otherA, 0);
+      var cr = (L[0]-H[0])*(J[1]-H[1]) - (L[1]-H[1])*(J[0]-H[0]);
+      var sweep = cr > 0 ? 1 : 0;
+      svg += '<line x1="' + H[0].toFixed(1) + '" y1="' + H[1].toFixed(1) + '" x2="' + L[0].toFixed(1) + '" y2="' + L[1].toFixed(1) + '" stroke="#333" stroke-width="2"/>';
+      svg += '<path d="M ' + L[0].toFixed(1) + ' ' + L[1].toFixed(1) + ' A ' + (w*sc).toFixed(1) + ' ' + (w*sc).toFixed(1) + ' 0 0 ' + sweep + ' ' + J[0].toFixed(1) + ' ' + J[1].toFixed(1) + '" fill="none" stroke="#333" stroke-width="1.5" stroke-dasharray="4 3"/>';
+      var C = P(o.offset + w/2, w/2);
+      svg += '<text x="' + C[0].toFixed(1) + '" y="' + (C[1] + 4).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="bold">باب</text>';
+    } else {
+      var A = P(o.offset, 0), B = P(o.offset + w, 0), A2 = P(o.offset, 60), B2 = P(o.offset + w, 60);
+      svg += '<line x1="' + A[0].toFixed(1) + '" y1="' + A[1].toFixed(1) + '" x2="' + B[0].toFixed(1) + '" y2="' + B[1].toFixed(1) + '" stroke="#2c5f8a" stroke-width="2"/>';
+      svg += '<line x1="' + A2[0].toFixed(1) + '" y1="' + A2[1].toFixed(1) + '" x2="' + B2[0].toFixed(1) + '" y2="' + B2[1].toFixed(1) + '" stroke="#2c5f8a" stroke-width="1.5"/>';
+      var M = P(o.offset + w/2, 30);
+      svg += '<text x="' + M[0].toFixed(1) + '" y="' + (M[1] - 4).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="bold" fill="#2c5f8a">شباك</text>';
+    }
+  });
   svg += dimH(ox, ox + PW, oy - 22, (RW / 10) + " سم");
   svg += dimV(ox - 22, oy, oy + PH, (RD / 10) + " سم");
   wallItems("back").forEach(function(u){ svg += dimH(ox + u.offset * sc, ox + (u.offset + u.width) * sc, oy + PH + 26, (u.width / 10) + ""); });
@@ -2857,6 +2973,12 @@ function renderPlan(){
       if (a.wall !== wall) return;
       var t = applianceType(a.type);
       out += elevRect(a.offset, applianceMountY(a), t.w, t.h, "#dfe8f0", "#2c5f8a", t.name);
+    });
+    (data.openings || []).forEach(function(o){
+      if (o.wall !== wall) return;
+      var y0 = openingY0(o), hh = openingH(o);
+      if (o.kind === "door") out += elevRect(o.offset, y0, o.width, hh, "#e8dcc8", "#8a6844", "باب " + (o.width / 10));
+      else out += elevRect(o.offset, y0, o.width, hh, "#dfe8f0", "#2c5f8a", "شباك " + (o.width / 10));
     });
     [900, 1450, 2170, 2700].forEach(function(h){
       var y = base - h * es;
@@ -2926,9 +3048,36 @@ function exportSketch(){
     return '<rect x="' + (x*scale).toFixed(1) + '" y="' + (y*scale).toFixed(1) + '" width="' + (w*scale).toFixed(1) + '" height="' + (h*scale).toFixed(1) + '" fill="#999" stroke="#333" stroke-width="2"/>' +
       '<text x="' + ((x + w/2)*scale).toFixed(1) + '" y="' + ((y + h/2)*scale).toFixed(1) + '" text-anchor="middle" font-size="10" fill="#fff">عمود</text>';
   }
+  function topOpening(o){
+    var w = o.width;
+    function P(a, d){
+      if (o.wall === "back") return [a, d];
+      if (o.wall === "left") return [d, a];
+      return [RW - d, RD - a];
+    }
+    var hingeA = (o.wall === "back")
+      ? (o.swing === "left" ? o.offset : o.offset + w)
+      : (o.swing === "left" ? o.offset + w : o.offset);
+    var otherA = hingeA === o.offset ? o.offset + w : o.offset;
+    function pt(p){ return [(p[0]*scale).toFixed(1), (p[1]*scale).toFixed(1)]; }
+    if (o.kind === "door"){
+      var H = P(hingeA, 0), L = P(hingeA, w), J = P(otherA, 0);
+      var cr = (L[0]-H[0])*(J[1]-H[1]) - (L[1]-H[1])*(J[0]-H[0]);
+      var sweep = cr > 0 ? 1 : 0;
+      var hp = pt(H), lp = pt(L), jp = pt(J), cp = pt(P(o.offset + w/2, w/2));
+      return '<line x1="' + hp[0] + '" y1="' + hp[1] + '" x2="' + lp[0] + '" y2="' + lp[1] + '" stroke="#333" stroke-width="2"/>' +
+        '<path d="M ' + lp[0] + ' ' + lp[1] + ' A ' + (w*scale).toFixed(1) + ' ' + (w*scale).toFixed(1) + ' 0 0 ' + sweep + ' ' + jp[0] + ' ' + jp[1] + '" fill="none" stroke="#333" stroke-width="1.5" stroke-dasharray="4 3"/>' +
+        '<text x="' + cp[0] + '" y="' + (+cp[1] + 4) + '" text-anchor="middle" font-size="10" font-weight="bold">باب</text>';
+    }
+    var A = pt(P(o.offset, 0)), B = pt(P(o.offset + w, 0)), A2 = pt(P(o.offset, 60)), B2 = pt(P(o.offset + w, 60));
+    var M = pt(P(o.offset + w/2, 30));
+    return '<line x1="' + A[0] + '" y1="' + A[1] + '" x2="' + B[0] + '" y2="' + B[1] + '" stroke="#2c5f8a" stroke-width="2"/>' +
+      '<line x1="' + A2[0] + '" y1="' + A2[1] + '" x2="' + B2[0] + '" y2="' + B2[1] + '" stroke="#2c5f8a" stroke-width="1.5"/>' +
+      '<text x="' + M[0] + '" y="' + (+M[1] - 4) + '" text-anchor="middle" font-size="10" font-weight="bold" fill="#2c5f8a">شباك</text>';
+  }
   var topSvg = '<svg width="' + Wpx + '" height="' + Hpx + '" viewBox="0 0 ' + Wpx + ' ' + Hpx + '" style="border:3px solid #333;background:#fff">' +
     '<rect x="0" y="0" width="' + Wpx + '" height="' + Hpx + '" fill="#f7f3ea"/>' +
-    (data.columns || []).map(topCol).join("") + data.units.map(topRect).join("") +
+    (data.columns || []).map(topCol).join("") + data.units.map(topRect).join("") + (data.openings || []).map(topOpening).join("") +
     '<text x="' + (Wpx/2) + '" y="' + (Hpx - 8) + '" text-anchor="middle" font-size="12">الغرفة ' + (RW/10) + ' × ' + (RD/10) + ' سم — منظر علوي — المقاسات بالسنتيمتر</text></svg>';
   var backUnits = data.units.filter(function(u){ return u.wall === "back"; }).sort(function(a,b){ return a.offset - b.offset; });
   var escale = 700 / Math.max(RW, 1000);
@@ -2938,20 +3087,34 @@ function exportSketch(){
     return '<rect x="' + (u.offset*escale).toFixed(1) + '" y="' + ey.toFixed(1) + '" width="' + (u.width*escale).toFixed(1) + '" height="' + (u.height*escale).toFixed(1) + '" fill="#e8ecf1" stroke="#333" stroke-width="2"/>' +
       '<text x="' + ((u.offset + u.width/2)*escale).toFixed(1) + '" y="' + (ey + (u.height*escale)/2).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="bold">' + esc(unitLabel(u)) + ' ' + (u.width/10) + ' سم</text>';
   }).join("");
-  var elevSvg = '<svg width="' + Math.round(RW*escale) + '" height="' + Math.round(2700*escale + 20) + '" viewBox="0 0 ' + Math.round(RW*escale) + ' ' + Math.round(2200*escale + 20) + '" style="border:3px solid #333;background:#fff">' + elev + '</svg>';
+  var elevOps = (data.openings || []).filter(function(o){ return o.wall === "back"; }).map(function(o){
+    var oy0 = openingY0(o), oh = openingH(o);
+    var ey = (2700 - oy0 - oh) * escale;
+    var fill = o.kind === "door" ? "#e8dcc8" : "#dfe8f0";
+    var lbl = openingName(o) + " " + (o.width/10) + " سم";
+    return '<rect x="' + (o.offset*escale).toFixed(1) + '" y="' + ey.toFixed(1) + '" width="' + (o.width*escale).toFixed(1) + '" height="' + (oh*escale).toFixed(1) + '" fill="' + fill + '" stroke="#333" stroke-width="2"/>' +
+      '<text x="' + ((o.offset + o.width/2)*escale).toFixed(1) + '" y="' + (ey + (oh*escale)/2).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="bold">' + esc(lbl) + '</text>';
+  }).join("");
+  var elevSvg = '<svg width="' + Math.round(RW*escale) + '" height="' + Math.round(2700*escale + 20) + '" viewBox="0 0 ' + Math.round(RW*escale) + ' ' + Math.round(2200*escale + 20) + '" style="border:3px solid #333;background:#fff">' + elev + elevOps + '</svg>';
   var rows = data.units.map(function(u){
     return '<tr><td>' + esc(unitLabel(u)) + '</td><td>' + wallAr(u.wall) + '</td><td>' + (u.offset/10) + '</td><td>' + (u.width/10) + ' × ' + (u.height/10) + ' × ' + (u.depth/10) + '</td><td>' + u.doors + '</td><td>' + u.drawers + '</td></tr>';
   }).join("");
   var cols = (data.columns || []).map(function(c){
     return '<tr><td>عمود</td><td>' + wallAr(c.wall) + '</td><td>' + (c.offset/10) + '</td><td>عرض ' + (c.width/10) + ' × بروز ' + (c.depth/10) + '</td><td>—</td><td>—</td></tr>';
   }).join("");
+  var ops = (data.openings || []).map(function(o){
+    var extra = o.kind === "door"
+      ? ("ارتفاع " + (openingH(o)/10) + " سم — المفصلة " + (o.swing === "left" ? "شمال" : "يمين"))
+      : ("عتبة " + ((o.sill||0)/10) + " سم × ارتفاع " + (openingH(o)/10) + " سم");
+    return '<tr><td>' + openingName(o) + '</td><td>' + wallAr(o.wall) + '</td><td>' + (o.offset/10) + '</td><td>عرض ' + (o.width/10) + ' سم — ' + extra + '</td><td>—</td><td>—</td></tr>';
+  }).join("");
   var html = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كروكي مطبخ — ' + esc(state.projectName || "مطبخ") + '</title>' +
     '<style>body{font-family:sans-serif;padding:24px;color:#111}h1{font-size:22px}h2{font-size:17px;margin-top:28px}table{border-collapse:collapse;width:100%;margin-top:8px}td,th{border:1px solid #999;padding:6px 8px;text-align:right;font-size:13px}svg{max-width:100%;height:auto}@media print{body{padding:0}}</style></head><body>' +
     '<h1>كروكي مطبخ ألوميتال — ' + esc(state.projectName || "بدون اسم") + '</h1>' +
-    '<p>العميل: ' + esc(state.clientName || "—") + ' — الغرفة: ' + (RW/10) + ' × ' + (RD/10) + ' × ' + (data.room.height/10) + ' سم — عدد الوحدات: ' + data.units.length + ' — الأعمدة: ' + (data.columns || []).length + '</p>' +
+    '<p>العميل: ' + esc(state.clientName || "—") + ' — الغرفة: ' + (RW/10) + ' × ' + (RD/10) + ' × ' + (data.room.height/10) + ' سم — عدد الوحدات: ' + data.units.length + ' — الأعمدة: ' + (data.columns || []).length + ' — الأبواب والشبابيك: ' + (data.openings || []).length + '</p>' +
     '<h2>منظر علوي (من فوق)</h2>' + topSvg +
     '<h2>واجهة حيطة الظهر</h2>' + elevSvg +
-    '<h2>جدول الوحدات والأعمدة</h2><table><tr><th>الوحدة</th><th>الحيطة</th><th>البُعد (سم)</th><th>المقاس (سم)</th><th>ضلف</th><th>أدراج</th></tr>' + rows + cols + '</table>' +
+    '<h2>جدول الوحدات والأعمدة</h2><table><tr><th>الوحدة</th><th>الحيطة</th><th>البُعد (سم)</th><th>المقاس (سم)</th><th>ضلف</th><th>أدراج</th></tr>' + rows + cols + ops + '</table>' +
     '<p style="margin-top:16px;font-size:13px">ملحوظة للصنايعي: المقاسات بالسنتيمتر، والعمود المبني موضح في الكروكي العلوي — الوحدات لا تتداخل معه. راجع جدول التقطيع المرفق للمقاسات النهائية.</p>' +
     '<script>window.onload=function(){ setTimeout(function(){ window.print(); }, 300); }<' + '/script></body></html>';
   var w = window.open("", "_blank");
@@ -3114,6 +3277,15 @@ var GL3D = (function(){
         v = (v + u.width / 2 < c.offset + c.width / 2) ? c.offset - u.width : c.offset + c.width;
       }
     });
+    // doors and windows block dragging in their vertical band
+    (lastData.openings || []).forEach(function(o){
+      if (o.wall !== u.wall) return;
+      var oy = openingY0(o), oh = openingH(o), uy = unitY(u);
+      if (!(uy < oy + oh && oy < uy + u.height)) return;
+      if (v < o.offset + o.width && v + u.width > o.offset){
+        v = (v + u.width / 2 < o.offset + o.width / 2) ? o.offset - u.width : o.offset + o.width;
+      }
+    });
     return Math.max(0, Math.min(maxOff, v));
   }
 
@@ -3131,6 +3303,63 @@ var GL3D = (function(){
     });
   }
 
+  // door / window on a wall: local coords, x along the wall centred on the
+  // opening, y up from the floor, z out of the wall into the room
+  function buildOpening(o, RH){
+    var g = new THREE.Group();
+    var W = o.width * S, H = openingH(o) * S, sill = openingY0(o) * S;
+    var frameMat = new THREE.MeshStandardMaterial({ color: "#efe9dc", roughness: 0.6 });
+    if (o.kind === "door"){
+      var rec = new THREE.Mesh(new THREE.PlaneGeometry(W, H),
+        new THREE.MeshStandardMaterial({ color: "#2e2a26", roughness: 0.95 }));
+      rec.position.set(0, sill + H / 2, 0.006); g.add(rec);
+      var jambW = 0.05, jambD = 0.07;
+      [-1, 1].forEach(function(sgn){
+        var j = new THREE.Mesh(new THREE.BoxGeometry(jambW, H, jambD), frameMat);
+        j.position.set(sgn * (W / 2 - jambW / 2), sill + H / 2, jambD / 2); j.castShadow = true; g.add(j);
+      });
+      var head = new THREE.Mesh(new THREE.BoxGeometry(W, jambW, jambD), frameMat);
+      head.position.set(0, sill + H - jambW / 2, jambD / 2); head.castShadow = true; g.add(head);
+      var leafW = W - 0.1, leafH = H - 0.06, leafT = 0.035;
+      var hingeX = (o.swing === "left" ? -1 : 1) * (W / 2 - 0.03);
+      var leafDir = (o.swing === "left" ? 1 : -1);
+      var pivot = new THREE.Group();
+      pivot.position.set(hingeX, sill + 0.03, 0.05);
+      var leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, leafH, leafT),
+        new THREE.MeshStandardMaterial({ color: "#c8a06a", roughness: 0.6 }));
+      leaf.position.set(leafDir * leafW / 2, leafH / 2, 0); leaf.castShadow = true;
+      pivot.add(leaf);
+      var handle = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.12, 0.03),
+        new THREE.MeshStandardMaterial({ color: "#8a6d3b", roughness: 0.4, metalness: 0.5 }));
+      handle.position.set(leafDir * (leafW - 0.08), leafH / 2, leafT / 2 + 0.02);
+      pivot.add(handle);
+      pivot.rotation.y = -leafDir * 1.15;
+      g.add(pivot);
+    } else {
+      var sky = new THREE.Mesh(new THREE.PlaneGeometry(W, H),
+        new THREE.MeshStandardMaterial({ color: "#cfe4f0", roughness: 0.9 }));
+      sky.position.set(0, sill + H / 2, 0.006); g.add(sky);
+      var glass = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.08, H - 0.08),
+        new THREE.MeshStandardMaterial({ color: "#9fc4de", roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.45 }));
+      glass.position.set(0, sill + H / 2, 0.009); g.add(glass);
+      var fw = 0.05, fd = 0.06;
+      [[0, sill + H - fw / 2, W, fw], [0, sill + fw / 2, W, fw]].forEach(function(r){
+        var b = new THREE.Mesh(new THREE.BoxGeometry(r[2], r[3], fd), frameMat);
+        b.position.set(r[0], r[1], fd / 2); g.add(b);
+      });
+      [[-W / 2 + fw / 2, sill + H / 2, fw, H], [W / 2 - fw / 2, sill + H / 2, fw, H]].forEach(function(r){
+        var b = new THREE.Mesh(new THREE.BoxGeometry(r[2], r[3], fd), frameMat);
+        b.position.set(r[0], r[1], fd / 2); g.add(b);
+      });
+      var mv = new THREE.Mesh(new THREE.BoxGeometry(0.04, H - 0.08, 0.04), frameMat);
+      mv.position.set(0, sill + H / 2, fd / 2); g.add(mv);
+      var mh = new THREE.Mesh(new THREE.BoxGeometry(W - 0.08, 0.04, 0.04), frameMat);
+      mh.position.set(0, sill + H / 2, fd / 2); g.add(mh);
+      var sillB = new THREE.Mesh(new THREE.BoxGeometry(W + 0.1, 0.04, 0.1), frameMat);
+      sillB.position.set(0, sill - 0.02, 0.05); sillB.castShadow = true; g.add(sillB);
+    }
+    return g;
+  }
   function buildUnit(u, data, profileMat, topMat, defaultSheet){
     var kind = unitKind(u), hasSink = unitSink(u), hasStove = unitStove(u);
     var sheetDef = u.sheetOverride ? swatch(SHEET_TYPES, u.sheetOverride) : defaultSheet;
@@ -3506,6 +3735,8 @@ var GL3D = (function(){
     room.add(grid);
     var roomLabel = makeLabel((data.room.width / 10) + " x " + (data.room.depth / 10) + " سم");
     roomLabel.position.set(RW / 2, 0.35, RD / 2);
+    room.userData.roomLabel = roomLabel;
+    roomLabel.visible = (curView !== "front");
     room.add(roomLabel);
     var wallMat = new THREE.MeshStandardMaterial({ color: "#ddd6c9", roughness: 0.95 });
     var backWall = new THREE.Mesh(new THREE.PlaneGeometry(RW, RH), wallMat);
@@ -3528,6 +3759,14 @@ var GL3D = (function(){
       else col.position.set(RW - cd / 2, RH / 2, RD - (c.offset * S + cw / 2));
       room.add(col);
     });
+    (data.openings || []).forEach(function(o){
+      var grp = buildOpening(o, RH);
+      var W = o.width * S;
+      if (o.wall === "back") grp.position.set(o.offset * S + W / 2, 0, 0);
+      else if (o.wall === "left"){ grp.rotation.y = Math.PI / 2; grp.position.set(0, 0, o.offset * S + W / 2); }
+      else { grp.rotation.y = -Math.PI / 2; grp.position.set(RW, 0, RD - (o.offset * S + W / 2)); }
+      room.add(grp);
+    });
     scene.add(room);
     // units
     data.units.forEach(function(u){
@@ -3539,7 +3778,7 @@ var GL3D = (function(){
         selectedHelper = new THREE.BoxHelper(grp, new THREE.Color("#e85d26"));
         scene.add(selectedHelper);
         var lab = makeLabel((u.width / 10) + " x " + (u.height / 10) + " سم");
-        lab.position.set(0, (u.height * S) + 0.3, (u.depth * S) / 2 + 0.1);
+        lab.position.set(0, (u.height * S) + 0.15, (u.depth * S) / 2 + 0.1);
         grp.add(lab);
       }
     });
@@ -3562,6 +3801,8 @@ var GL3D = (function(){
   var curView = "perspective";
   function setView(view, room){
     curView = view;
+    var rg = scene.getObjectByName("room");
+    if (rg && rg.userData && rg.userData.roomLabel) rg.userData.roomLabel.visible = (view !== "front");
     resize();
     var RW = room.width * S, RD = room.depth * S, RH = room.height * S;
     var cx = RW / 2, cz = RD / 2;
@@ -3739,7 +3980,7 @@ var GL3D = (function(){
         saved = { w: mount.clientWidth, h: mount.clientHeight, aspect: camera.aspect,
           bg: scene.background, doorsOpen: state.doorsOpen, openAmount: openAmount };
         scene.background = new THREE.Color("#f2efe9");
-        setView("perspective", lastData.room);
+        // keep the current camera view exactly as the user framed it (no forced perspective)
         state.doorsOpen = true; openAmount = 1;
         doors.forEach(function(d){ d.group.rotation.y = openAmount * d.dir * 1.85; });
         drawers.forEach(function(dr){ dr.group.position.z = dr.baseZ + openAmount * 0.3; });
@@ -3935,6 +4176,20 @@ function wire(){
     addColumn(w, off, wd, dp);
     setStatus("اتضاف العمود على " + wallName(w), "ok");
   });
+  $("opKind").addEventListener("change", function(){
+    var isDoor = $("opKind").value === "door";
+    $("opHeight").value = isDoor ? 210 : 120;
+    $("opSill").value = isDoor ? 0 : 90;
+    $("opWidth").value = isDoor ? 90 : 120;
+  });
+  $("btnAddOpening").addEventListener("click", function(){
+    var k = $("opKind").value, w = $("opWall").value;
+    var off = Number($("opOffset").value || 0) * 10, wd = Number($("opWidth").value || 90) * 10;
+    var ht = Number($("opHeight").value || (k === "door" ? 210 : 120)) * 10;
+    var sill = Number($("opSill").value || 0) * 10, sw = $("opSwing").value;
+    addOpening(k, w, off, wd, ht, sill, sw);
+    setStatus("اتضاف " + (k === "door" ? "الباب" : "الشباك") + " على " + wallName(w), "ok");
+  });
   $("btnExportImg").addEventListener("click", function(){
     if (window.GL3D && GL3D.exportImage()) setStatus("اتحفظت صورة التصميم 3D على جهازك (kitchen-3d.png)", "ok");
     else setStatus("تعذّر تصدير الصورة — جرّب تاني بعد ما يظهر الـ 3D", "err");
@@ -3946,7 +4201,7 @@ function wire(){
   $("btnExport4k").addEventListener("click", function(){
     setStatus("بجهّز صورة 4K… ثواني", "");
     setTimeout(function(){
-      if (window.GL3D && GL3D.exportImage(true)) setStatus("اتحفظت صورة 4K (3840×2160) على جهازك — بمنظر منظور، والضلف مفتوحة، وخلفية فاتحة زي صور العرض", "ok");
+      if (window.GL3D && GL3D.exportImage(true)) setStatus("اتحفظت صورة 4K (3840×2160) على جهازك — من نفس المنظور الحالي، والضلف مفتوحة، وخلفية فاتحة زي صور العرض", "ok");
       else setStatus("تعذّر تصدير صورة 4K — جرّب تاني بعد ما يظهر الـ 3D", "err");
     }, 60);
   });
@@ -4067,7 +4322,7 @@ function wire(){
     var d = emptyProject(), src = draft.data;
     d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor; d.customProfile = src.customProfile || ""; d.customSheet = src.customSheet || ""; d.customDoor = src.customDoor || "";
     d.sheetType = src.sheetType || d.sheetType; d.countertop = src.countertop || d.countertop;
-    d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.notes = src.notes || "";
+    d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.notes = src.notes || "";
     state.data = d;
     $("inpName").value = state.projectName;
     $("inpClient").value = state.clientName;
@@ -4081,7 +4336,7 @@ function wire(){
       var d2 = emptyProject(), src2 = list[0].data || {};
       d2.room = src2.room || d2.room; d2.profileColor = src2.profileColor || d2.profileColor; d2.customProfile = src2.customProfile || ""; d2.customSheet = src2.customSheet || ""; d2.customDoor = src2.customDoor || "";
       d2.sheetType = src2.sheetType || d2.sheetType; d2.countertop = src2.countertop || d2.countertop;
-      d2.units = Array.isArray(src2.units) ? src2.units : []; d2.columns = Array.isArray(src2.columns) ? src2.columns : []; d2.appliances = Array.isArray(src2.appliances) ? src2.appliances : []; d2.notes = src2.notes || "";
+      d2.units = Array.isArray(src2.units) ? src2.units : []; d2.columns = Array.isArray(src2.columns) ? src2.columns : []; d2.appliances = Array.isArray(src2.appliances) ? src2.appliances : []; d2.openings = Array.isArray(src2.openings) ? src2.openings : []; d2.notes = src2.notes || "";
       state.data = d2;
       $("inpName").value = state.projectName;
       $("inpClient").value = state.clientName;
