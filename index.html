@@ -326,8 +326,9 @@ main{padding-bottom:40px}
         <label class="checkrow"><input type="checkbox" id="edDishRack"> فيها مطبقية (رف أطباق ستانلس)</label>
       </div>
       <div class="grid3" style="margin-top:8px" id="edDims"></div>
-      <div style="margin-top:8px" id="edOffsetWrap"></div>
+      <div class="grid2" style="margin-top:8px" id="edOffsetWrap"></div>
       <div class="grid3" style="margin-top:8px" id="edSteppers"></div>
+      <div id="cornerPanel" style="margin-top:10px"></div>
       <div class="grid2" style="margin-top:8px">
         <label class="flabel"><span>شكل الضلف</span>
           <select id="edStyle">
@@ -1779,6 +1780,16 @@ function applianceType(id){ for (var i=0;i<APPLIANCES.length;i++) if (APPLIANCES
 function getAppliances(data){ return (data && data.appliances) || []; }
 function applianceMountY(a){ var t = applianceType(a.type); return t.place === "wall" ? 1500 : t.place === "counter" ? 900 : 0; } // mm
 function mountYFor(kind){ return kind === "wall" ? 1450 : kind === "top" ? 2170 : 0; }
+// mount height of one unit above the floor (mm); falls back to the kind default
+function unitY(u){ return (u.y != null ? u.y : mountYFor(unitKind(u))); }
+// true when two units share vertical space (their height ranges intersect)
+function vOverlap(a, b){ var ay = unitY(a), by = unitY(b); return ay < by + b.height && by < ay + a.height; }
+// diagonal-corner sides (mm, per the corner diagram: أ=depth, ب=bottom, ج=width, د=left)
+function cornerB(u){ var c = u.corner || {}; return (c.b != null ? c.b : Math.max(0, u.width - Math.min(u.width, u.depth) * 0.8)); }
+function cornerD(u){ var c = u.corner || {}; return (c.d != null ? c.d : Math.max(0, u.depth - Math.min(u.width, u.depth) * 0.8)); }
+function cornerAngle(u){ var c = u.corner || {}; return (c.angle != null ? c.angle : 90); }
+// diagonal (cut) side length in cm, by the law of cosines with the wall angle
+function cornerDiagCm(u){ var ax = (u.width - cornerB(u)) / 10, az = (u.depth - cornerD(u)) / 10; var th = cornerAngle(u) * Math.PI / 180; return Math.sqrt(Math.max(0, ax * ax + az * az - 2 * ax * az * Math.cos(th))); }
 var BAR_LENGTH_MM = 6000;
 
 function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", units:[], columns:[], appliances:[], notes:"" }; }
@@ -1786,19 +1797,25 @@ var uidCounter = 0;
 function newUid(){ uidCounter += 1; return "u" + Date.now().toString(36) + "-" + uidCounter; }
 function makeUnit(t, wall, offset){
   return { id:newUid(), type:t.id, wall:wall, offset:offset, width:t.defW, height:t.defH, depth:t.defD, cornerL:!!t.cornerL,
-    doors:t.doors, drawers:t.drawers, shelves:t.shelves, doorStyle:t.doorStyle, sheetOverride:null };
+    doors:t.doors, drawers:t.drawers, shelves:t.shelves, doorStyle:t.doorStyle, sheetOverride:null, y:mountYFor(t.kind) };
 }
 function makeCustomUnit(spec, wall, offset){
   return { id:newUid(), type:"custom", wall:wall, offset:offset, width:spec.width, height:spec.height, depth:spec.depth,
-    doors:spec.doors, drawers:spec.drawers, shelves:spec.shelves, doorStyle:spec.doorStyle, sheetOverride:null,
+    doors:spec.doors, drawers:spec.drawers, shelves:spec.shelves, doorStyle:spec.doorStyle, sheetOverride:null, y:mountYFor(spec.kind),
     customName:(spec.name||"").trim() || "وحدة مخصصة", customKind:spec.kind,
     sink: spec.kind==="base" ? !!spec.sink : false, stove: spec.kind==="base" ? !!spec.stove : false,
     notch:{w:0,d:0,side:'left'}, fixed:{w:0,side:'right'}, dishRack:false, diagonal:false };
 }
 function wallLength(data, wall){ return wall === "back" ? data.room.width : data.room.depth; }
-function nextOffset(data, wall, kind){
+function nextOffset(data, wall, kind, heightMm){
+  var y0 = mountYFor(kind), h0 = (heightMm != null ? heightMm : (kind === "tall" ? 2000 : kind === "base" ? 860 : 720));
   var end = 0;
-  data.units.forEach(function(u){ if (u.wall===wall && unitKind(u)===kind) end = Math.max(end, u.offset + u.width); });
+  data.units.forEach(function(u){
+    if (u.wall !== wall) return;
+    var uy = unitY(u);
+    if (!(y0 < uy + u.height && uy < y0 + h0)) return;
+    end = Math.max(end, u.offset + u.width);
+  });
   return end;
 }
 
@@ -2076,10 +2093,93 @@ function patchUnit(id, patch){
     var out = {}; for (var k in u) out[k] = u[k];
     for (var k2 in patch) out[k2] = patch[k2];
     if (unitDiagonal(out)) out.offset = Math.max(0, wallLength(state.data, out.wall) - out.width);
+    if (out.y != null) out.y = Math.max(0, Math.min(Math.max(0, state.data.room.height - out.height), out.y));
+    if (unitDiagonal(out) && out.corner){
+      var oc = out.corner;
+      out.corner = { b: Math.max(10, Math.min(Math.max(10, out.width - 50), oc.b != null ? oc.b : cornerB(out))),
+        d: Math.max(10, Math.min(Math.max(10, out.depth - 50), oc.d != null ? oc.d : cornerD(out))),
+        angle: Math.max(60, Math.min(120, oc.angle != null ? oc.angle : 90)) };
+    }
     return out;
   });
   afterChange();
 }
+function patchCorner(id, cpatch){
+  var u = null; state.data.units.forEach(function(x){ if (x.id === id) u = x; });
+  if (!u) return;
+  var c = {}; var oc = u.corner || {}; for (var k in oc) c[k] = oc[k];
+  for (var k2 in cpatch) c[k2] = cpatch[k2];
+  patchUnit(id, { corner: c });
+}
+
+// Corner (diagonal unit) customization panel: pentagon diagram like the reference
+// picture, one input per side (أ=depth, ب=bottom, ج=width, د=left), wall angle, results.
+function buildCornerPanel(sel){
+  var host = $("cornerPanel"); if (!host) return; host.innerHTML = "";
+  var id = sel.id;
+  var h = document.createElement("h3"); h.className = "dim"; h.style.marginTop = "6px";
+  h.textContent = "تخصيص الركنة المائلة — مقاسات الأضلاع (سم)"; host.appendChild(h);
+  var note = document.createElement("p"); note.className = "small dim"; note.style.marginTop = "2px";
+  note.textContent = "الرسم من فوق: الضلع أ يمين (العمق)، ب تحت، ج فوق (العرض)، د شمال. الضلع المائل بيتحسب لوحده من الأضلاع وزاوية الحائط.";
+  host.appendChild(note);
+  var dw = document.createElement("div");
+  dw.style.cssText = "background:#fff;border:1px solid var(--border);border-radius:10px;padding:6px;margin-top:6px";
+  host.appendChild(dw);
+  (function drawDiagram(){
+    var u = selectedUnit(); if (!u) return;
+    var W = u.width / 10, D = u.depth / 10, b = cornerB(u) / 10, d = cornerD(u) / 10;
+    var sc = Math.min(210 / W, 150 / D), ox = 55, oy = 28;
+    var P = [[ox, oy], [ox + W * sc, oy], [ox + W * sc, oy + D * sc], [ox + (W - b) * sc, oy + D * sc], [ox, oy + d * sc]];
+    var pts = P.map(function(pp){ return pp[0].toFixed(1) + "," + pp[1].toFixed(1); }).join(" ");
+    function mid(a, c){ return [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]; }
+    var mJ = mid(P[0], P[1]), mA = mid(P[1], P[2]), mB = mid(P[2], P[3]), mD = mid(P[4], P[0]), mDiag = mid(P[3], P[4]);
+    function lab(pp, t, dx, dy){ return '<text x="' + (pp[0] + (dx || 0)).toFixed(1) + '" y="' + (pp[1] + (dy || 0)).toFixed(1) + '" text-anchor="middle" font-size="13" font-weight="bold" fill="#111">' + t + '</text>'; }
+    dw.innerHTML = '<svg width="320" height="220" viewBox="0 0 320 220" style="max-width:100%;height:auto;display:block;margin:0 auto">'
+      + '<polygon points="' + pts + '" fill="#fdf6e3" stroke="#111" stroke-width="4" stroke-linejoin="round"/>'
+      + '<line x1="' + P[3][0].toFixed(1) + '" y1="' + P[3][1].toFixed(1) + '" x2="' + P[4][0].toFixed(1) + '" y2="' + P[4][1].toFixed(1) + '" stroke="#c0392b" stroke-width="3"/>'
+      + lab(mJ, "ج: " + W.toFixed(1), 0, -8)
+      + lab(mA, "أ: " + D.toFixed(1), 26, 4)
+      + lab(mB, "ب: " + b.toFixed(1), 0, 20)
+      + lab(mD, "د: " + d.toFixed(1), -24, 4)
+      + lab(mDiag, "مائل: " + cornerDiagCm(u).toFixed(1), 0, -8)
+      + '<text x="160" y="212" text-anchor="middle" font-size="12" fill="#1a7f37" font-weight="bold">زاوية الحائط: ' + cornerAngle(u) + '°</text>'
+      + '</svg>';
+  })();
+  var grid = document.createElement("div"); grid.className = "grid2"; grid.style.marginTop = "8px"; host.appendChild(grid);
+  grid.appendChild(cmField({ label:"الضلع أ — العمق (سم)", getMm:function(){ var u = selectedUnit(); return u ? u.depth : 0; }, minMm:200, maxMm:2000, stepCm:1, onCommitMm:function(v){ patchUnit(id, { depth: v }); } }));
+  grid.appendChild(cmField({ label:"الضلع ج — العرض (سم)", getMm:function(){ var u = selectedUnit(); return u ? u.width : 0; }, minMm:200, maxMm:3000, stepCm:1, onCommitMm:function(v){ patchUnit(id, { width: v }); } }));
+  grid.appendChild(cmField({ label:"الضلع ب (سم)", getMm:function(){ var u = selectedUnit(); return u ? cornerB(u) : 0; }, minMm:10, maxMm:3000, stepCm:1, onCommitMm:function(v){ patchCorner(id, { b: v }); } }));
+  grid.appendChild(cmField({ label:"الضلع د (سم)", getMm:function(){ var u = selectedUnit(); return u ? cornerD(u) : 0; }, minMm:10, maxMm:3000, stepCm:1, onCommitMm:function(v){ patchCorner(id, { d: v }); } }));
+  var angWrap = document.createElement("label"); angWrap.className = "flabel"; angWrap.style.marginTop = "8px";
+  angWrap.innerHTML = "<span>زاوية الحائط (درجة) — 90 يعني قائمة</span>";
+  var ang = document.createElement("input"); ang.type = "number"; ang.min = "60"; ang.max = "120"; ang.step = "1";
+  ang.value = cornerAngle(sel);
+  ang.onchange = function(){ var v = Math.max(60, Math.min(120, Math.round(Number(ang.value) || 90))); patchCorner(id, { angle: v }); };
+  angWrap.appendChild(ang); host.appendChild(angWrap);
+  var res = document.createElement("div");
+  res.style.cssText = "margin-top:8px;background:#f4f8f4;border:1px solid #cfe3cf;border-radius:10px;padding:10px 12px;line-height:2;display:none";
+  host.appendChild(res);
+  function showResults(){
+    var u = selectedUnit(); if (!u) return;
+    var ax = (u.width - cornerB(u)) / 10, az = (u.depth - cornerD(u)) / 10;
+    var diag = cornerDiagCm(u);
+    var tilt = (Math.atan2(az, ax) * 180 / Math.PI).toFixed(1);
+    var area = ((u.width / 10) * (u.depth / 10) - ax * az / 2) / 10000;
+    res.innerHTML = "<b>النتائج:</b><br>"
+      + "الضلع المائل (الضلفة المائلة): <b class='tabnums'>" + diag.toFixed(1) + " سم</b><br>"
+      + "زاوية ميل الضلع المائل: <b class='tabnums'>" + tilt + "°</b><br>"
+      + "مساحة قاعدة الركنة: <b class='tabnums'>" + area.toFixed(2) + " م²</b><br>"
+      + "مقاس الضلفة المائلة: <b class='tabnums'>" + diag.toFixed(1) + " × " + (u.height / 10).toFixed(1) + " سم</b><br>"
+      + "<span class='small dim'>زاوية الحائط تدخل في حساب الضلع المائل؛ شكل الركنة في الـ 3D مربع على الحيطة.</span>";
+    res.style.display = "block";
+  }
+  var row = document.createElement("div"); row.className = "btnrow"; row.style.marginTop = "8px"; host.appendChild(row);
+  var btnRes = document.createElement("button"); btnRes.type = "button"; btnRes.className = "btn primary"; btnRes.textContent = "أظهر النتائج";
+  btnRes.onclick = showResults; row.appendChild(btnRes);
+  var btnHide = document.createElement("button"); btnHide.type = "button"; btnHide.className = "btn"; btnHide.textContent = "خروج";
+  btnHide.onclick = function(){ host.innerHTML = ""; }; row.appendChild(btnHide);
+}
+
 function setRoom(patch){
   var room = {}; for (var k in state.data.room) room[k] = state.data.room[k];
   for (var k2 in patch) room[k2] = patch[k2];
@@ -2089,12 +2189,18 @@ function setRoom(patch){
     if (u.offset <= maxOff) return u;
     var out = {}; for (var kk in u) out[kk] = u[kk]; out.offset = maxOff; return out;
   });
+  state.data.units = state.data.units.map(function(u){
+    if (u.y == null) return u;
+    var maxY = Math.max(0, room.height - u.height);
+    if (u.y <= maxY) return u;
+    var out = {}; for (var k in u) out[k] = u[k]; out.y = maxY; return out;
+  });
   state.data.room = room;
   afterChange();
 }
 function addUnit(typeId){
   var t = unitType(typeId);
-  var unit = makeUnit(t, state.activeWall, nextOffset(state.data, state.activeWall, t.kind));
+  var unit = makeUnit(t, state.activeWall, nextOffset(state.data, state.activeWall, t.kind, t.defH));
   if (unitDiagonal(unit)) unit.offset = Math.max(0, wallLength(state.data, state.activeWall) - unit.width);
   unit.offset = Math.min(unit.offset, Math.max(0, wallLength(state.data, state.activeWall) - unit.width));
   var col1 = columnAt(state.activeWall, unit.offset, unit.width);
@@ -2131,7 +2237,7 @@ function addCustomUnit(){
     { name: custom.name, kind: custom.kind, width: custom.w, height: custom.h, depth: custom.d,
       doors: custom.doors, drawers: custom.drawers, shelves: custom.shelves,
       doorStyle: custom.doorStyle, sink: custom.sink, stove: custom.stove },
-    state.activeWall, nextOffset(state.data, state.activeWall, custom.kind));
+    state.activeWall, nextOffset(state.data, state.activeWall, custom.kind, custom.height));
   unit.offset = Math.min(unit.offset, Math.max(0, wallLength(state.data, state.activeWall) - unit.width));
   var col2 = columnAt(state.activeWall, unit.offset, unit.width);
   if (col2) unit.offset = Math.min(col2.offset + col2.width, Math.max(0, wallLength(state.data, state.activeWall) - unit.width));
@@ -2500,12 +2606,15 @@ function renderEditor(sel){
   var off = $("edOffsetWrap"); off.innerHTML = "";
   var offField = cmField({ label:"البُعد عن الركن (سم)", getMm:function(){ var u = selectedUnit(); return u ? u.offset : 0; }, minMm:0, maxMm:20000, stepCm:1, onCommitMm:function(v){ patchUnit(id, { offset: v }); } });
   off.appendChild(offField); syncers.push(offField);
+  var yField = cmField({ label:"الارتفاع عن الأرض (سم)", getMm:function(){ var u = selectedUnit(); return u ? unitY(u) : 0; }, minMm:0, maxMm:2700, stepCm:1, onCommitMm:function(v){ var u2 = selectedUnit(); if (!u2) return; var maxY = Math.max(0, state.data.room.height - u2.height); patchUnit(id, { y: Math.max(0, Math.min(maxY, v)) }); } });
+  off.appendChild(yField); syncers.push(yField);
   var st = $("edSteppers"); st.innerHTML = "";
   var t1 = stepper({ label:"ضلف", get:function(){ var u = selectedUnit(); return u ? u.doors : 0; }, max:6, onCommit:function(v){ patchUnit(id, { doors: v }); } });
   var t2 = stepper({ label:"أدراج", get:function(){ var u = selectedUnit(); return u ? u.drawers : 0; }, max:8, onCommit:function(v){ patchUnit(id, { drawers: v }); } });
   var t3 = stepper({ label:"أرفف", get:function(){ var u = selectedUnit(); return u ? u.shelves : 0; }, max:8, onCommit:function(v){ patchUnit(id, { shelves: v }); } });
   st.appendChild(t1); st.appendChild(t2); st.appendChild(t3);
   syncers.push(t1, t2, t3);
+  if (unitDiagonal(sel)) buildCornerPanel(sel); else { var cp = $("cornerPanel"); if (cp) cp.innerHTML = ""; }
 }
 
 // ---------------- render: cut + quote tabs ----------------
@@ -2606,10 +2715,11 @@ function renderPlan(){
     else { x = ox + PW - u.depth * sc; y = oy + RD * sc - (u.offset + u.width) * sc; w = u.depth * sc; h = u.width * sc; }
     svg += planRect(x, y, w, h, "#f4e8d8", "#8a6844", unitLabel(u), (u.width / 10) + " سم");
     if (unitDiagonal(u)){
-      var dx1 = u.wall === "back" ? x + w : u.wall === "left" ? x + w - Math.min(w, h) * 0.8 : x;
-      var dy1 = u.wall === "back" ? y + h - Math.min(w, h) * 0.8 : u.wall === "left" ? y : y + h - Math.min(w, h) * 0.8;
-      var dx2 = u.wall === "back" ? x + w - Math.min(w, h) * 0.8 : u.wall === "left" ? x + w : x + Math.min(w, h) * 0.8;
-      var dy2 = u.wall === "back" ? y + h : u.wall === "left" ? y + Math.min(w, h) * 0.8 : y + h;
+      var _LA = (u.width - cornerB(u)) * sc, _LB = (u.depth - cornerD(u)) * sc;
+      var dx1 = u.wall === "back" ? x + w : u.wall === "left" ? x + w - _LB : x;
+      var dy1 = u.wall === "back" ? y + h - _LB : u.wall === "left" ? y : y + h - _LA;
+      var dx2 = u.wall === "back" ? x + w - _LA : u.wall === "left" ? x + w : x + _LB;
+      var dy2 = u.wall === "back" ? y + h : u.wall === "left" ? y + _LA : y + h;
       svg += '<line x1="' + dx1.toFixed(1) + '" y1="' + dy1.toFixed(1) + '" x2="' + dx2.toFixed(1) + '" y2="' + dy2.toFixed(1) + '" stroke="#8a6844" stroke-width="1.5"/>';
     }
   });
@@ -2647,7 +2757,7 @@ function renderPlan(){
     }
     wallItems(wall).forEach(function(u){
       var k = unitKind(u), fill = k === "base" ? "#e8ecf1" : k === "wall" ? "#dfe8f0" : k === "top" ? "#f4e8d8" : "#d8e4d8";
-      out += elevRect(u.offset, mountYFor(k), u.width, u.height, fill, "#333", unitLabel(u) + " " + (u.width / 10));
+      out += elevRect(u.offset, unitY(u), u.width, u.height, fill, "#333", unitLabel(u) + " " + (u.width / 10));
     });
     getAppliances(data).forEach(function(a){
       if (a.wall !== wall) return;
@@ -2729,7 +2839,7 @@ function exportSketch(){
   var backUnits = data.units.filter(function(u){ return u.wall === "back"; }).sort(function(a,b){ return a.offset - b.offset; });
   var escale = 700 / Math.max(RW, 1000);
   var elev = backUnits.map(function(u){
-    var my = mountYFor(unitKind(u));
+    var my = unitY(u);
     var ey = (2700 - my - u.height) * escale;
     return '<rect x="' + (u.offset*escale).toFixed(1) + '" y="' + ey.toFixed(1) + '" width="' + (u.width*escale).toFixed(1) + '" height="' + (u.height*escale).toFixed(1) + '" fill="#e8ecf1" stroke="#333" stroke-width="2"/>' +
       '<text x="' + ((u.offset + u.width/2)*escale).toFixed(1) + '" y="' + (ey + (u.height*escale)/2).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="bold">' + esc(unitLabel(u)) + ' ' + (u.width/10) + ' سم</text>';
@@ -2847,7 +2957,7 @@ var GL3D = (function(){
   function showMagnet(u, offset){
     var W = u.width * S, H = u.height * S, D = u.depth * S;
     var RW = lastData.room.width * S, RD = lastData.room.depth * S;
-    var mountY = mountYFor(unitKind(u)) * S;
+    var mountY = unitY(u) * S;
     magnetHelper.scale.set(W, H, 1); magnetHelper.rotation.set(0, 0, 0);
     if (u.wall === "back") magnetHelper.position.set(offset * S + W / 2, mountY + H / 2, 0.03);
     else if (u.wall === "left"){ magnetHelper.rotation.y = Math.PI / 2; magnetHelper.position.set(0.03, mountY + H / 2, offset * S + W / 2); }
@@ -2870,7 +2980,7 @@ var GL3D = (function(){
   function positionUnitGroup(grp, u){
     var W = u.width * S, D = u.depth * S;
     var RW = lastData.room.width * S, RD = lastData.room.depth * S;
-    var mountY = mountYFor(unitKind(u)) * S;
+    var mountY = unitY(u) * S;
     grp.rotation.y = 0;
     if (u.wall === "back"){ grp.position.set(u.offset * S + W / 2, mountY, D / 2); }
     else if (u.wall === "left"){ grp.rotation.y = Math.PI / 2; grp.position.set(D / 2, mountY, u.offset * S + W / 2); }
@@ -2891,12 +3001,12 @@ var GL3D = (function(){
     if (Math.abs(v - g5) <= 20) v = g5;
     var edges = [0, maxOff];
     lastData.units.forEach(function(o){
-      if (o.id === u.id || o.wall !== u.wall || unitKind(o) !== unitKind(u)) return;
+      if (o.id === u.id || o.wall !== u.wall || !vOverlap(u, o)) return;
       edges.push(o.offset, o.offset + o.width);
     });
     edges.forEach(function(e){ if (Math.abs(v - e) <= 50) v = e; if (Math.abs(v + u.width - e) <= 50) v = e - u.width; });
     v = Math.max(0, Math.min(maxOff, v));
-    var sibs = lastData.units.filter(function(o){ return o.id !== u.id && o.wall === u.wall && unitKind(o) === unitKind(u); })
+    var sibs = lastData.units.filter(function(o){ return o.id !== u.id && o.wall === u.wall && vOverlap(u, o); })
       .sort(function(a,b){ return a.offset - b.offset; });
     sibs.forEach(function(o){
       if (v < o.offset + o.width && v + u.width > o.offset){
@@ -2943,7 +3053,7 @@ var GL3D = (function(){
     var isBase = kind === "base", isWall = kind === "wall", isTop = kind === "top";
     var legH = isBase ? 0.1 : 0;
     var bodyH = H - legH;
-    var mountY = mountYFor(kind) * S;
+    var mountY = unitY(u) * S;
     var grp = new THREE.Group();
     function box(w, h, d, material, x, y, z, shadow){
       var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
@@ -2963,34 +3073,34 @@ var GL3D = (function(){
     }
     var y0 = legH, yc = y0 + bodyH / 2, panel = 0.018;
     if (unitDiagonal(u)){
-      var _a = Math.min(W, D) * 0.8, _diag = _a * Math.SQRT2;
+      var _ax = (u.width - cornerB(u)) * S, _az = (u.depth - cornerD(u)) * S, _diag = Math.sqrt(_ax * _ax + _az * _az);
       var _right = (u.offset + u.width) >= wallLength(data, u.wall) - 10;
-      var _sgn = _right ? 1 : -1, _rot = _right ? -Math.PI * 3 / 4 : -Math.PI / 4;
+      var _sgn = _right ? 1 : -1, _rot = _right ? -(Math.PI - Math.atan2(_az, _ax)) : -Math.atan2(_az, _ax);
       if (isBase){ [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(p){
         var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, legH, 12), darkMat);
         leg.position.set(p[0] * (W / 2 - 0.06), legH / 2, p[1] * (D / 2 - 0.06)); leg.castShadow = true; grp.add(leg);
       }); }
       // pentagon carcass: main box + back side box (the front corner triangle is cut out)
-      box(W - _a, bodyH, D, sheetMat, -_sgn * _a / 2, yc, 0, true);
-      box(_a, bodyH, D - _a, sheetMat, _sgn * (W / 2 - _a / 2), yc, -_a / 2, true);
+      box(W - _ax, bodyH, D, sheetMat, -_sgn * _ax / 2, yc, 0, true);
+      box(_ax, bodyH, D - _az, sheetMat, _sgn * (W / 2 - _ax / 2), yc, -_az / 2, true);
       if (isBase){
-        box(W - _a, 0.04, D, topMat, -_sgn * _a / 2, y0 + bodyH + 0.02, 0, true);
-        box(_a, 0.04, D - _a, topMat, _sgn * (W / 2 - _a / 2), y0 + bodyH + 0.02, -_a / 2, true);
+        box(W - _ax, 0.04, D, topMat, -_sgn * _ax / 2, y0 + bodyH + 0.02, 0, true);
+        box(_ax, 0.04, D - _az, topMat, _sgn * (W / 2 - _ax / 2), y0 + bodyH + 0.02, -_az / 2, true);
       }
       // interior glass shelves + warm LED along the diagonal
       [0.35, 0.68].forEach(function(f){
-        box(W - _a - 0.06, 0.012, D - 0.06, glassMat, -_sgn * _a / 2, y0 + bodyH * f, 0, false);
+        box(W - _ax - 0.06, 0.012, D - 0.06, glassMat, -_sgn * _ax / 2, y0 + bodyH * f, 0, false);
       });
       var _led = new THREE.Mesh(new THREE.BoxGeometry(_diag - 0.08, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
-      _led.position.set(_sgn * (W / 2 - _a / 2), y0 + bodyH - 0.03, D / 2 - _a / 2); _led.rotation.y = _rot; grp.add(_led);
+      _led.position.set(_sgn * (W / 2 - _ax / 2), y0 + bodyH - 0.03, D / 2 - _az / 2); _led.rotation.y = _rot; grp.add(_led);
       // angled door across the cut corner
       var _dmat = (u.doorStyle === "glass") ? glassMat : doorMat;
       var _door = new THREE.Mesh(new THREE.BoxGeometry(_diag, bodyH - 0.04, 0.02), _dmat);
-      _door.position.set(_sgn * (W / 2 - _a / 2), yc, D / 2 - _a / 2); _door.rotation.y = _rot; _door.castShadow = true; grp.add(_door);
-      box(panel, bodyH, panel, profileMat, _sgn * W / 2, yc, D / 2 - _a);
-      box(panel, bodyH, panel, profileMat, _sgn * (W / 2 - _a), yc, D / 2);
+      _door.position.set(_sgn * (W / 2 - _ax / 2), yc, D / 2 - _az / 2); _door.rotation.y = _rot; _door.castShadow = true; grp.add(_door);
+      box(panel, bodyH, panel, profileMat, _sgn * W / 2, yc, D / 2 - _az);
+      box(panel, bodyH, panel, profileMat, _sgn * (W / 2 - _ax), yc, D / 2);
       var _hnd = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.16, 0.02), darkMat);
-      _hnd.position.set(_sgn * (W / 2 - _a / 2) + _sgn * 0.021, yc, D / 2 - _a / 2 + 0.021); _hnd.rotation.y = _rot; grp.add(_hnd);
+      _hnd.position.set(_sgn * (W / 2 - _ax / 2) + _sgn * 0.021, yc, D / 2 - _az / 2 + 0.021); _hnd.rotation.y = _rot; grp.add(_hnd);
       var _RW = data.room.width * S, _RD = data.room.depth * S;
       if (u.wall === "back"){ grp.position.set(u.offset * S + W / 2, mountY, D / 2); }
       else if (u.wall === "left"){ grp.rotation.y = Math.PI / 2; grp.position.set(D / 2, mountY, u.offset * S + W / 2); }
@@ -3352,14 +3462,24 @@ var GL3D = (function(){
   function setView(view, room){
     var RW = room.width * S, RD = room.depth * S, RH = room.height * S;
     var cx = RW / 2, cz = RD / 2;
+    // distance that fits the whole room in view for the current viewport aspect
+    var tanV = Math.tan(camera.fov * Math.PI / 360);
+    var fitH = (RH * 1.15 / 2) / tanV;
+    var fitW = (Math.max(RW, RD) * 1.15 / 2) / (tanV * camera.aspect);
+    var fitD = Math.max(fitH, fitW);
     if (view === "perspective"){
-      camera.position.set(cx + RW * 0.62, RH * 0.95, cz + RD * 1.05);
-      controls.target.set(cx, 0.75, cz * 0.7);
+      var px = cx + RW * 0.62, py = RH * 0.95, pz = cz + RD * 1.05;
+      var tx = cx, ty = 0.75, tz = cz * 0.7;
+      var dx = px - tx, dy = py - ty, dz = pz - tz;
+      var dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      var nd = Math.max(dl, fitD);
+      camera.position.set(tx + dx / dl * nd, ty + dy / dl * nd, tz + dz / dl * nd);
+      controls.target.set(tx, ty, tz);
     } else if (view === "front"){
-      camera.position.set(cx, 1.25, RD + Math.max(RW, RD) * 0.55);
+      camera.position.set(cx, 1.25, Math.max(RD + Math.max(RW, RD) * 0.55, fitD));
       controls.target.set(cx, 1.0, 0);
     } else {
-      camera.position.set(cx, Math.max(RW, RD) * 1.35, cz + 0.01);
+      camera.position.set(cx, Math.max(Math.max(RW, RD) * 1.35, fitD), cz + 0.01);
       controls.target.set(cx, 0, cz);
     }
     controls.update();
