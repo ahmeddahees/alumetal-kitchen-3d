@@ -208,6 +208,7 @@ main{padding-bottom:40px}
         <button type="button" class="vbtn" id="btnDelSel">حذف المختارة</button>
         <button type="button" class="vbtn" id="btnExportImg">تصدير صورة 3D</button>
         <button type="button" class="vbtn" id="btnExport4k">تصدير 4K</button>
+        <button type="button" class="vbtn" id="btnGlRetry">تحديث العرض</button>
         <span class="vchip hidden" id="selChip"></span>
       </div>
       <p class="vempty hidden" id="emptyHint">الغرفة فاضية — اختار الحائط وضيف أول وحدة من المكتبة تحت، وهتظهر هنا فورًا في الـ 3D.</p>
@@ -3664,6 +3665,10 @@ function wire(){
     if (window.GL3D && GL3D.exportImage()) setStatus("اتحفظت صورة التصميم 3D على جهازك (kitchen-3d.png)", "ok");
     else setStatus("تعذّر تصدير الصورة — جرّب تاني بعد ما يظهر الـ 3D", "err");
   });
+  $("btnGlRetry").addEventListener("click", function(){
+    if (window.GL3D){ GL3D.resize(); GL3D.rebuild(state.data, state.selectedId); setStatus("اتحدث العرض 3D", "ok"); }
+    else setStatus("العارض 3D مش شغال على المتصفح ده — جرّب تحديث الصفحة", "err");
+  });
   $("btnExport4k").addEventListener("click", function(){
     setStatus("بجهّز صورة 4K… ثواني", "");
     setTimeout(function(){
@@ -3813,6 +3818,12 @@ function wire(){
   setTab("design");
   if (window.GL3D) GL3D.setView("perspective", state.data.room);
   else { var _gl2 = document.getElementById("glLoading"); if (_gl2) _gl2.classList.add("hidden"); var _gf = document.getElementById("glFail"); if (_gf) _gf.classList.remove("hidden"); }
+  setTimeout(function(){
+    if (!window.__glFirstFrame && window.GL3D){ GL3D.resize(); GL3D.rebuild(state.data, state.selectedId); }
+  }, 1500);
+  setTimeout(function(){
+    if (!window.__glFirstFrame && window.GL3D){ GL3D.resize(); GL3D.rebuild(state.data, state.selectedId); }
+  }, 4000);
 })();
 </script>
 
