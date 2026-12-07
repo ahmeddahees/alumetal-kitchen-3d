@@ -89,8 +89,8 @@ input[type="checkbox"]{width:20px;height:20px;min-height:20px;accent-color:var(-
 .seg button[aria-pressed="true"]{background:var(--blue);color:#fff}
 
 /* viewport */
-.viewport{position:relative;margin-top:12px;height:46vh;min-height:320px;border-radius:var(--radius);border:1px solid var(--border);background:#20242b;overflow:hidden}
-@media (min-width:1024px){.viewport{height:58vh}}
+.viewport{position:relative;margin-top:12px;height:54vh;min-height:320px;border-radius:var(--radius);border:1px solid var(--border);background:#20242b;overflow:hidden}
+@media (min-width:1024px){.viewport{height:72vh}}
 .viewport canvas{display:block;width:100%;height:100%;touch-action:none}
 .vtools{position:absolute;top:8px;inset-inline-start:8px;inset-inline-end:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}
 .vtools-body{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -2266,6 +2266,22 @@ function addUnit(typeId){
   } else {
     var off = nextOffset(state.data, wall, t.kind, t.defH);
     if (off + unit.width > len) off = firstFreeOffset(state.data, wall, y0, unit.height, unit.width);
+    if (off < 0 && t.kind === "top"){
+      // no free gap at the default 217cm: stack the top tier directly on the
+      // upper unit below it, whatever that unit's height/mount is (a taller or
+      // raised upper unit moves its top above 217cm, so the fixed band looks
+      // full even though the space above it is empty)
+      var cands = state.data.units.filter(function(u){ return u.wall === wall && unitKind(u) === "wall"; })
+        .sort(function(a, b){ return a.offset - b.offset; });
+      for (var ci = 0; ci < cands.length; ci++){
+        var cu = cands[ci], cy = unitY(cu) + cu.height;
+        if (cy + unit.height > state.data.room.height + 100) continue;
+        if (cu.offset + unit.width > len) continue;
+        if (!overlapsAt(state.data, wall, cu.offset, unit.width, cy, unit.height)){
+          off = cu.offset; unit.y = cy; break;
+        }
+      }
+    }
     if (off < 0){
       toast("مفيش مكان فاضي على الحيطة دي للوحدة دي — كبّر الحيطة أو احذف وحدة");
       return;
@@ -3540,7 +3556,9 @@ var GL3D = (function(){
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
+  var curView = "perspective";
   function setView(view, room){
+    curView = view;
     resize();
     var RW = room.width * S, RD = room.depth * S, RH = room.height * S;
     var cx = RW / 2, cz = RD / 2;
@@ -3550,10 +3568,17 @@ var GL3D = (function(){
       camera.up.set(0, 0, -1);
       camera.fov = 14; camera.updateProjectionMatrix();
       var tanT = Math.tan(camera.fov * Math.PI / 360);
-      var fitHT = (RD * 1.25 / 2) / tanT;
-      var fitWT = (RW * 1.25 / 2) / (tanT * camera.aspect);
-      camera.position.set(cx, Math.max(fitHT, fitWT), cz);
-      controls.target.set(cx, 0, cz);
+      var fitHT = (RD * 1.35 / 2) / tanT;
+      var fitWT = (RW * 1.35 / 2) / (tanT * camera.aspect);
+      var topH = Math.max(fitHT, fitWT);
+      // the toolbar overlays the top of the viewport, so shift the plan down
+      // by the toolbar height (+ a small gap) or unit tops hide behind it
+      var tbEl = document.getElementById("vtools");
+      var tbH = tbEl ? tbEl.offsetHeight : 0;
+      var visH = 2 * topH * tanT;
+      var shiftZ = (tbH + 12) * visH / (mount.clientHeight || 1);
+      camera.position.set(cx, topH, cz + shiftZ);
+      controls.target.set(cx, 0, cz + shiftZ);
       controls.update();
       return;
     }
@@ -3737,7 +3762,8 @@ var GL3D = (function(){
     }
   }
   function forceRender(){ try { resize(); rebuild(lastData || state.data, state.selectedId); controls.update(); renderer.render(scene, camera); void mount.offsetWidth; } catch (e) {} }
-  return { rebuild: rebuild, resize: resize, setView: setView, setDragMode: setDragMode, exportImage: exportImage, forceRender: forceRender };
+  function reframe(){ if (lastData) setView(curView, lastData.room); }
+  return { rebuild: rebuild, resize: resize, setView: setView, reframe: reframe, setDragMode: setDragMode, exportImage: exportImage, forceRender: forceRender };
 })();
 
 // ---------------- GitHub package downloads ----------------
@@ -3888,6 +3914,7 @@ function wire(){
     var b = $("btnToolsToggle");
     b.textContent = collapsed ? "☰ الأدوات" : "☰";
     b.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    if (window.GL3D && GL3D.reframe) GL3D.reframe();
   });
   $("viewPersp").addEventListener("click", function(){ if (window.GL3D) GL3D.setView("perspective", state.data.room); });
   $("viewFront").addEventListener("click", function(){ if (window.GL3D) GL3D.setView("front", state.data.room); });
