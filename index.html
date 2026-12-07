@@ -188,6 +188,7 @@ main{padding-bottom:40px}
       <button type="button" data-tab="design" aria-pressed="true">التصميم 3D</button>
       <button type="button" data-tab="cut" aria-pressed="false">جدول التقطيع</button>
       <button type="button" data-tab="quote" aria-pressed="false">عرض السعر والأسعار</button>
+      <button type="button" data-tab="plan" aria-pressed="false">مخطط 2D بالأبعاد</button>
     </nav>
   </div>
 </header>
@@ -352,6 +353,14 @@ main{padding-bottom:40px}
       <div id="materials"></div>
     </div>
 
+    <!-- appliances -->
+    <div class="card">
+      <h2>مكتبة الأجهزة</h2>
+      <p class="small dim" style="margin-top:2px">الأجهزة بتتحط على الحيطة النشطة بعد آخر وحدة في مستواها (أرضي / على سطح العمل / على الحيطة)، وبتبان في الـ 3D والمخطط 2D. سعرها بيتضاف لعرض السعر لو حطيت سعر في قائمة الأسعار.</p>
+      <div class="cat-grid" id="applianceGrid" style="margin-top:8px"></div>
+      <ul class="unit-list" id="applianceList" style="margin-top:10px"></ul>
+    </div>
+
     <!-- custom colors & texture -->
     <div class="card">
       <h2>ألوان مخصصة وملمس</h2>
@@ -471,6 +480,15 @@ main{padding-bottom:40px}
     </div>
   </section>
 
+  <section id="tab-plan" aria-label="مخطط 2D" class="hidden">
+    <div class="card" style="margin-top:12px">
+      <h2>مخطط 2D وواجهات بالأبعاد</h2>
+      <p class="small dim" style="margin-top:2px">المخطط والواجهات بيتولدوا تلقائيًا من تصميمك الـ 3D — أي تعديل في الوحدات أو الأجهزة أو الغرفة بيتعكس هنا فورًا. كل المقاسات بالسنتيمتر.</p>
+      <div class="btnrow" style="margin-top:10px"><button type="button" class="btn blue" id="btnPlanPdf">تصدير المخطط PDF للصنايعي</button></div>
+      <div id="planBody" style="margin-top:12px"></div>
+    </div>
+  </section>
+
   <footer>
     <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر.</p>
   </footer>
@@ -524,7 +542,17 @@ var UNIT_TYPES = [
   { id:"top-open", name:"دور علوي أرفف مفتوحة", kind:"top", defW:600, defH:600, defD:320, doors:0, drawers:0, shelves:2, doorStyle:"solid" },
   { id:"wall-dishrack", name:"علوية مطبقية", kind:"wall", defW:800, defH:720, defD:320, doors:2, drawers:0, shelves:1, doorStyle:"glass", dishRack:true },
   { id:"wall-diag", name:"ركن زاوية مائل (علوي)", kind:"wall", defW:700, defH:720, defD:600, doors:1, drawers:0, shelves:2, doorStyle:"glass", diagonal:true },
-  { id:"base-diag", name:"ركن زاوية مائل (سفلي)", kind:"base", defW:800, defH:860, defD:800, doors:1, drawers:0, shelves:1, doorStyle:"solid", diagonal:true }
+  { id:"base-diag", name:"ركن زاوية مائل (سفلي)", kind:"base", defW:800, defH:860, defD:800, doors:1, drawers:0, shelves:1, doorStyle:"solid", diagonal:true },
+  { id:"base-oven", name:"سفلية فرن مدمج", kind:"base", defW:600, defH:860, defD:560, doors:1, drawers:0, shelves:0, doorStyle:"solid", oven:true },
+  { id:"base-washing", name:"سفلية غسالة ملابس", kind:"base", defW:600, defH:860, defD:600, doors:1, drawers:0, shelves:0, doorStyle:"solid", washing:true },
+  { id:"base-drawers5", name:"سفلية أدراج 5", kind:"base", defW:500, defH:860, defD:560, doors:0, drawers:5, shelves:0, doorStyle:"solid" },
+  { id:"base-open-corner", name:"سفلية ركن مفتوح", kind:"base", defW:600, defH:860, defD:560, doors:0, drawers:0, shelves:3, doorStyle:"solid", cornerL:true },
+  { id:"wall-glasses", name:"علوية كاسات زجاج", kind:"wall", defW:600, defH:720, defD:320, doors:2, drawers:0, shelves:3, doorStyle:"glass" },
+  { id:"wall-hood-600", name:"علوية شفاط 600", kind:"wall", defW:600, defH:450, defD:320, doors:0, drawers:0, shelves:0, doorStyle:"solid" },
+  { id:"wall-open-corner", name:"علوية ركن مفتوح", kind:"wall", defW:600, defH:720, defD:320, doors:0, drawers:0, shelves:3, doorStyle:"solid", cornerL:true },
+  { id:"tall-oven", name:"طويلة فرن مدمج", kind:"tall", defW:600, defH:2100, defD:600, doors:2, drawers:0, shelves:1, doorStyle:"solid", oven:true },
+  { id:"tall-laundry", name:"طويلة غسالة ومجفف", kind:"tall", defW:700, defH:2100, defD:650, doors:2, drawers:0, shelves:1, doorStyle:"solid", washing:true },
+  { id:"top-dishrack", name:"دور علوي مطبقية", kind:"top", defW:800, defH:600, defD:320, doors:2, drawers:0, shelves:1, doorStyle:"glass", dishRack:true }
 ];
 function unitType(id){ for (var i=0;i<UNIT_TYPES.length;i++) if (UNIT_TYPES[i].id===id) return UNIT_TYPES[i]; return UNIT_TYPES[0]; }
 function unitLabel(u){ var c=(u.customName||"").trim(); return c || unitType(u.type).name; }
@@ -533,6 +561,8 @@ function unitSink(u){ return u.sink != null ? !!u.sink : !!unitType(u.type).sink
 function unitStove(u){ return u.stove != null ? !!u.stove : !!unitType(u.type).stove; }
 function unitDishRack(u){ return u.dishRack != null ? !!u.dishRack : !!unitType(u.type).dishRack; }
 function unitDiagonal(u){ return u.diagonal != null ? !!u.diagonal : !!unitType(u.type).diagonal; }
+function unitOven(u){ return u.oven != null ? !!u.oven : !!unitType(u.type).oven; }
+function unitWashing(u){ return u.washing != null ? !!u.washing : !!unitType(u.type).washing; }
 function getNotch(u){ var n = u.notch || {}; return { w: Math.max(0, n.w || 0), d: Math.max(0, n.d || 0), side: n.side === "right" ? "right" : "left" }; }
 function getFixed(u){ var f = u.fixed || {}; return { w: Math.max(0, f.w || 0), side: f.side === "left" ? "left" : "right" }; }
 
@@ -572,12 +602,12 @@ var COUNTERTOPS = [
 function swatch(list, id){ for (var i=0;i<list.length;i++) if (list[i].id===id) return list[i]; return list[0]; }
 
 var DEFAULT_PRICES = { profilePerMeter:95, sheetPerM2:1450, glassPerM2:850, countertopPerMeter:1800,
-  hinge:45, handle:60, runner:220, leg:35, shelfSupport:8, sinkPrice:2400, dishRackPrice:650, laborPerMeter:900, profitPercent:15 };
+  hinge:45, handle:60, runner:220, leg:35, shelfSupport:8, sinkPrice:2400, dishRackPrice:650, fridgePrice:0, ovenPrice:0, hobPrice:0, hoodPrice:0, dishwasherPrice:0, washingPrice:0, microwavePrice:0, laborPerMeter:900, profitPercent:15 };
 var PRICE_FIELDS = [
   ["profilePerMeter","القطاع (ج/متر)"],["sheetPerM2","الألواح (ج/م²)"],["glassPerM2","الزجاج (ج/م²)"],
   ["countertopPerMeter","سطح العمل (ج/متر)"],["hinge","مفصلة (ج)"],["handle","مقبض (ج)"],
   ["runner","مجرى درج (ج)"],["leg","رجل (ج)"],["shelfSupport","حامل رف (ج)"],
-  ["sinkPrice","حوض (ج)"],["dishRackPrice","مطبقية (ج)"],["laborPerMeter","مصنعية (ج/متر)"],["profitPercent","هامش الربح (٪)"]
+  ["sinkPrice","حوض (ج)"],["dishRackPrice","مطبقية (ج)"],["fridgePrice","ثلاجة (ج)"],["ovenPrice","فرن (ج)"],["hobPrice","مسطح (ج)"],["hoodPrice","شفاط (ج)"],["dishwasherPrice","غسالة أطباق (ج)"],["washingPrice","غسالة ملابس (ج)"],["microwavePrice","ميكروويف (ج)"],["laborPerMeter","مصنعية (ج/متر)"],["profitPercent","هامش الربح (٪)"]
 ];
 
 var WALLS = [ {id:"back",name:"الحائط الخلفي"}, {id:"left",name:"الحائط الأيسر"}, {id:"right",name:"الحائط الأيمن"} ];
@@ -595,16 +625,18 @@ function unitThumb(w, h, d, doors, drawers, style, extra){
   if (extra === "sink"){ out += '<ellipse cx="' + (x + bw / 2) + '" cy="' + (y + 6) + '" rx="' + Math.round(bw / 3) + '" ry="4" fill="#fff" stroke="#333" stroke-width="0.8"/>'; }
   if (extra === "stove"){ out += '<circle cx="' + (x + bw / 3) + '" cy="' + (y + 6) + '" r="3" fill="none" stroke="#333" stroke-width="0.8"/><circle cx="' + (x + 2 * bw / 3) + '" cy="' + (y + 6) + '" r="3" fill="none" stroke="#333" stroke-width="0.8"/>'; }
   if (extra === "dishrack"){ for (i = 0; i < 4; i++){ var px = x + 6 + i * Math.round((bw - 12) / 3); out += '<line x1="' + px + '" y1="' + (y + 6) + '" x2="' + px + '" y2="' + (y + bh - 6) + '" stroke="#333" stroke-width="0.8"/>'; } }
+  if (extra === "oven"){ out += '<rect x="' + (x + 5) + '" y="' + (y + Math.round(bh / 3)) + '" width="' + (bw - 10) + '" height="' + Math.round(bh / 2) + '" fill="#222" stroke="#333" stroke-width="0.8"/>'; }
+  if (extra === "washing"){ out += '<circle cx="' + (x + bw / 2) + '" cy="' + (y + Math.round(bh / 2)) + '" r="' + Math.round(bh / 3) + '" fill="none" stroke="#333" stroke-width="1.2"/>'; }
   if (extra === "cornerL"){ out += '<rect x="' + (x + bw - 6) + '" y="' + (y + bh - 8) + '" width="10" height="8" fill="' + fill + '" stroke="#333" stroke-width="1"/>'; }
   return out + '</svg>';
 }
 function thumbForType(t){
-  var extra = t.sink ? "sink" : t.stove ? "stove" : t.dishRack ? "dishrack" : t.cornerL ? "cornerL" : "";
+  var extra = t.sink ? "sink" : t.stove ? "stove" : t.dishRack ? "dishrack" : t.oven ? "oven" : t.washing ? "washing" : t.cornerL ? "cornerL" : "";
   return unitThumb(t.defW, t.defH, t.defD, t.doors, t.drawers, t.doorStyle, extra);
 }
 function thumbForUnit(u){
   var t = unitType(u.type);
-  var extra = unitSink(u) ? "sink" : unitStove(u) ? "stove" : unitDishRack(u) ? "dishrack" : u.cornerL ? "cornerL" : "";
+  var extra = unitSink(u) ? "sink" : unitStove(u) ? "stove" : unitDishRack(u) ? "dishrack" : unitOven(u) ? "oven" : unitWashing(u) ? "washing" : u.cornerL ? "cornerL" : "";
   return unitThumb(u.width, u.height, u.depth, u.doors, u.drawers, u.doorStyle, extra);
 }
 function wallName(id){ for (var i=0;i<WALLS.length;i++) if (WALLS[i].id===id) return WALLS[i].name; return id; }
@@ -614,10 +646,24 @@ var ROOM_PRESETS = [
   { name:"٥٠٠ × ٤٠٠ سم", width:5000, depth:4000 }
 ];
 var KIND_DEFAULTS = { base:{height:860,depth:560}, wall:{height:720,depth:320}, tall:{height:2100,depth:560}, top:{height:600,depth:320} };
+var APPLIANCES = [
+  { id:"fridge", name:"ثلاجة", w:700, h:1850, d:650, place:"floor" },
+  { id:"minifridge", name:"ثلاجة صغيرة (ميني بار)", w:550, h:850, d:550, place:"floor" },
+  { id:"oven-app", name:"فرن قائم", w:600, h:850, d:600, place:"floor" },
+  { id:"hob-app", name:"مسطح بوتاجاز", w:600, h:60, d:550, place:"counter" },
+  { id:"hood-app", name:"شفاط", w:600, h:500, d:450, place:"wall" },
+  { id:"hood-900", name:"شفاط 90 سم", w:900, h:500, d:450, place:"wall" },
+  { id:"dishwasher-app", name:"غسالة أطباق", w:600, h:850, d:600, place:"floor" },
+  { id:"washing-app", name:"غسالة ملابس", w:600, h:850, d:600, place:"floor" },
+  { id:"microwave-app", name:"ميكروويف", w:600, h:400, d:400, place:"counter" }
+];
+function applianceType(id){ for (var i=0;i<APPLIANCES.length;i++) if (APPLIANCES[i].id===id) return APPLIANCES[i]; return APPLIANCES[0]; }
+function getAppliances(data){ return (data && data.appliances) || []; }
+function applianceMountY(a){ var t = applianceType(a.type); return t.place === "wall" ? 1500 : t.place === "counter" ? 900 : 0; } // mm
 function mountYFor(kind){ return kind === "wall" ? 1450 : kind === "top" ? 2170 : 0; }
 var BAR_LENGTH_MM = 6000;
 
-function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", units:[], columns:[], notes:"" }; }
+function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", units:[], columns:[], appliances:[], notes:"" }; }
 var uidCounter = 0;
 function newUid(){ uidCounter += 1; return "u" + Date.now().toString(36) + "-" + uidCounter; }
 function makeUnit(t, wall, offset){
@@ -755,6 +801,10 @@ function quoteProject(data, prices){
   push("حوامل أرفف", cut.shelfSupports + " × " + fmt(prices.shelfSupport) + " ج", cut.shelfSupports * prices.shelfSupport);
   push("حوض", cut.sinks + " × " + fmt(prices.sinkPrice) + " ج", cut.sinks * prices.sinkPrice);
   push("مطبقية ستانلس", cut.dishRacks + " × " + fmt(prices.dishRackPrice) + " ج", cut.dishRacks * prices.dishRackPrice);
+  [["fridge","fridgePrice"],["oven-app","ovenPrice"],["hob-app","hobPrice"],["hood-app","hoodPrice"],["hood-900","hoodPrice"],["dishwasher-app","dishwasherPrice"],["washing-app","washingPrice"],["microwave-app","microwavePrice"]].forEach(function(pair){
+    var n = 0; getAppliances(data).forEach(function(a){ if (a.type === pair[0]) n += 1; });
+    if (n > 0 && prices[pair[1]] > 0) push(applianceType(pair[0]).name, n + " × " + fmt(prices[pair[1]]) + " ج", n * prices[pair[1]]);
+  });
   var materials = lines.reduce(function(s,l){ return s + l.amount; }, 0);
   var labor = cut.baseLinearMeters * prices.laborPerMeter;
   var profit = ((materials + labor) * prices.profitPercent) / 100;
@@ -935,6 +985,29 @@ function addUnit(typeId){
   state.selectedId = unit.id;
   afterChange();
 }
+function addAppliance(typeId){
+  var t = applianceType(typeId), wall = state.activeWall;
+  var end = 0;
+  state.data.units.forEach(function(u){
+    if (u.wall !== wall) return;
+    var k = unitKind(u);
+    if (t.place === "floor" && (k === "base" || k === "tall")) end = Math.max(end, u.offset + u.width);
+    if (t.place === "counter" && k === "base") end = Math.max(end, u.offset + u.width);
+    if (t.place === "wall" && (k === "wall" || k === "top")) end = Math.max(end, u.offset + u.width);
+  });
+  getAppliances(state.data).forEach(function(a){
+    if (a.wall === wall && applianceType(a.type).place === t.place) end = Math.max(end, a.offset + applianceType(a.type).w);
+  });
+  var a = { id:newUid(), type:typeId, wall:wall, offset: Math.min(end, Math.max(0, wallLength(state.data, wall) - t.w)) };
+  if (!state.data.appliances) state.data.appliances = [];
+  state.data.appliances.push(a);
+  afterChange();
+  setStatus("اتضافت: " + t.name + " على " + wallName(wall), "ok");
+}
+function removeAppliance(id){
+  state.data.appliances = getAppliances(state.data).filter(function(a){ return a.id !== id; });
+  afterChange();
+}
 function addCustomUnit(){
   var unit = makeCustomUnit(
     { name: custom.name, kind: custom.kind, width: custom.w, height: custom.h, depth: custom.d,
@@ -1023,7 +1096,7 @@ function loadProjectById(id){
   var src = found.data || {};
   d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor; d.customProfile = src.customProfile || ""; d.customSheet = src.customSheet || ""; d.customDoor = src.customDoor || "";
   d.sheetType = src.sheetType || d.sheetType; d.countertop = src.countertop || d.countertop;
-  d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.notes = src.notes || "";
+  d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.notes = src.notes || "";
   state.data = d;
   state.selectedId = null;
   state.confirmDelete = false;
@@ -1102,6 +1175,29 @@ function buildStaticSections(){
     });
     cat.appendChild(grid);
   });
+  // appliances grid + list
+  var ag = $("applianceGrid"); if (ag){ ag.innerHTML = "";
+    APPLIANCES.forEach(function(t){
+      var b = document.createElement("button"); b.type = "button"; b.className = "cat-btn";
+      b.innerHTML = "<span><b>" + esc(t.name) + "</b><br><span class='tabnums'>" + cm(t.w) + "×" + cm(t.h) + " سم — " + (t.place === "floor" ? "أرضي" : t.place === "counter" ? "على السطح" : "على الحيطة") + "</span></span>";
+      b.addEventListener("click", function(){ addAppliance(t.id); });
+      ag.appendChild(b);
+    });
+  }
+  var al = $("applianceList"); if (al){ al.innerHTML = "";
+    getAppliances(data).forEach(function(a){
+      var t = applianceType(a.type);
+      var li = document.createElement("li");
+      var b = document.createElement("button"); b.type = "button";
+      b.innerHTML = "<span class='u-name'>" + esc(t.name) + "</span><span class='u-meta tabnums'>" + wallName(a.wall) + " — " + cm(a.offset) + " سم</span>";
+      b.addEventListener("click", function(){ state.activeWall = a.wall; afterChange(false); });
+      li.appendChild(b);
+      var del = document.createElement("button"); del.type = "button"; del.className = "btn sm danger-o"; del.textContent = "✕ حذف";
+      del.addEventListener("click", function(){ removeAppliance(a.id); });
+      li.appendChild(del); al.appendChild(li);
+    });
+    if (getAppliances(data).length === 0){ var em = document.createElement("li"); em.className = "dim"; em.textContent = "لسه مفيش أجهزة — اختار جهاز من المكتبة."; al.appendChild(em); }
+  }
   // custom dims + steppers
   var cd = $("cuDims"); cd.innerHTML = "";
   cd.appendChild(cmField({ label:"العرض (سم)", getMm:function(){ return custom.w; }, minMm:150, maxMm:3000, stepCm:1, onCommitMm:function(v){ custom.w = v; runSyncers(); } }));
@@ -1353,6 +1449,115 @@ function renderQuote(){
 
 
 // ---------------- sketch PDF for the craftsman (top view + back-wall elevation) ----------------
+function renderPlan(){
+  var el = $("planBody"); if (!el) return;
+  var data = state.data, RW = data.room.width, RD = data.room.depth;
+  var sc = 640 / Math.max(RW, RD);
+  var ox = 70, oy = 70, PW = Math.round(RW * sc), PH = Math.round(RD * sc);
+  function dimH(x1, x2, y, label){
+    if (x2 - x1 < 4) return "";
+    return '<line x1="' + x1.toFixed(1) + '" y1="' + y + '" x2="' + x2.toFixed(1) + '" y2="' + y + '" stroke="#b33" stroke-width="1"/>' +
+      '<line x1="' + x1.toFixed(1) + '" y1="' + (y - 4) + '" x2="' + x1.toFixed(1) + '" y2="' + (y + 4) + '" stroke="#b33" stroke-width="1"/>' +
+      '<line x1="' + x2.toFixed(1) + '" y1="' + (y - 4) + '" x2="' + x2.toFixed(1) + '" y2="' + (y + 4) + '" stroke="#b33" stroke-width="1"/>' +
+      '<text x="' + ((x1 + x2) / 2).toFixed(1) + '" y="' + (y - 5) + '" text-anchor="middle" font-size="10" fill="#b33" font-weight="bold">' + label + '</text>';
+  }
+  function dimV(x, y1, y2, label){
+    if (y2 - y1 < 4) return "";
+    return '<line x1="' + x + '" y1="' + y1.toFixed(1) + '" x2="' + x + '" y2="' + y2.toFixed(1) + '" stroke="#b33" stroke-width="1"/>' +
+      '<line x1="' + (x - 4) + '" y1="' + y1.toFixed(1) + '" x2="' + (x + 4) + '" y2="' + y1.toFixed(1) + '" stroke="#b33" stroke-width="1"/>' +
+      '<line x1="' + (x - 4) + '" y1="' + y2.toFixed(1) + '" x2="' + (x + 4) + '" y2="' + y2.toFixed(1) + '" stroke="#b33" stroke-width="1"/>' +
+      '<text x="' + (x - 6) + '" y="' + ((y1 + y2) / 2).toFixed(1) + '" text-anchor="end" font-size="10" fill="#b33" font-weight="bold">' + label + '</text>';
+  }
+  function wallItems(wall){
+    return data.units.filter(function(u){ return u.wall === wall; }).sort(function(a, b){ return a.offset - b.offset; });
+  }
+  function planRect(x, y, w, h, fill, stroke, label, sub){
+    return '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.5"/>' +
+      '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (y + h / 2 - 2).toFixed(1) + '" text-anchor="middle" font-size="9" font-weight="bold">' + esc(label) + '</text>' +
+      '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (y + h / 2 + 10).toFixed(1) + '" text-anchor="middle" font-size="9">' + esc(sub) + '</text>';
+  }
+  var svg = '<svg width="' + (PW + 150) + '" height="' + (PH + 150) + '" viewBox="0 0 ' + (PW + 150) + ' ' + (PH + 150) + '" style="max-width:100%;height:auto;background:#fff">';
+  svg += '<rect x="' + ox + '" y="' + oy + '" width="' + PW + '" height="' + PH + '" fill="#faf7f1" stroke="#333" stroke-width="2"/>';
+  svg += '<line x1="' + ox + '" y1="' + oy + '" x2="' + (ox + PW) + '" y2="' + oy + '" stroke="#333" stroke-width="5"/>';
+  svg += '<line x1="' + ox + '" y1="' + oy + '" x2="' + ox + '" y2="' + (oy + PH) + '" stroke="#333" stroke-width="5"/>';
+  svg += '<line x1="' + (ox + PW) + '" y1="' + oy + '" x2="' + (ox + PW) + '" y2="' + (oy + PH) + '" stroke="#333" stroke-width="5"/>';
+  data.units.forEach(function(u){
+    var x, y, w, h;
+    if (u.wall === "back"){ x = ox + u.offset * sc; y = oy; w = u.width * sc; h = u.depth * sc; }
+    else if (u.wall === "left"){ x = ox; y = oy + u.offset * sc; w = u.depth * sc; h = u.width * sc; }
+    else { x = ox + PW - u.depth * sc; y = oy + RD * sc - (u.offset + u.width) * sc; w = u.depth * sc; h = u.width * sc; }
+    svg += planRect(x, y, w, h, "#f4e8d8", "#8a6844", unitLabel(u), (u.width / 10) + " سم");
+    if (unitDiagonal(u)){
+      var dx1 = u.wall === "back" ? x + w : u.wall === "left" ? x + w - Math.min(w, h) * 0.8 : x;
+      var dy1 = u.wall === "back" ? y + h - Math.min(w, h) * 0.8 : u.wall === "left" ? y : y + h - Math.min(w, h) * 0.8;
+      var dx2 = u.wall === "back" ? x + w - Math.min(w, h) * 0.8 : u.wall === "left" ? x + w : x + Math.min(w, h) * 0.8;
+      var dy2 = u.wall === "back" ? y + h : u.wall === "left" ? y + Math.min(w, h) * 0.8 : y + h;
+      svg += '<line x1="' + dx1.toFixed(1) + '" y1="' + dy1.toFixed(1) + '" x2="' + dx2.toFixed(1) + '" y2="' + dy2.toFixed(1) + '" stroke="#8a6844" stroke-width="1.5"/>';
+    }
+  });
+  (data.columns || []).forEach(function(c){
+    var x, y, w, h;
+    if (c.wall === "back"){ x = ox + c.offset * sc; y = oy; w = c.width * sc; h = c.depth * sc; }
+    else if (c.wall === "left"){ x = ox; y = oy + c.offset * sc; w = c.depth * sc; h = c.width * sc; }
+    else { x = ox + PW - c.depth * sc; y = oy + RD * sc - (c.offset + c.width) * sc; w = c.depth * sc; h = c.width * sc; }
+    svg += planRect(x, y, w, h, "#c9c9c9", "#555", "عمود", (c.width / 10) + " سم");
+  });
+  getAppliances(data).forEach(function(a){
+    var t = applianceType(a.type), x, y, w, h;
+    if (a.wall === "back"){ x = ox + a.offset * sc; y = oy; w = t.w * sc; h = t.d * sc; }
+    else if (a.wall === "left"){ x = ox; y = oy + a.offset * sc; w = t.d * sc; h = t.w * sc; }
+    else { x = ox + PW - t.d * sc; y = oy + RD * sc - (a.offset + t.w) * sc; w = t.d * sc; h = t.w * sc; }
+    svg += planRect(x, y, w, h, "#dfe8f0", "#2c5f8a", t.name, (t.w / 10) + " سم");
+  });
+  svg += dimH(ox, ox + PW, oy - 22, (RW / 10) + " سم");
+  svg += dimV(ox - 22, oy, oy + PH, (RD / 10) + " سم");
+  wallItems("back").forEach(function(u){ svg += dimH(ox + u.offset * sc, ox + (u.offset + u.width) * sc, oy + PH + 26, (u.width / 10) + ""); });
+  wallItems("left").forEach(function(u){ svg += dimV(ox - 46, oy + u.offset * sc, oy + (u.offset + u.width) * sc, (u.width / 10) + ""); });
+  wallItems("right").forEach(function(u){ svg += dimV(ox + PW + 26, oy + RD * sc - (u.offset + u.width) * sc, oy + RD * sc - u.offset * sc, (u.width / 10) + ""); });
+  svg += '<text x="' + (ox + PW / 2) + '" y="' + (oy + PH + 52) + '" text-anchor="middle" font-size="12" font-weight="bold">مسقط أفقي — حيطة الظهر تحت، الشمال على الشمال، اليمين على اليمين</text>';
+  svg += "</svg>";
+  function elevation(wall, title){
+    var len = wallLength(data, wall), es = 700 / len, base = Math.round(2700 * es) + 40;
+    var out = '<h3 class="dim" style="margin-top:16px">' + title + ' — الطول ' + (len / 10) + ' سم</h3>';
+    out += '<svg width="760" height="' + (base + 40) + '" viewBox="0 0 760 ' + (base + 40) + '" style="max-width:100%;height:auto;background:#fff">';
+    out += '<rect x="20" y="20" width="' + (len * es).toFixed(1) + '" height="' + (2700 * es).toFixed(1) + '" fill="#fafafa" stroke="#999" stroke-width="1"/>';
+    out += '<line x1="20" y1="' + base + '" x2="' + (20 + len * es).toFixed(1) + '" y2="' + base + '" stroke="#333" stroke-width="2"/>';
+    function elevRect(x, yMm, w, h, fill, stroke, label){
+      var px = 20 + x * es, py = base - (yMm + h) * es;
+      return '<rect x="' + px.toFixed(1) + '" y="' + py.toFixed(1) + '" width="' + (w * es).toFixed(1) + '" height="' + (h * es).toFixed(1) + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.5"/>' +
+        '<text x="' + (px + w * es / 2).toFixed(1) + '" y="' + (py + h * es / 2).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="bold">' + esc(label) + '</text>';
+    }
+    wallItems(wall).forEach(function(u){
+      var k = unitKind(u), fill = k === "base" ? "#e8ecf1" : k === "wall" ? "#dfe8f0" : k === "top" ? "#f4e8d8" : "#d8e4d8";
+      out += elevRect(u.offset, mountYFor(k), u.width, u.height, fill, "#333", unitLabel(u) + " " + (u.width / 10));
+    });
+    getAppliances(data).forEach(function(a){
+      if (a.wall !== wall) return;
+      var t = applianceType(a.type);
+      out += elevRect(a.offset, applianceMountY(a), t.w, t.h, "#dfe8f0", "#2c5f8a", t.name);
+    });
+    [900, 1450, 2170, 2700].forEach(function(h){
+      var y = base - h * es;
+      out += '<line x1="' + (20 + len * es).toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + (20 + len * es + 14).toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#b33" stroke-width="1"/>' +
+        '<text x="' + (20 + len * es + 18).toFixed(1) + '" y="' + (y + 3).toFixed(1) + '" font-size="10" fill="#b33" font-weight="bold">' + (h / 10) + '</text>';
+    });
+    wallItems(wall).forEach(function(u){
+      out += dimH(20 + u.offset * es, 20 + (u.offset + u.width) * es, base + 22, (u.width / 10) + "");
+    });
+    out += "</svg>";
+    return out;
+  }
+  el.innerHTML = "<h3 class='dim'>مسقط أفقي (من أعلى)</h3>" + svg +
+    elevation("back", "واجهة حيطة الظهر") + elevation("left", "واجهة الحيطة الشمال") + elevation("right", "واجهة الحيطة اليمين");
+}
+function exportPlanPdf(){
+  var el = $("planBody"); if (!el || !el.innerHTML){ setStatus("المخطط لسه فاضي", "err"); return; }
+  var w = window.open("", "_blank");
+  if (!w){ setStatus("المتصفح منع فتح نافذة الطباعة — فعّل النوافذ المنبثقة", "err"); return; }
+  w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>مخطط 2D — ' + esc(state.data.name || "مطبخ") + '</title><style>body{font-family:sans-serif;padding:16px}h1{font-size:18px}h3{font-size:14px}svg{max-width:100%;height:auto}</style></head><body><h1>مخطط 2D وواجهات بالأبعاد — ' + esc(state.data.name || "مطبخ") + '</h1><p>الغرفة ' + (state.data.room.width / 10) + ' × ' + (state.data.room.depth / 10) + ' سم — كل المقاسات بالسنتيمتر</p>' + el.innerHTML + '</body></html>');
+  w.document.close();
+  w.focus(); w.print();
+}
 function exportSketch(){
   var data = state.data, RW = data.room.width, RD = data.room.depth;
   function wallAr(w){ return w === "back" ? "الظهر" : w === "left" ? "الشمال" : "اليمين"; }
@@ -1439,6 +1644,7 @@ function afterChange(rerender3d){
   renderDesign();
   renderCut();
   renderQuote();
+  renderPlan();
 }
 function setTab(tab){
   state.tab = tab;
@@ -1447,6 +1653,7 @@ function setTab(tab){
   $("tab-design").classList.toggle("hidden", tab !== "design");
   $("tab-cut").classList.toggle("hidden", tab !== "cut");
   $("tab-quote").classList.toggle("hidden", tab !== "quote");
+  $("tab-plan").classList.toggle("hidden", tab !== "plan");
   if (tab === "design" && window.GL3D) GL3D.resize();
 }
 
@@ -1805,6 +2012,22 @@ var GL3D = (function(){
       micro.position.set(0, y0 + bodyH * 0.72, frontZ + 0.012); grp.add(micro);
       makeHandle(grp, 0, y0 + bodyH * 0.42 + 0.32, frontZ + 0.035, W * 0.6);
     }
+    if (unitOven(u)){
+      var oDoor = new THREE.Mesh(new THREE.BoxGeometry(W * 0.8, bodyH * 0.42, 0.015), mat("#15161a", 0.4, 0.25));
+      oDoor.position.set(0, yc - bodyH * 0.08, frontZ + 0.008); grp.add(oDoor);
+      var oBar = new THREE.Mesh(new THREE.BoxGeometry(W * 0.7, 0.025, 0.025), chromeMat);
+      oBar.position.set(0, yc + bodyH * 0.16, frontZ + 0.02); grp.add(oBar);
+      [-0.25, 0, 0.25].forEach(function(dx){
+        var knob = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 12), darkMat);
+        knob.rotation.x = Math.PI / 2; knob.position.set(dx * W, yc + bodyH * 0.3, frontZ + 0.01); grp.add(knob);
+      });
+    }
+    if (unitWashing(u)){
+      var wRing = new THREE.Mesh(new THREE.TorusGeometry(Math.min(W, bodyH) * 0.26, 0.02, 10, 28), chromeMat);
+      wRing.position.set(0, yc, frontZ + 0.012); grp.add(wRing);
+      var wGlass = new THREE.Mesh(new THREE.CircleGeometry(Math.min(W, bodyH) * 0.24, 28), glassMat);
+      wGlass.position.set(0, yc, frontZ + 0.013); grp.add(wGlass);
+    }
     if (unitDishRack(u)){
       var rackY = y0 + bodyH * 0.52;
       [-0.09, 0.09].forEach(function(dz){
@@ -1856,6 +2079,53 @@ var GL3D = (function(){
       grp.rotation.y = -Math.PI / 2;
       grp.position.set(RW - D / 2, mountY, RD - (u.offset * S + W / 2));
     }
+    return grp;
+  }
+
+  function buildAppliance(a, t, data){
+    var W = t.w * S, H = t.h * S, D = t.d * S;
+    var grp = new THREE.Group();
+    var white = mat("#eef0f2", 0.3, 0.4), steel = mat("#c9ced4", 0.9, 0.3), dark = mat("#15161a", 0.4, 0.25);
+    function bx(w, h, d, m, x, y, z){ var mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; grp.add(mesh); return mesh; }
+    var mountY = applianceMountY(a) * S;
+    if (t.id === "fridge" || t.id === "minifridge"){
+      bx(W, H, D, white, 0, H / 2, 0);
+      bx(W - 0.02, 0.012, 0.01, dark, 0, H * 0.62, D / 2 + 0.005);
+      bx(0.02, H * 0.28, 0.02, dark, W * 0.28, H * 0.8, D / 2 + 0.015);
+      bx(0.02, H * 0.28, 0.02, dark, W * 0.28, H * 0.42, D / 2 + 0.015);
+    } else if (t.id === "oven-app"){
+      bx(W, H, D, steel, 0, H / 2, 0);
+      bx(W * 0.82, H * 0.5, 0.015, dark, 0, H * 0.42, D / 2 + 0.008);
+      bx(W * 0.7, 0.025, 0.025, mat("#d7dce2", 1, 0.15), 0, H * 0.72, D / 2 + 0.02);
+      bx(W, H * 0.16, 0.02, dark, 0, H * 0.9, D / 2 + 0.005);
+    } else if (t.id === "hob-app"){
+      bx(W, 0.03, D, dark, 0, 0.015, 0);
+      [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(p){
+        var burn = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.012, 20), mat("#222", 0.5, 0.4));
+        burn.position.set(p[0] * W * 0.25, 0.035, p[1] * D * 0.25); grp.add(burn);
+      });
+    } else if (t.id === "hood-app" || t.id === "hood-900"){
+      bx(W * 0.4, H * 0.62, D * 0.55, steel, 0, H * 0.69, -D * 0.1);
+      bx(W, H * 0.16, D, steel, 0, H * 0.08, 0);
+      bx(W * 0.8, 0.01, D * 0.8, new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), 0, H * 0.01, 0);
+    } else if (t.id === "dishwasher-app"){
+      bx(W, H, D, white, 0, H / 2, 0);
+      bx(W, H * 0.1, 0.015, dark, 0, H * 0.94, D / 2 + 0.005);
+      bx(0.02, H * 0.5, 0.02, dark, -W * 0.3, H * 0.5, D / 2 + 0.015);
+    } else if (t.id === "washing-app"){
+      bx(W, H, D, white, 0, H / 2, 0);
+      bx(W, H * 0.1, 0.015, dark, 0, H * 0.94, D / 2 + 0.005);
+      var ring = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.018, 10, 28), mat("#d7dce2", 1, 0.15));
+      ring.position.set(0, H * 0.5, D / 2 + 0.01); grp.add(ring);
+    } else if (t.id === "microwave-app"){
+      bx(W, H, D, steel, 0, H / 2, 0);
+      bx(W * 0.6, H * 0.7, 0.015, dark, -W * 0.15, H * 0.5, D / 2 + 0.008);
+      bx(W * 0.16, H * 0.7, 0.015, mat("#222", 0.4, 0.4), W * 0.38, H * 0.5, D / 2 + 0.008);
+    }
+    var RW = data.room.width * S, RD = data.room.depth * S;
+    if (a.wall === "back"){ grp.position.set(a.offset * S + W / 2, mountY, D / 2); }
+    else if (a.wall === "left"){ grp.rotation.y = Math.PI / 2; grp.position.set(D / 2, mountY, a.offset * S + W / 2); }
+    else { grp.rotation.y = -Math.PI / 2; grp.position.set(RW - D / 2, mountY, RD - (a.offset * S + W / 2)); }
     return grp;
   }
 
@@ -1942,6 +2212,12 @@ var GL3D = (function(){
         lab.position.set(0, (u.height * S) + 0.3, (u.depth * S) / 2 + 0.1);
         grp.add(lab);
       }
+    });
+    // appliances
+    getAppliances(data).forEach(function(a){
+      var t = applianceType(a.type);
+      var grp = buildAppliance(a, t, data);
+      unitsGroup.add(grp);
     });
   }
 
@@ -2353,6 +2629,7 @@ function wire(){
   $("edDel").addEventListener("click", function(){ var u = selectedUnit(); if (u) removeUnit(u.id); });
   // cut + quote actions
   $("btnSketch").addEventListener("click", function(){ exportSketch(); });
+  $("btnPlanPdf").addEventListener("click", function(){ exportPlanPdf(); });
   $("btnCutCsv").addEventListener("click", function(){
     downloadCsv("cutlist-" + (state.projectName || "kitchen") + ".csv", cutListCsv(state.data));
   });
@@ -2396,7 +2673,7 @@ function wire(){
     var d = emptyProject(), src = draft.data;
     d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor; d.customProfile = src.customProfile || ""; d.customSheet = src.customSheet || ""; d.customDoor = src.customDoor || "";
     d.sheetType = src.sheetType || d.sheetType; d.countertop = src.countertop || d.countertop;
-    d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.notes = src.notes || "";
+    d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.notes = src.notes || "";
     state.data = d;
     $("inpName").value = state.projectName;
     $("inpClient").value = state.clientName;
@@ -2410,7 +2687,7 @@ function wire(){
       var d2 = emptyProject(), src2 = list[0].data || {};
       d2.room = src2.room || d2.room; d2.profileColor = src2.profileColor || d2.profileColor; d2.customProfile = src2.customProfile || ""; d2.customSheet = src2.customSheet || ""; d2.customDoor = src2.customDoor || "";
       d2.sheetType = src2.sheetType || d2.sheetType; d2.countertop = src2.countertop || d2.countertop;
-      d2.units = Array.isArray(src2.units) ? src2.units : []; d2.columns = Array.isArray(src2.columns) ? src2.columns : []; d2.notes = src2.notes || "";
+      d2.units = Array.isArray(src2.units) ? src2.units : []; d2.columns = Array.isArray(src2.columns) ? src2.columns : []; d2.appliances = Array.isArray(src2.appliances) ? src2.appliances : []; d2.notes = src2.notes || "";
       state.data = d2;
       $("inpName").value = state.projectName;
       $("inpClient").value = state.clientName;
