@@ -2094,7 +2094,7 @@ function patchUnit(id, patch){
     var out = {}; for (var k in u) out[k] = u[k];
     for (var k2 in patch) out[k2] = patch[k2];
     if (unitDiagonal(out)) out.offset = Math.max(0, wallLength(state.data, out.wall) - out.width);
-    if (out.y != null) out.y = Math.max(0, Math.min(Math.max(0, state.data.room.height - out.height), out.y));
+    if (out.y != null){ var maxY = unitKind(out) === "top" ? state.data.room.height + 100 : Math.max(0, state.data.room.height - out.height); out.y = Math.max(0, Math.min(maxY, out.y)); }
     if (unitDiagonal(out) && out.corner){
       var oc = out.corner;
       out.corner = { b: Math.max(10, Math.min(Math.max(10, out.width - 50), oc.b != null ? oc.b : cornerB(out))),
@@ -2264,13 +2264,12 @@ function addUnit(typeId){
       return;
     }
   } else {
-    var off = nextOffset(state.data, wall, t.kind, t.defH);
-    if (off + unit.width > len) off = firstFreeOffset(state.data, wall, y0, unit.height, unit.width);
-    if (off < 0 && t.kind === "top"){
-      // no free gap at the default 217cm: stack the top tier directly on the
-      // upper unit below it, whatever that unit's height/mount is (a taller or
-      // raised upper unit moves its top above 217cm, so the fixed band looks
-      // full even though the space above it is empty)
+    var off = -1;
+    if (t.kind === "top"){
+      // a top tier stacks directly on the upper unit below it, whatever that
+      // unit's height/mount is: try that first, before the fixed 217cm band
+      // (a taller or raised upper unit moves its top above 217cm, so the
+      // fixed band would otherwise put the tier in the next slot beside it)
       var cands = state.data.units.filter(function(u){ return u.wall === wall && unitKind(u) === "wall"; })
         .sort(function(a, b){ return a.offset - b.offset; });
       for (var ci = 0; ci < cands.length; ci++){
@@ -2281,6 +2280,10 @@ function addUnit(typeId){
           off = cu.offset; unit.y = cy; break;
         }
       }
+    }
+    if (off < 0){
+      off = nextOffset(state.data, wall, t.kind, t.defH);
+      if (off + unit.width > len) off = firstFreeOffset(state.data, wall, y0, unit.height, unit.width);
     }
     if (off < 0){
       toast("مفيش مكان فاضي على الحيطة دي للوحدة دي — كبّر الحيطة أو احذف وحدة");
@@ -2418,7 +2421,7 @@ function loadProjectById(id){
   $("inpClient").value = state.clientName;
   $("inpNotes").value = state.data.notes;
   setStatus("");
-  afterChange(false);
+  afterChange();
   if (_fixed > 0) toast("فكّيت تداخل " + _fixed + " وحدة — اتنقلت لمكان فاضي على الحيطة");
   renderProjectBar();
 }
@@ -2427,7 +2430,7 @@ function newProject(){
   state.data = emptyProject(); state.selectedId = null; state.confirmDelete = false;
   $("inpName").value = ""; $("inpClient").value = ""; $("inpNotes").value = "";
   setStatus("");
-  afterChange(false);
+  afterChange();
   renderProjectBar();
 }
 function saveProject(){
@@ -3557,6 +3560,13 @@ var GL3D = (function(){
     camera.updateProjectionMatrix();
   }
   var curView = "perspective";
+  // world units that move the framed scene down by the toolbar height (+gap),
+  // so the top of the room clears the toolbar overlaying the viewport
+  function tbShift(dist){
+    var tbEl = document.getElementById("vtools");
+    var tbH = tbEl ? tbEl.offsetHeight : 0;
+    return (tbH + 12) * (2 * dist * Math.tan(camera.fov * Math.PI / 360)) / (mount.clientHeight || 1);
+  }
   function setView(view, room){
     curView = view;
     resize();
@@ -3573,10 +3583,7 @@ var GL3D = (function(){
       var topH = Math.max(fitHT, fitWT);
       // the toolbar overlays the top of the viewport, so shift the plan down
       // by the toolbar height (+ a small gap) or unit tops hide behind it
-      var tbEl = document.getElementById("vtools");
-      var tbH = tbEl ? tbEl.offsetHeight : 0;
-      var visH = 2 * topH * tanT;
-      var shiftZ = (tbH + 12) * visH / (mount.clientHeight || 1);
+      var shiftZ = tbShift(topH);
       camera.position.set(cx, topH, cz + shiftZ);
       controls.target.set(cx, 0, cz + shiftZ);
       controls.update();
@@ -3585,8 +3592,8 @@ var GL3D = (function(){
     camera.up.set(0, 1, 0);
     camera.fov = 46; camera.updateProjectionMatrix();
     var tanV = Math.tan(camera.fov * Math.PI / 360);
-    var fitH = (RH * 1.15 / 2) / tanV;
-    var fitW = (Math.max(RW, RD) * 1.15 / 2) / (tanV * camera.aspect);
+    var fitH = (RH * 1.25 / 2) / tanV;
+    var fitW = (Math.max(RW, RD) * 1.25 / 2) / (tanV * camera.aspect);
     var fitD = Math.min(Math.max(fitH, fitW), Math.max(RW, RD) * 2.2);
     if (view === "perspective"){
       var px = cx + RW * 0.62, py = RH * 0.95, pz = cz + RD * 1.05;
@@ -3594,12 +3601,15 @@ var GL3D = (function(){
       var dx = px - tx, dy = py - ty, dz = pz - tz;
       var dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
       var nd = Math.max(dl, fitD);
-      camera.position.set(tx + dx / dl * nd, ty + dy / dl * nd, tz + dz / dl * nd);
-      controls.target.set(tx, ty, tz);
+      var shP = tbShift(nd);
+      camera.position.set(tx + dx / dl * nd, ty + dy / dl * nd + shP, tz + dz / dl * nd);
+      controls.target.set(tx, ty + shP, tz);
     } else {
-      // front elevation, level and centred on the room's vertical centre
-      camera.position.set(cx, RH / 2, fitD);
-      controls.target.set(cx, RH / 2, 0);
+      // front elevation, level and centred on the room's vertical centre,
+      // shifted down by the toolbar height so the top clears the overlay
+      var shF = tbShift(fitD);
+      camera.position.set(cx, RH / 2 + shF, fitD);
+      controls.target.set(cx, RH / 2 + shF, 0);
     }
     controls.update();
   }
