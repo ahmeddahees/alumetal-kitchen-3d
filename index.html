@@ -3468,6 +3468,18 @@ var GL3D = (function(){
       if (!window.__glFirstFrame){ window.__glFirstFrame = true; var _gl = document.getElementById("glLoading"); if (_gl) _gl.classList.add("hidden"); }
     } catch (e) { /* keep the loop alive on transient errors */ }
   })();
+  // Fallback timer: renders even if requestAnimationFrame is throttled/paused
+  // (some browsers pause rAF until the user interacts). Stops once a frame renders.
+  var _glTimer = setInterval(function(){
+    try {
+      if (window.__glFirstFrame){ clearInterval(_glTimer); return; }
+      controls.update();
+      renderer.render(scene, camera);
+      void mount.offsetWidth; // force a repaint
+      if (!window.__glFirstFrame){ window.__glFirstFrame = true; var _g = document.getElementById("glLoading"); if (_g) _g.classList.add("hidden"); }
+    } catch (e) {}
+  }, 500);
+  setTimeout(function(){ clearInterval(_glTimer); }, 20000);
   function exportImage(hiRes){
     var saved = null;
     try {
@@ -3499,7 +3511,8 @@ var GL3D = (function(){
       return false;
     }
   }
-  return { rebuild: rebuild, resize: resize, setView: setView, setDragMode: setDragMode, exportImage: exportImage };
+  function forceRender(){ try { resize(); rebuild(lastData || state.data, state.selectedId); controls.update(); renderer.render(scene, camera); void mount.offsetWidth; } catch (e) {} }
+  return { rebuild: rebuild, resize: resize, setView: setView, setDragMode: setDragMode, exportImage: exportImage, forceRender: forceRender };
 })();
 
 // ---------------- GitHub package downloads ----------------
@@ -3666,7 +3679,7 @@ function wire(){
     else setStatus("تعذّر تصدير الصورة — جرّب تاني بعد ما يظهر الـ 3D", "err");
   });
   $("btnGlRetry").addEventListener("click", function(){
-    if (window.GL3D){ GL3D.resize(); GL3D.rebuild(state.data, state.selectedId); setStatus("اتحدث العرض 3D", "ok"); }
+    if (window.GL3D){ GL3D.forceRender(); setStatus("اتحدث العرض 3D", "ok"); }
     else setStatus("العارض 3D مش شغال على المتصفح ده — جرّب تحديث الصفحة", "err");
   });
   $("btnExport4k").addEventListener("click", function(){
@@ -3819,8 +3832,12 @@ function wire(){
   if (window.GL3D) GL3D.setView("perspective", state.data.room);
   else { var _gl2 = document.getElementById("glLoading"); if (_gl2) _gl2.classList.add("hidden"); var _gf = document.getElementById("glFail"); if (_gf) _gf.classList.remove("hidden"); }
   setTimeout(function(){
-    if (!window.__glFirstFrame && window.GL3D){ GL3D.resize(); GL3D.rebuild(state.data, state.selectedId); }
+    if (!window.__glFirstFrame && window.GL3D){ GL3D.forceRender(); }
   }, 1500);
+  setTimeout(function(){
+    var _gl3 = document.getElementById("glLoading");
+    if (_gl3 && !window.__glFirstFrame){ _gl3.textContent = "العرض 3D لسه محملش — دوس زر «تحديث العرض» فوق، أو حدّث الصفحة."; }
+  }, 6000);
   setTimeout(function(){
     if (!window.__glFirstFrame && window.GL3D){ GL3D.resize(); GL3D.rebuild(state.data, state.selectedId); }
   }, 4000);
@@ -3858,10 +3875,12 @@ function wire(){
     document.body.appendChild(b);
   }
   navigator.serviceWorker.addEventListener("controllerchange", function(){
-    if (!reloaded) { reloaded = true; location.reload(); }
+    if (!reloaded) { reloaded = true; try { sessionStorage.setItem("alu_just_updated", "1"); } catch(e) {} location.reload(); }
   });
   navigator.serviceWorker.ready.then(function(reg){
-    if (reg.waiting) { waitingWorker = reg.waiting; showBanner(); }
+    var justUpdated = false;
+    try { justUpdated = sessionStorage.getItem("alu_just_updated") === "1"; sessionStorage.removeItem("alu_just_updated"); } catch(e) {}
+    if (reg.waiting && !justUpdated) { waitingWorker = reg.waiting; showBanner(); }
     reg.addEventListener("updatefound", function(){
       var nw = reg.installing;
       if (!nw) return;
