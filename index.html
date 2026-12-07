@@ -212,6 +212,7 @@ main{padding-bottom:40px}
         <span class="vchip hidden" id="selChip"></span>
       </div>
       <p class="vempty hidden" id="emptyHint">الغرفة فاضية — اختار الحائط وضيف أول وحدة من المكتبة تحت، وهتظهر هنا فورًا في الـ 3D.</p>
+      <pre id="glDiag" style="position:absolute;inset-inline:8px;bottom:8px;margin:0;padding:4px 8px;background:rgba(0,0,0,.65);color:#9fd08a;font-size:11px;line-height:1.5;border-radius:6px;white-space:pre-wrap;pointer-events:none;z-index:6">تشخيص 3D…</pre>
       <p class="vempty" id="glLoading">جاري تحميل العرض 3D…</p>
       <p class="vempty hidden" id="glFail">تعذّر تشغيل العارض ثلاثي الأبعاد على هذا الجهاز — باقي الأدوات (المكتبة والتقطيع وعرض السعر) شغالة عادي.</p>
     </div>
@@ -3243,6 +3244,8 @@ var GL3D = (function(){
   }
 
   function rebuild(data, selectedId){
+    try { window.__glDiag.rebuilds++; } catch (e) {}
+    try {
     while (unitsGroup.children.length > 0){
       var child = unitsGroup.children[0];
       unitsGroup.remove(child);
@@ -3333,6 +3336,7 @@ var GL3D = (function(){
       unitsGroup.add(grp);
     });
     resize();
+    } catch (e) { try { window.__glDiag.rebuildErr = (e && e.message) || String(e); } catch (e2) {} }
   }
 
   function resize(){
@@ -3465,9 +3469,18 @@ var GL3D = (function(){
       drawers.forEach(function(dr){ dr.group.position.z = dr.baseZ + openAmount * 0.3; });
       controls.update();
       renderer.render(scene, camera);
+      window.__glDiag.frames++;
       if (!window.__glFirstFrame){ window.__glFirstFrame = true; var _gl = document.getElementById("glLoading"); if (_gl) _gl.classList.add("hidden"); }
     } catch (e) { /* keep the loop alive on transient errors */ }
   })();
+  window.__glDiag = window.__glDiag || { frames: 0, timerFrames: 0, rebuilds: 0, rebuildErr: "", initErr: "", canvas: "", sceneChildren: 0 };
+  function diagText(){
+    var d = window.__glDiag;
+    d.canvas = mount.clientWidth + "x" + mount.clientHeight + " / buf " + (renderer.domElement.width || 0) + "x" + (renderer.domElement.height || 0);
+    d.sceneChildren = scene.children.length;
+    return "GL3D:ok frames:" + d.frames + " timer:" + d.timerFrames + " rebuilds:" + d.rebuilds + "\ncanvas:" + d.canvas + " scene:" + d.sceneChildren + " room:" + (scene.getObjectByName("room") ? "yes" : "NO") + "\nrebuildErr:" + (d.rebuildErr || "none") + " initErr:" + (d.initErr || "none");
+  }
+  setInterval(function(){ var el = document.getElementById("glDiag"); if (el) el.textContent = diagText(); }, 1000);
   // Fallback timer: renders even if requestAnimationFrame is throttled/paused
   // (some browsers pause rAF until the user interacts). Stops once a frame renders.
   var _glTimer = setInterval(function(){
@@ -3475,9 +3488,10 @@ var GL3D = (function(){
       if (window.__glFirstFrame){ clearInterval(_glTimer); return; }
       controls.update();
       renderer.render(scene, camera);
+      window.__glDiag.timerFrames++;
       void mount.offsetWidth; // force a repaint
       if (!window.__glFirstFrame){ window.__glFirstFrame = true; var _g = document.getElementById("glLoading"); if (_g) _g.classList.add("hidden"); }
-    } catch (e) {}
+    } catch (e) { window.__glDiag.rebuildErr = "timer:" + (e && e.message); }
   }, 500);
   setTimeout(function(){ clearInterval(_glTimer); }, 20000);
   function exportImage(hiRes){
@@ -3826,11 +3840,14 @@ function wire(){
       $("inpNotes").value = state.data.notes;
     }
   }
-  renderProjectBar();
-  afterChange();
+  try { afterChange(); } catch (e) { try { window.__glDiag.initErr = "afterChange:" + (e && e.message); } catch (e2) {} }
+  try { renderProjectBar(); } catch (e) { try { window.__glDiag.initErr += " renderProjectBar:" + (e && e.message); } catch (e2) {} }
   setTab("design");
   if (window.GL3D) GL3D.setView("perspective", state.data.room);
-  else { var _gl2 = document.getElementById("glLoading"); if (_gl2) _gl2.classList.add("hidden"); var _gf = document.getElementById("glFail"); if (_gf) _gf.classList.remove("hidden"); }
+  else { var _gl2 = document.getElementById("glLoading"); if (_gl2) _gl2.classList.add("hidden"); var _gf = document.getElementById("glFail"); if (_gf) _gf.classList.remove("hidden");
+    var _dg = document.getElementById("glDiag");
+    if (_dg) _dg.textContent = "GL3D:MISSING THREE:" + (window.THREE ? "yes" : "NO") + " OrbitControls:" + (window.THREE && THREE.OrbitControls ? "yes" : "NO") + " mount:" + (document.getElementById("glmount") ? "yes" : "NO") + " WebGL:" + (function(){ try { var c = document.createElement("canvas"); return !!(c.getContext("webgl") || c.getContext("experimental-webgl")) ? "yes" : "NO"; } catch (e) { return "ERR"; } })();
+  }
   setTimeout(function(){
     if (!window.__glFirstFrame && window.GL3D){ GL3D.forceRender(); }
   }, 1500);
@@ -3863,6 +3880,7 @@ function wire(){
     btn.textContent = "حدّث الآن";
     btn.style.cssText = "background:#fff;color:#1a7f37;border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;white-space:nowrap";
     btn.onclick = function(){
+      try { sessionStorage.setItem("alu_just_updated", "1"); } catch(e) {}
       try {
         var snap = {};
         for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); snap[k] = localStorage.getItem(k); }
