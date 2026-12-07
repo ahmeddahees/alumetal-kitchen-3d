@@ -379,6 +379,16 @@ main{padding-bottom:40px}
       <div id="materials"></div>
     </div>
 
+    <!-- handles & legs -->
+    <div class="card">
+      <h2>المقابض والأرجل</h2>
+      <p class="small dim" style="margin-top:2px">المقبض بيتحط أوتوماتيك في المكان الصح: العلوي من تحت، السفلي من فوق، والطويلة على ارتفاع 105 سم من الأرض. جولا يعني ضلفة من غير مقبض بقناة ألوميتال مخفية — بيتخصم 31.75 مم من ارتفاع الضلفة وبيتحسب البروفايل بالمتر في عرض السعر.</p>
+      <div class="grid3" style="margin-top:10px">
+        <label class="flabel"><span>ستايل المقابض</span><select id="selHandleStyle"><option value="bar">بار</option><option value="knob">كرة</option><option value="edge">حافة</option><option value="gola">جولا (مخفي)</option></select></label>
+        <label class="flabel"><span>ستايل الأرجل</span><select id="selLegStyle"><option value="adjustable">قابلة للتعديل</option><option value="metal">معدن</option><option value="plinth">سوكل</option><option value="none">بدون</option></select></label>
+      </div>
+    </div>
+
     <!-- appliances -->
     <div class="card">
       <h2>مكتبة الأجهزة</h2>
@@ -1739,11 +1749,11 @@ var COUNTERTOPS = [
 function swatch(list, id){ for (var i=0;i<list.length;i++) if (list[i].id===id) return list[i]; return list[0]; }
 
 var DEFAULT_PRICES = { profilePerMeter:95, sheetPerM2:1450, glassPerM2:850, countertopPerMeter:1800,
-  hinge:45, handle:60, runner:220, leg:35, shelfSupport:8, sinkPrice:2400, dishRackPrice:650, fridgePrice:0, ovenPrice:0, hobPrice:0, hoodPrice:0, dishwasherPrice:0, washingPrice:0, microwavePrice:0, laborPerMeter:900, profitPercent:15 };
+  hinge:45, handle:60, handleKnob:45, handleEdge:85, golaPerMeter:180, runner:220, leg:35, legMetal:60, plinth:150, shelfSupport:8, sinkPrice:2400, dishRackPrice:650, fridgePrice:0, ovenPrice:0, hobPrice:0, hoodPrice:0, dishwasherPrice:0, washingPrice:0, microwavePrice:0, laborPerMeter:900, profitPercent:15 };
 var PRICE_FIELDS = [
   ["profilePerMeter","القطاع (ج/متر)"],["sheetPerM2","الألواح (ج/م²)"],["glassPerM2","الزجاج (ج/م²)"],
-  ["countertopPerMeter","سطح العمل (ج/متر)"],["hinge","مفصلة (ج)"],["handle","مقبض (ج)"],
-  ["runner","مجرى درج (ج)"],["leg","رجل (ج)"],["shelfSupport","حامل رف (ج)"],
+  ["countertopPerMeter","سطح العمل (ج/متر)"],["hinge","مفصلة (ج)"],["handle","مقبض بار (ج)"],["handleKnob","مقبض كرة (ج)"],["handleEdge","مقبض حافة (ج)"],["golaPerMeter","بروفايل جولا (ج/متر)"],
+  ["runner","مجرى درج (ج)"],["leg","رجل قابلة للتعديل (ج)"],["legMetal","رجل معدن (ج)"],["plinth","سوكل / قاعدة (ج)"],["shelfSupport","حامل رف (ج)"],
   ["sinkPrice","حوض (ج)"],["dishRackPrice","مطبقية (ج)"],["fridgePrice","ثلاجة (ج)"],["ovenPrice","فرن (ج)"],["hobPrice","مسطح (ج)"],["hoodPrice","شفاط (ج)"],["dishwasherPrice","غسالة أطباق (ج)"],["washingPrice","غسالة ملابس (ج)"],["microwavePrice","ميكروويف (ج)"],["laborPerMeter","مصنعية (ج/متر)"],["profitPercent","هامش الربح (٪)"]
 ];
 
@@ -1810,7 +1820,7 @@ function cornerAngle(u){ var c = u.corner || {}; return (c.angle != null ? c.ang
 function cornerDiagCm(u){ var ax = (u.width - cornerB(u)) / 10, az = (u.depth - cornerD(u)) / 10; var th = cornerAngle(u) * Math.PI / 180; return Math.sqrt(Math.max(0, ax * ax + az * az - 2 * ax * az * Math.cos(th))); }
 var BAR_LENGTH_MM = 6000;
 
-function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", units:[], columns:[], appliances:[], openings:[], notes:"" }; }
+function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", handleStyle:"bar", legStyle:"adjustable", units:[], columns:[], appliances:[], openings:[], notes:"" }; }
 var uidCounter = 0;
 function newUid(){ uidCounter += 1; return "u" + Date.now().toString(36) + "-" + uidCounter; }
 function makeUnit(t, wall, offset){
@@ -1872,8 +1882,9 @@ function addSheet(list, label, w, h, count, material){
   }
   list.push({ label:label, w:w, h:h, count:count, material:material });
 }
-function cutUnit(u, defaultSheet){
+function cutUnit(u, defaultSheet, handleStyle){
   var kind = unitKind(u), W = u.width, H = u.height, D = u.depth;
+  var isGola = (handleStyle || "bar") === "gola";
   var sheet = u.sheetOverride || defaultSheet;
   var profiles = [], sheets = [];
   addCut(profiles, "قائم رأسي — هيكل", H, 4);
@@ -1883,7 +1894,8 @@ function cutUnit(u, defaultSheet){
   if (doorCount > 0){
     var doorW = W / doorCount;
     var rows = (kind === "tall" && doorCount > 1) ? 2 : 1;
-    var doorH = rows === 2 ? H / 2 : H;
+    // Gola: deduct 31.75 mm of front height per profile crossing the face
+    var doorH = (rows === 2 ? H / 2 : H) - (isGola ? 31.75 : 0);
     addCut(profiles, "قائم ضلفة", doorH - 10, doorCount * rows * 2);
     addCut(profiles, "عارضة ضلفة", doorW - 10, doorCount * rows * 2);
     var glazed = u.doorStyle === "glass" ? doorCount * rows : u.doorStyle === "mixed" ? Math.ceil((doorCount * rows) / 2) : 0;
@@ -1920,21 +1932,21 @@ function cutUnit(u, defaultSheet){
     addSheet(sheets, "واجهة درج", W - 6, Math.floor((H - 30) / u.drawers) - 6, u.drawers, sheet);
     addSheet(sheets, "قاع درج", W - 70, D - 70, u.drawers, sheet);
   }
-  return { unit:u, profiles:profiles, sheets:sheets, hinges:doorCount * 2, handles:doorCount + u.drawers,
-    runners:u.drawers, legs: kind === "base" ? 4 : 0, shelfSupports:u.shelves * 4,
+  return { unit:u, profiles:profiles, sheets:sheets, hinges:doorCount * 2, handles: isGola ? 0 : doorCount + u.drawers,
+    runners:u.drawers, legs: kind === "base" ? 4 : 0, golaMm: isGola ? W : 0, shelfSupports:u.shelves * 4,
     hasSink:unitSink(u), hasStove:unitStove(u), dishRack: unitDishRack(u) ? 1 : 0 };
 }
 function cutProject(data){
-  var perUnit = data.units.map(function(u){ return cutUnit(u, data.sheetType); });
+  var perUnit = data.units.map(function(u){ return cutUnit(u, data.sheetType, data.handleStyle); });
   var profiles = [], sheets = [];
-  var hinges=0, handles=0, runners=0, legs=0, shelfSupports=0, sinks=0, dishRacks=0, baseLinearMm=0;
+  var hinges=0, handles=0, runners=0, legs=0, golaMm=0, baseUnits=0, shelfSupports=0, sinks=0, dishRacks=0, baseLinearMm=0;
   perUnit.forEach(function(c){
     c.profiles.forEach(function(p){ addCut(profiles, p.label, p.length, p.count); });
     c.sheets.forEach(function(s){ addSheet(sheets, s.label, s.w, s.h, s.count, s.material); });
     hinges += c.hinges; handles += c.handles; runners += c.runners; legs += c.legs; shelfSupports += c.shelfSupports;
     if (c.hasSink) sinks += 1;
-    dishRacks += c.dishRack || 0;
-    if (unitKind(c.unit) === "base") baseLinearMm += c.unit.width;
+    dishRacks += c.dishRack || 0;     golaMm += c.golaMm || 0;
+    if (unitKind(c.unit) === "base"){ baseLinearMm += c.unit.width; baseUnits += 1; }
   });
   profiles.sort(function(a,b){ return b.length - a.length; });
   var totalProfileMm = profiles.reduce(function(s,p){ return s + p.length * p.count; }, 0);
@@ -1946,7 +1958,7 @@ function cutProject(data){
   return { perUnit:perUnit, profiles:profiles, sheets:sheets, totalProfileMm:totalProfileMm,
     barsNeeded: totalProfileMm === 0 ? 0 : Math.ceil(totalProfileMm / BAR_LENGTH_MM),
     sheetAreaM2:sheetArea, glassAreaM2:glassArea, hinges:hinges, handles:handles, runners:runners,
-    legs:legs, shelfSupports:shelfSupports, sinks:sinks, dishRacks:dishRacks, baseLinearMeters: baseLinearMm / 1000 };
+    legs:legs, golaMm:golaMm, baseUnits:baseUnits, shelfSupports:shelfSupports, sinks:sinks, dishRacks:dishRacks, baseLinearMeters: baseLinearMm / 1000 };
 }
 function quoteProject(data, prices){
   var cut = cutProject(data);
@@ -1958,9 +1970,16 @@ function quoteProject(data, prices){
   push("زجاج", cut.glassAreaM2.toFixed(2) + " م² × " + fmt(prices.glassPerM2) + " ج", cut.glassAreaM2 * prices.glassPerM2);
   push("سطح العمل", cm(cut.baseLinearMeters * 1000) + " سم × " + fmt(prices.countertopPerMeter) + " ج/م", cut.baseLinearMeters * prices.countertopPerMeter);
   push("مفصلات", cut.hinges + " × " + fmt(prices.hinge) + " ج", cut.hinges * prices.hinge);
-  push("مقابض", cut.handles + " × " + fmt(prices.handle) + " ج", cut.handles * prices.handle);
+  if ((data.handleStyle || "bar") === "gola"){
+    var gm = cut.golaMm / 1000;
+    push("بروفايل جولا", gm.toFixed(2) + " م × " + fmt(prices.golaPerMeter || 0) + " ج/م", gm * (prices.golaPerMeter || 0));
+  } else {
+    var hp = handlePrice(prices, data.handleStyle);
+    push("مقابض (" + handleStyleName(data.handleStyle) + ")", cut.handles + " × " + fmt(hp) + " ج", cut.handles * hp);
+  }
   push("مجاري أدراج", cut.runners + " × " + fmt(prices.runner) + " ج", cut.runners * prices.runner);
-  push("أرجل", cut.legs + " × " + fmt(prices.leg) + " ج", cut.legs * prices.leg);
+  var _li = legInfo(cut, prices, data.legStyle);
+  push(_li.label, _li.count + " × " + fmt(_li.price) + " ج", _li.count * _li.price);
   push("حوامل أرفف", cut.shelfSupports + " × " + fmt(prices.shelfSupport) + " ج", cut.shelfSupports * prices.shelfSupport);
   push("حوض", cut.sinks + " × " + fmt(prices.sinkPrice) + " ج", cut.sinks * prices.sinkPrice);
   push("مطبقية ستانلس", cut.dishRacks + " × " + fmt(prices.dishRackPrice) + " ج", cut.dishRacks * prices.dishRackPrice);
@@ -1999,7 +2018,10 @@ function cutListCsv(data){
   cut.sheets.forEach(function(s){ rows.push([s.label, cmNum(s.w), cmNum(s.h), s.count, s.material === "glass" ? "زجاج" : swatch(SHEET_TYPES, s.material).name]); });
   rows.push([]);
   rows.push(["إكسسوارات"], ["البند", "العدد"]);
-  rows.push(["مفصلات", cut.hinges], ["مقابض", cut.handles], ["مجاري أدراج", cut.runners], ["أرجل", cut.legs], ["حوامل أرفف", cut.shelfSupports]);
+  var _li3 = legInfo(cut, state.prices, data.legStyle);
+  rows.push(["مفصلات", cut.hinges],
+    (data.handleStyle || "bar") === "gola" ? ["بروفايل جولا (م)", (cut.golaMm / 1000).toFixed(2)] : ["مقابض (" + handleStyleName(data.handleStyle) + ")", cut.handles],
+    ["مجاري أدراج", cut.runners], [_li3.label, _li3.count], ["حوامل أرفف", cut.shelfSupports]);
   return rows;
 }
 
@@ -2116,6 +2138,18 @@ function runSyncers(){ syncers.forEach(function(w){ if (w._sync) w._sync(); }); 
 
 // ---------------- design mutations ----------------
 function patchUnit(id, patch){
+  var target = null;
+  state.data.units.forEach(function(x){ if (x.id === id) target = x; });
+  if (target && (patch.offset != null || patch.wall != null)){
+    var probe = {}; for (var k in target) probe[k] = target[k];
+    for (var k2 in patch) probe[k2] = patch[k2];
+    if (unitDiagonal(probe)) probe.offset = Math.max(0, wallLength(state.data, probe.wall) - probe.width);
+    if (overlapsAt(state.data, probe.wall, probe.offset, probe.width, unitY(probe), probe.height, id)){
+      toast("المكان ده مش فاضي — الوحدة هتتداخل مع وحدة أو عمود أو باب/شباك");
+      afterChange();
+      return;
+    }
+  }
   state.data.units = state.data.units.map(function(u){
     if (u.id !== id) return u;
     var out = {}; for (var k in u) out[k] = u[k];
@@ -2172,10 +2206,11 @@ function firstFreeOffset(data, wall, y0, h0, width, excludeId){
   if (len - cur >= width) return cur;
   return -1;
 }
-function overlapsAt(data, wall, off, width, y0, h0){
+function overlapsAt(data, wall, off, width, y0, h0, excludeId){
   var hit = false;
   data.units.forEach(function(u){
     if (u.wall !== wall) return;
+    if (excludeId && u.id === excludeId) return;
     var uy = unitY(u);
     if (y0 < uy + u.height && uy < y0 + h0 && off < u.offset + u.width && off + width > u.offset) hit = true;
   });
@@ -2417,10 +2452,33 @@ function removeOpening(id){
   state.data.openings = (state.data.openings || []).filter(function(o){ return o.id !== id; });
   afterChange();
 }
+
+// ---------------- handle & leg styles ----------------
+var HANDLE_STYLES = [{id:"bar",name:"بار"},{id:"knob",name:"كرة"},{id:"edge",name:"حافة"},{id:"gola",name:"جولا (مخفي)"}];
+var LEG_STYLES = [{id:"adjustable",name:"قابلة للتعديل"},{id:"metal",name:"معدن"},{id:"plinth",name:"سوكل"},{id:"none",name:"بدون"}];
+function handleStyleName(s){ var f = HANDLE_STYLES.filter(function(x){ return x.id === s; })[0]; return f ? f.name : "بار"; }
+function legStyleName(s){ var f = LEG_STYLES.filter(function(x){ return x.id === s; })[0]; return f ? f.name : "قابلة للتعديل"; }
+function handlePrice(prices, style){
+  if (style === "knob") return prices.handleKnob || 0;
+  if (style === "edge") return prices.handleEdge || 0;
+  return prices.handle || 0;
+}
+function legInfo(cut, prices, style){
+  if (style === "plinth") return { count: cut.baseUnits, price: prices.plinth || 0, label: "سوكل / قاعدة" };
+  if (style === "metal") return { count: cut.legs, price: prices.legMetal || 0, label: "أرجل معدن" };
+  if (style === "none") return { count: 0, price: 0, label: "أرجل" };
+  return { count: cut.legs, price: prices.leg || 0, label: "أرجل" };
+}
 function duplicateUnit(u){
   var copy = {}; for (var k in u) copy[k] = u[k];
   copy.id = newUid();
-  copy.offset = Math.min(u.offset + u.width, Math.max(0, wallLength(state.data, u.wall) - u.width));
+  var tryOff = Math.min(u.offset + u.width, Math.max(0, wallLength(state.data, u.wall) - u.width));
+  if (overlapsAt(state.data, u.wall, tryOff, copy.width, unitY(copy), copy.height)){
+    var free = firstFreeOffset(state.data, u.wall, unitY(copy), copy.height, copy.width);
+    if (free < 0){ toast("مفيش مكان فاضي لنسخة الوحدة على الحيطة دي — كبّر الحيطة أو احذف وحدة"); return; }
+    tryOff = free;
+  }
+  copy.offset = tryOff;
   state.data.units.push(copy);
   state.selectedId = copy.id;
   afterChange();
@@ -2473,7 +2531,7 @@ function loadProjectById(id){
   var src = found.data || {};
   d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor; d.customProfile = src.customProfile || ""; d.customSheet = src.customSheet || ""; d.customDoor = src.customDoor || "";
   d.sheetType = src.sheetType || d.sheetType; d.countertop = src.countertop || d.countertop;
-  d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.notes = src.notes || "";
+  d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.handleStyle = src.handleStyle || "bar"; d.legStyle = src.legStyle || "adjustable"; d.notes = src.notes || "";
   state.data = d;
   var _fixed = repairOverlaps(d);
   state.selectedId = null;
@@ -2714,6 +2772,8 @@ function renderDesign(){
       li.appendChild(b); ol.appendChild(li);
     });
   }
+  var hs = $("selHandleStyle"); if (hs) hs.value = data.handleStyle || "bar";
+  var ls = $("selLegStyle"); if (ls) ls.value = data.legStyle || "adjustable";
   var cut = cutProject(data);
   $("projTotals").textContent = "إجمالي الوحدات في المشروع: " + data.units.length + " — إجمالي طول الوحدات السفلية: " + cm(cut.baseLinearMeters * 1000) + " سم";
   // empty hint over viewport
@@ -2813,7 +2873,10 @@ function renderCut(){
     return "<tr><td>" + esc(s.label) + "</td><td class='tabnums'>" + cm(s.w) + " × " + cm(s.h) + "</td><td class='tabnums'>" + s.count + "</td><td>" +
       (s.material === "glass" ? "زجاج" : esc(swatch(SHEET_TYPES, s.material).name)) + "</td></tr>";
   }).join("");
-  var acc = [["مفصلات", cut.hinges], ["مقابض", cut.handles], ["مجاري أدراج", cut.runners], ["أرجل", cut.legs], ["حوامل أرفف", cut.shelfSupports], ["أحواض", cut.sinks]];
+  var _li2 = legInfo(cut, state.prices, data.legStyle);
+  var acc = [["مفصلات", cut.hinges],
+    (data.handleStyle || "bar") === "gola" ? ["بروفايل جولا", (cut.golaMm / 1000).toFixed(2) + " م"] : ["مقابض (" + handleStyleName(data.handleStyle) + ")", cut.handles],
+    ["مجاري أدراج", cut.runners], [_li2.label, _li2.count], ["حوامل أرفف", cut.shelfSupports], ["أحواض", cut.sinks]];
   $("accList").innerHTML = acc.map(function(a){ return "<li>" + a[0] + ": <b class='tabnums'>" + a[1] + "</b></li>"; }).join("");
   $("perUnit").innerHTML = cut.perUnit.map(function(c){
     var pc = c.profiles.reduce(function(s,p){ return s + p.count; }, 0);
@@ -3374,7 +3437,7 @@ var GL3D = (function(){
       transparent: true, opacity: 0.45, depthWrite: false });
     var W = u.width * S, H = u.height * S, D = u.depth * S;
     var isBase = kind === "base", isWall = kind === "wall", isTop = kind === "top";
-    var legH = isBase ? 0.1 : 0;
+    var legH = isBase ? ((data.legStyle || "adjustable") === "none" ? 0 : 0.1) : 0;
     var bodyH = H - legH;
     var mountY = unitY(u) * S;
     var grp = new THREE.Group();
@@ -3386,23 +3449,34 @@ var GL3D = (function(){
       grp.add(m);
       return m;
     }
-    if (isBase){
+    // base-unit legs / plinth by the chosen leg style (plinth is a recessed
+    // dark toe-kick block, 75 mm back from the front; diagonal units keep legs)
+    function addBaseLegs(inset){
+      var ls = data.legStyle || "adjustable";
+      if (ls === "none" || legH <= 0) return;
+      if (ls === "plinth" && !unitDiagonal(u)){
+        var pb = new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, legH, D - 0.15), darkMat);
+        pb.position.set(0, legH / 2, 0);
+        pb.castShadow = true; pb.receiveShadow = true;
+        grp.add(pb);
+        return;
+      }
+      var legMat = ls === "metal" ? chromeMat : darkMat;
+      var legR = ls === "metal" ? 0.015 : 0.02;
       [-1, 1].forEach(function(sx){ [-1, 1].forEach(function(sz){
-        var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, legH, 12), darkMat);
-        leg.position.set(sx * (W / 2 - 0.05), legH / 2, sz * (D / 2 - 0.05));
+        var leg = new THREE.Mesh(new THREE.CylinderGeometry(legR, legR, legH, 12), legMat);
+        leg.position.set(sx * (W / 2 - inset), legH / 2, sz * (D / 2 - inset));
         leg.castShadow = true;
         grp.add(leg);
       }); });
     }
+    if (isBase) addBaseLegs(0.05);
     var y0 = legH, yc = y0 + bodyH / 2, panel = 0.018;
     if (unitDiagonal(u)){
       var _ax = (u.width - cornerB(u)) * S, _az = (u.depth - cornerD(u)) * S, _diag = Math.sqrt(_ax * _ax + _az * _az);
       var _right = (u.offset + u.width) >= wallLength(data, u.wall) - 10;
       var _sgn = _right ? 1 : -1, _rot = _right ? -(Math.PI - Math.atan2(_az, _ax)) : -Math.atan2(_az, _ax);
-      if (isBase){ [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(p){
-        var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, legH, 12), darkMat);
-        leg.position.set(p[0] * (W / 2 - 0.06), legH / 2, p[1] * (D / 2 - 0.06)); leg.castShadow = true; grp.add(leg);
-      }); }
+      if (isBase) addBaseLegs(0.06);
       // pentagon carcass: main box + back side box (the front corner triangle is cut out)
       box(W - _ax, bodyH, D, sheetMat, -_sgn * _ax / 2, yc, 0, true);
       box(_ax, bodyH, D - _az, sheetMat, _sgn * (W / 2 - _ax / 2), yc, -_az / 2, true);
@@ -3422,8 +3496,11 @@ var GL3D = (function(){
       _door.position.set(_sgn * (W / 2 - _ax / 2), yc, D / 2 - _az / 2); _door.rotation.y = _rot; _door.castShadow = true; grp.add(_door);
       box(panel, bodyH, panel, profileMat, _sgn * W / 2, yc, D / 2 - _az);
       box(panel, bodyH, panel, profileMat, _sgn * (W / 2 - _ax), yc, D / 2);
-      var _hnd = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.16, 0.02), darkMat);
-      _hnd.position.set(_sgn * (W / 2 - _ax / 2) + _sgn * 0.021, yc, D / 2 - _az / 2 + 0.021); _hnd.rotation.y = _rot; grp.add(_hnd);
+      if ((data.handleStyle || "bar") !== "gola"){
+        var _hy = (isWall || isTop) ? y0 + 0.15 : isBase ? y0 + bodyH - 0.15 : yc;
+        var _hnd = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.16, 0.02), darkMat);
+        _hnd.position.set(_sgn * (W / 2 - _ax / 2) + _sgn * 0.021, _hy, D / 2 - _az / 2 + 0.021); _hnd.rotation.y = _rot; grp.add(_hnd);
+      }
       var _RW = data.room.width * S, _RD = data.room.depth * S;
       if (u.wall === "back"){ grp.position.set(u.offset * S + W / 2, mountY, D / 2); }
       else if (u.wall === "left"){ grp.rotation.y = Math.PI / 2; grp.position.set(D / 2, mountY, u.offset * S + W / 2); }
@@ -3468,7 +3545,33 @@ var GL3D = (function(){
     var drawerZoneH = hasDrawers && u.doors > 0 ? Math.min(0.17, bodyH * 0.25) : 0;
     var doorZoneH = bodyH - drawerZoneH - 0.02;
     var doorZoneY = y0 + doorZoneH / 2;
-    function makeHandle(parent, x, y, z, wdt){
+    // handle styles: bar (vertical on doors, horizontal on drawers),
+    // knob, edge lip, gola (recessed channel, no protruding handle)
+    function makeHandle(parent, x, y, z, wdt, isDoor){
+      var style = data.handleStyle || "bar";
+      if (style === "gola"){
+        var ch = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.16, wdt), 0.022, 0.012), darkMat);
+        ch.position.set(x, y, z - 0.004);
+        parent.add(ch);
+        return;
+      }
+      if (style === "knob"){
+        var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.025, 8), chromeMat);
+        stem.rotation.x = Math.PI / 2; stem.position.set(x, y, z + 0.012); parent.add(stem);
+        var knob = new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 12), chromeMat);
+        knob.position.set(x, y, z + 0.03); knob.castShadow = true; parent.add(knob);
+        return;
+      }
+      if (style === "edge"){
+        var lip = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.12, wdt), 0.02, 0.018), chromeMat);
+        lip.position.set(x, y, z + 0.004); lip.castShadow = true; parent.add(lip);
+        return;
+      }
+      if (isDoor){
+        var v = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 10), chromeMat);
+        v.position.set(x, y, z); v.castShadow = true; parent.add(v);
+        return;
+      }
       var h = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, wdt, 10), chromeMat);
       h.rotation.z = Math.PI / 2;
       h.position.set(x, y, z);
@@ -3497,7 +3600,8 @@ var GL3D = (function(){
       panelMesh.castShadow = true;
       if (glazed) panelMesh.renderOrder = 2;
       inner.add(panelMesh);
-      makeHandle(inner, hingeSide * -(doorW / 2 - 0.07), doorH / 2 - 0.09, 0.03, 0.11);
+      var handleY = (isWall || isTop) ? -doorH / 2 + 0.07 : isBase ? doorH / 2 - 0.07 : 0;
+      makeHandle(inner, hingeSide * -(doorW / 2 - 0.07), handleY, 0.03, 0.11, true);
       grp.add(pivot);
       // dir is chosen so the door swings OUT of the unit, toward the room.
       doors.push({ group: pivot, dir: hingeSide === -1 ? -1 : 1 });
@@ -3527,7 +3631,7 @@ var GL3D = (function(){
         var frame = new THREE.Mesh(new THREE.BoxGeometry(W - 0.03, 0.02, 0.006), profileMat);
         frame.position.set(0, cy2 + each / 2 - 0.014, 0.008);
         dg.add(frame);
-        makeHandle(dg, 0, cy2 + each / 2 - 0.055, 0.023, Math.min(0.16, W * 0.4));
+        makeHandle(dg, 0, cy2 + each / 2 - 0.055, 0.023, Math.min(0.16, W * 0.4), false);
         drawers.push({ group: dg, baseZ: frontZ + 0.012 });
       }
     }
@@ -3561,7 +3665,7 @@ var GL3D = (function(){
       oven.position.set(0, y0 + bodyH * 0.42, frontZ + 0.012); grp.add(oven);
       var micro = new THREE.Mesh(new THREE.BoxGeometry(W - 0.06, 0.36, 0.02), mat("#14161a", 0.4, 0.25));
       micro.position.set(0, y0 + bodyH * 0.72, frontZ + 0.012); grp.add(micro);
-      makeHandle(grp, 0, y0 + bodyH * 0.42 + 0.32, frontZ + 0.035, W * 0.6);
+      makeHandle(grp, 0, y0 + bodyH * 0.42 + 0.32, frontZ + 0.035, W * 0.6, false);
     }
     if (unitOven(u)){
       var oDoor = new THREE.Mesh(new THREE.BoxGeometry(W * 0.8, bodyH * 0.42, 0.015), mat("#15161a", 0.4, 0.25));
@@ -4190,6 +4294,12 @@ function wire(){
     addOpening(k, w, off, wd, ht, sill, sw);
     setStatus("اتضاف " + (k === "door" ? "الباب" : "الشباك") + " على " + wallName(w), "ok");
   });
+  $("selHandleStyle").addEventListener("change", function(){
+    state.data.handleStyle = $("selHandleStyle").value; afterChange();
+  });
+  $("selLegStyle").addEventListener("change", function(){
+    state.data.legStyle = $("selLegStyle").value; afterChange();
+  });
   $("btnExportImg").addEventListener("click", function(){
     if (window.GL3D && GL3D.exportImage()) setStatus("اتحفظت صورة التصميم 3D على جهازك (kitchen-3d.png)", "ok");
     else setStatus("تعذّر تصدير الصورة — جرّب تاني بعد ما يظهر الـ 3D", "err");
@@ -4322,7 +4432,7 @@ function wire(){
     var d = emptyProject(), src = draft.data;
     d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor; d.customProfile = src.customProfile || ""; d.customSheet = src.customSheet || ""; d.customDoor = src.customDoor || "";
     d.sheetType = src.sheetType || d.sheetType; d.countertop = src.countertop || d.countertop;
-    d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.notes = src.notes || "";
+    d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.handleStyle = src.handleStyle || "bar"; d.legStyle = src.legStyle || "adjustable"; d.notes = src.notes || "";
     state.data = d;
     $("inpName").value = state.projectName;
     $("inpClient").value = state.clientName;
@@ -4336,7 +4446,7 @@ function wire(){
       var d2 = emptyProject(), src2 = list[0].data || {};
       d2.room = src2.room || d2.room; d2.profileColor = src2.profileColor || d2.profileColor; d2.customProfile = src2.customProfile || ""; d2.customSheet = src2.customSheet || ""; d2.customDoor = src2.customDoor || "";
       d2.sheetType = src2.sheetType || d2.sheetType; d2.countertop = src2.countertop || d2.countertop;
-      d2.units = Array.isArray(src2.units) ? src2.units : []; d2.columns = Array.isArray(src2.columns) ? src2.columns : []; d2.appliances = Array.isArray(src2.appliances) ? src2.appliances : []; d2.openings = Array.isArray(src2.openings) ? src2.openings : []; d2.notes = src2.notes || "";
+      d2.units = Array.isArray(src2.units) ? src2.units : []; d2.columns = Array.isArray(src2.columns) ? src2.columns : []; d2.appliances = Array.isArray(src2.appliances) ? src2.appliances : []; d2.openings = Array.isArray(src2.openings) ? src2.openings : []; d2.handleStyle = src2.handleStyle || "bar"; d2.legStyle = src2.legStyle || "adjustable"; d2.notes = src2.notes || "";
       state.data = d2;
       $("inpName").value = state.projectName;
       $("inpClient").value = state.clientName;
