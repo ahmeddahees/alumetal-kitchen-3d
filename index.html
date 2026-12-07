@@ -92,7 +92,9 @@ input[type="checkbox"]{width:20px;height:20px;min-height:20px;accent-color:var(-
 .viewport{position:relative;margin-top:12px;height:46vh;min-height:320px;border-radius:var(--radius);border:1px solid var(--border);background:#20242b;overflow:hidden}
 @media (min-width:1024px){.viewport{height:58vh}}
 .viewport canvas{display:block;width:100%;height:100%;touch-action:none}
-.vtools{position:absolute;top:8px;inset-inline-start:8px;inset-inline-end:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.vtools{position:absolute;top:8px;inset-inline-start:8px;inset-inline-end:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}
+.vtools-body{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.vtools.collapsed .vtools-body{display:none}
 .vbtn{min-height:38px;border:0;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;padding:4px 12px;font-size:12px;font-weight:700}
 .vbtn.on{background:var(--accent)}
 .vchip{background:rgba(0,0,0,.55);color:#fff;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:700}
@@ -199,7 +201,9 @@ main{padding-bottom:40px}
   <section id="tab-design" aria-label="التصميم">
     <div class="viewport" id="viewport">
       <div id="glmount" style="position:absolute;inset:0"></div>
-      <div class="vtools">
+      <div class="vtools" id="vtools">
+        <button type="button" class="vbtn" id="btnToolsToggle" aria-expanded="true" aria-label="إظهار أو إخفاء أزرار العرض">☰</button>
+        <span class="vtools-body" id="vtoolsBody">
         <button type="button" class="vbtn" id="viewPersp">منظور</button>
         <button type="button" class="vbtn" id="viewFront">واجهة</button>
         <button type="button" class="vbtn" id="viewTop">من أعلى</button>
@@ -210,9 +214,9 @@ main{padding-bottom:40px}
         <button type="button" class="vbtn" id="btnExport4k">تصدير 4K</button>
         <button type="button" class="vbtn" id="btnGlRetry">تحديث العرض</button>
         <span class="vchip hidden" id="selChip"></span>
+        </span>
       </div>
       <p class="vempty hidden" id="emptyHint">الغرفة فاضية — اختار الحائط وضيف أول وحدة من المكتبة تحت، وهتظهر هنا فورًا في الـ 3D.</p>
-      <pre id="glDiag" style="position:absolute;inset-inline:8px;bottom:8px;margin:0;padding:4px 8px;background:rgba(0,0,0,.65);color:#9fd08a;font-size:11px;line-height:1.5;border-radius:6px;white-space:pre-wrap;pointer-events:none;z-index:6">تشخيص 3D…</pre>
       <p class="vempty" id="glLoading">جاري تحميل العرض 3D…</p>
       <p class="vempty hidden" id="glFail">تعذّر تشغيل العارض ثلاثي الأبعاد على هذا الجهاز — باقي الأدوات (المكتبة والتقطيع وعرض السعر) شغالة عادي.</p>
     </div>
@@ -3474,13 +3478,6 @@ var GL3D = (function(){
     } catch (e) { /* keep the loop alive on transient errors */ }
   })();
   window.__glDiag = window.__glDiag || { frames: 0, timerFrames: 0, rebuilds: 0, rebuildErr: "", initErr: "", canvas: "", sceneChildren: 0 };
-  function diagText(){
-    var d = window.__glDiag;
-    d.canvas = mount.clientWidth + "x" + mount.clientHeight + " / buf " + (renderer.domElement.width || 0) + "x" + (renderer.domElement.height || 0);
-    d.sceneChildren = scene.children.length;
-    return "GL3D:ok frames:" + d.frames + " timer:" + d.timerFrames + " rebuilds:" + d.rebuilds + "\ncanvas:" + d.canvas + " scene:" + d.sceneChildren + " room:" + (scene.getObjectByName("room") ? "yes" : "NO") + "\nrebuildErr:" + (d.rebuildErr || "none") + " initErr:" + (d.initErr || "none") + " initStep:" + (d.initStep || "?");
-  }
-  setInterval(function(){ var el = document.getElementById("glDiag"); if (el) el.textContent = diagText(); }, 1000);
   // Fallback timer: renders even if requestAnimationFrame is throttled/paused
   // (some browsers pause rAF until the user interacts). Stops once a frame renders.
   var _glTimer = setInterval(function(){
@@ -3670,7 +3667,14 @@ function wire(){
   $("inpName").addEventListener("input", function(){ state.projectName = $("inpName").value; state.confirmDelete = false; renderProjectBar(); renderQuote(); saveDraft(); });
   $("inpClient").addEventListener("input", function(){ state.clientName = $("inpClient").value; renderQuote(); saveDraft(); });
   $("inpNotes").addEventListener("input", function(){ state.data.notes = $("inpNotes").value; renderQuote(); saveDraft(); });
-  // viewport tools
+  // viewport tools (sandwich: show/hide the toolbar)
+  $("btnToolsToggle").addEventListener("click", function(){
+    var vt = $("vtools");
+    var collapsed = vt.classList.toggle("collapsed");
+    var b = $("btnToolsToggle");
+    b.textContent = collapsed ? "☰ الأدوات" : "☰";
+    b.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  });
   $("viewPersp").addEventListener("click", function(){ if (window.GL3D) GL3D.setView("perspective", state.data.room); });
   $("viewFront").addEventListener("click", function(){ if (window.GL3D) GL3D.setView("front", state.data.room); });
   $("viewTop").addEventListener("click", function(){ if (window.GL3D) GL3D.setView("top", state.data.room); });
@@ -3845,10 +3849,7 @@ function wire(){
   try { renderProjectBar(); } catch (e) { try { window.__glDiag.initErr += " renderProjectBar:" + (e && e.message); } catch (e2) {} }
   setTab("design");
   if (window.GL3D) GL3D.setView("perspective", state.data.room);
-  else { var _gl2 = document.getElementById("glLoading"); if (_gl2) _gl2.classList.add("hidden"); var _gf = document.getElementById("glFail"); if (_gf) _gf.classList.remove("hidden");
-    var _dg = document.getElementById("glDiag");
-    if (_dg) _dg.textContent = "GL3D:MISSING THREE:" + (window.THREE ? "yes" : "NO") + " OrbitControls:" + (window.THREE && THREE.OrbitControls ? "yes" : "NO") + " mount:" + (document.getElementById("glmount") ? "yes" : "NO") + " WebGL:" + (function(){ try { var c = document.createElement("canvas"); return !!(c.getContext("webgl") || c.getContext("experimental-webgl")) ? "yes" : "NO"; } catch (e) { return "ERR"; } })();
-  }
+  else { var _gl2 = document.getElementById("glLoading"); if (_gl2) _gl2.classList.add("hidden"); var _gf = document.getElementById("glFail"); if (_gf) _gf.classList.remove("hidden"); }
   setTimeout(function(){
     if (!window.__glFirstFrame && window.GL3D){ GL3D.forceRender(); }
   }, 1500);
