@@ -3544,13 +3544,26 @@ var GL3D = (function(){
     resize();
     var RW = room.width * S, RD = room.depth * S, RH = room.height * S;
     var cx = RW / 2, cz = RD / 2;
-    // distance that fits the whole room in view for the current viewport aspect
+    if (view === "top"){
+      // top view: a narrow "telephoto" lens from far above, so tall units barely
+      // spill past the floor plan; back wall at the top of the screen
+      camera.up.set(0, 0, -1);
+      camera.fov = 14; camera.updateProjectionMatrix();
+      var tanT = Math.tan(camera.fov * Math.PI / 360);
+      var fitHT = (RD * 1.25 / 2) / tanT;
+      var fitWT = (RW * 1.25 / 2) / (tanT * camera.aspect);
+      camera.position.set(cx, Math.max(fitHT, fitWT), cz);
+      controls.target.set(cx, 0, cz);
+      controls.update();
+      return;
+    }
+    camera.up.set(0, 1, 0);
+    camera.fov = 46; camera.updateProjectionMatrix();
     var tanV = Math.tan(camera.fov * Math.PI / 360);
     var fitH = (RH * 1.15 / 2) / tanV;
     var fitW = (Math.max(RW, RD) * 1.15 / 2) / (tanV * camera.aspect);
     var fitD = Math.min(Math.max(fitH, fitW), Math.max(RW, RD) * 2.2);
     if (view === "perspective"){
-      camera.up.set(0, 1, 0);
       var px = cx + RW * 0.62, py = RH * 0.95, pz = cz + RD * 1.05;
       var tx = cx, ty = 0.75, tz = cz * 0.7;
       var dx = px - tx, dy = py - ty, dz = pz - tz;
@@ -3558,16 +3571,10 @@ var GL3D = (function(){
       var nd = Math.max(dl, fitD);
       camera.position.set(tx + dx / dl * nd, ty + dy / dl * nd, tz + dz / dl * nd);
       controls.target.set(tx, ty, tz);
-    } else if (view === "front"){
-      camera.up.set(0, 1, 0);
-      camera.position.set(cx, 1.25, Math.max(RD + Math.max(RW, RD) * 0.55, fitD));
-      controls.target.set(cx, 1.0, 0);
     } else {
-      // top view: look straight down with the back wall at the top of the screen;
-      // an explicit up vector keeps the plan from rotating arbitrarily
-      camera.up.set(0, 0, -1);
-      camera.position.set(cx, Math.max(Math.max(RW, RD) * 1.35, fitD), cz);
-      controls.target.set(cx, 0, cz);
+      // front elevation, level and centred on the room's vertical centre
+      camera.position.set(cx, RH / 2, fitD);
+      controls.target.set(cx, RH / 2, 0);
     }
     controls.update();
   }
