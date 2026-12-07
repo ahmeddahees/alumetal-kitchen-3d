@@ -92,7 +92,7 @@ input[type="checkbox"]{width:20px;height:20px;min-height:20px;accent-color:var(-
 .viewport{position:relative;margin-top:12px;height:54vh;min-height:320px;border-radius:var(--radius);border:1px solid var(--border);background:#20242b;overflow:hidden}
 @media (min-width:1024px){.viewport{height:72vh}}
 .viewport canvas{display:block;width:100%;height:100%;touch-action:none}
-.vtools{position:absolute;top:8px;inset-inline-start:8px;inset-inline-end:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}
+.vtools{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;margin-bottom:8px}
 .vtools-body{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .vtools.collapsed .vtools-body{display:none}
 .vbtn{min-height:38px;border:0;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;padding:4px 12px;font-size:12px;font-weight:700}
@@ -200,9 +200,7 @@ main{padding-bottom:40px}
 
   <!-- ======================= DESIGN TAB ======================= -->
   <section id="tab-design" aria-label="التصميم">
-    <div class="viewport" id="viewport">
-      <div id="glmount" style="position:absolute;inset:0"></div>
-      <div class="vtools" id="vtools">
+    <div class="vtools" id="vtools">
         <button type="button" class="vbtn" id="btnToolsToggle" aria-expanded="true" aria-label="إظهار أو إخفاء أزرار العرض">☰</button>
         <span class="vtools-body" id="vtoolsBody">
         <button type="button" class="vbtn" id="viewPersp">منظور</button>
@@ -217,6 +215,8 @@ main{padding-bottom:40px}
         <span class="vchip hidden" id="selChip"></span>
         </span>
       </div>
+      <div class="viewport" id="viewport">
+      <div id="glmount" style="position:absolute;inset:0"></div>
       <p class="vempty hidden" id="emptyHint">الغرفة فاضية — اختار الحائط وضيف أول وحدة من المكتبة تحت، وهتظهر هنا فورًا في الـ 3D.</p>
       <p class="vempty" id="glLoading">جاري تحميل العرض 3D…</p>
       <p class="vempty hidden" id="glFail">تعذّر تشغيل العارض ثلاثي الأبعاد على هذا الجهاز — باقي الأدوات (المكتبة والتقطيع وعرض السعر) شغالة عادي.</p>
@@ -2274,7 +2274,7 @@ function addUnit(typeId){
         .sort(function(a, b){ return a.offset - b.offset; });
       for (var ci = 0; ci < cands.length; ci++){
         var cu = cands[ci], cy = unitY(cu) + cu.height;
-        if (cy + unit.height > state.data.room.height + 100) continue;
+        if (cy + unit.height > state.data.room.height + 500) continue;
         if (cu.offset + unit.width > len) continue;
         if (!overlapsAt(state.data, wall, cu.offset, unit.width, cy, unit.height)){
           off = cu.offset; unit.y = cy; break;
@@ -3560,13 +3560,6 @@ var GL3D = (function(){
     camera.updateProjectionMatrix();
   }
   var curView = "perspective";
-  // world units that move the framed scene down by the toolbar height (+gap),
-  // so the top of the room clears the toolbar overlaying the viewport
-  function tbShift(dist){
-    var tbEl = document.getElementById("vtools");
-    var tbH = tbEl ? tbEl.offsetHeight : 0;
-    return (tbH + 12) * (2 * dist * Math.tan(camera.fov * Math.PI / 360)) / (mount.clientHeight || 1);
-  }
   function setView(view, room){
     curView = view;
     resize();
@@ -3581,11 +3574,8 @@ var GL3D = (function(){
       var fitHT = (RD * 1.35 / 2) / tanT;
       var fitWT = (RW * 1.35 / 2) / (tanT * camera.aspect);
       var topH = Math.max(fitHT, fitWT);
-      // the toolbar overlays the top of the viewport, so shift the plan down
-      // by the toolbar height (+ a small gap) or unit tops hide behind it
-      var shiftZ = tbShift(topH);
-      camera.position.set(cx, topH, cz + shiftZ);
-      controls.target.set(cx, 0, cz + shiftZ);
+      camera.position.set(cx, topH, cz);
+      controls.target.set(cx, 0, cz);
       controls.update();
       return;
     }
@@ -3601,15 +3591,12 @@ var GL3D = (function(){
       var dx = px - tx, dy = py - ty, dz = pz - tz;
       var dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
       var nd = Math.max(dl, fitD);
-      var shP = tbShift(nd);
-      camera.position.set(tx + dx / dl * nd, ty + dy / dl * nd + shP, tz + dz / dl * nd);
-      controls.target.set(tx, ty + shP, tz);
+      camera.position.set(tx + dx / dl * nd, ty + dy / dl * nd, tz + dz / dl * nd);
+      controls.target.set(tx, ty, tz);
     } else {
-      // front elevation, level and centred on the room's vertical centre,
-      // shifted down by the toolbar height so the top clears the overlay
-      var shF = tbShift(fitD);
-      camera.position.set(cx, RH / 2 + shF, fitD);
-      controls.target.set(cx, RH / 2 + shF, 0);
+      // front elevation, level and centred on the room's vertical centre
+      camera.position.set(cx, RH / 2, fitD);
+      controls.target.set(cx, RH / 2, 0);
     }
     controls.update();
   }
