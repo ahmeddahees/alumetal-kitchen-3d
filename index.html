@@ -2299,7 +2299,7 @@ function buildStaticSections(){
     });
   }
   var al = $("applianceList"); if (al){ al.innerHTML = "";
-    getAppliances(data).forEach(function(a){
+    getAppliances(state.data).forEach(function(a){
       var t = applianceType(a.type);
       var li = document.createElement("li");
       var b = document.createElement("button"); b.type = "button";
@@ -2310,7 +2310,7 @@ function buildStaticSections(){
       del.addEventListener("click", function(){ removeAppliance(a.id); });
       li.appendChild(del); al.appendChild(li);
     });
-    if (getAppliances(data).length === 0){ var em = document.createElement("li"); em.className = "dim"; em.textContent = "لسه مفيش أجهزة — اختار جهاز من المكتبة."; al.appendChild(em); }
+    if (getAppliances(state.data).length === 0){ var em = document.createElement("li"); em.className = "dim"; em.textContent = "لسه مفيش أجهزة — اختار جهاز من المكتبة."; al.appendChild(em); }
   }
   // custom dims + steppers
   var cd = $("cuDims"); cd.innerHTML = "";
@@ -3478,7 +3478,7 @@ var GL3D = (function(){
     var d = window.__glDiag;
     d.canvas = mount.clientWidth + "x" + mount.clientHeight + " / buf " + (renderer.domElement.width || 0) + "x" + (renderer.domElement.height || 0);
     d.sceneChildren = scene.children.length;
-    return "GL3D:ok frames:" + d.frames + " timer:" + d.timerFrames + " rebuilds:" + d.rebuilds + "\ncanvas:" + d.canvas + " scene:" + d.sceneChildren + " room:" + (scene.getObjectByName("room") ? "yes" : "NO") + "\nrebuildErr:" + (d.rebuildErr || "none") + " initErr:" + (d.initErr || "none");
+    return "GL3D:ok frames:" + d.frames + " timer:" + d.timerFrames + " rebuilds:" + d.rebuilds + "\ncanvas:" + d.canvas + " scene:" + d.sceneChildren + " room:" + (scene.getObjectByName("room") ? "yes" : "NO") + "\nrebuildErr:" + (d.rebuildErr || "none") + " initErr:" + (d.initErr || "none") + " initStep:" + (d.initStep || "?");
   }
   setInterval(function(){ var el = document.getElementById("glDiag"); if (el) el.textContent = diagText(); }, 1000);
   // Fallback timer: renders even if requestAnimationFrame is throttled/paused
@@ -3807,9 +3807,10 @@ function wire(){
 
 // ---------------- init ----------------
 (function init(){
-  buildStaticSections();
-  wire();
-  renderInstall();
+  function initStep(name, fn){ try { fn(); window.__glDiag.initStep = name + ":ok"; } catch (e) { try { window.__glDiag.initStep = name + ":ERR " + (e && e.message); window.__glDiag.initErr = name + ":" + (e && e.message); } catch (e2) {} } }
+  initStep("buildStaticSections", buildStaticSections);
+  initStep("wire", wire);
+  initStep("renderInstall", renderInstall);
   // restore the last open draft (saved on this device), else the newest project
   var draft = lsGet(LS_DRAFT, null);
   if (draft && draft.data){
