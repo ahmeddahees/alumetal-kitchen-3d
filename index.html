@@ -2575,11 +2575,11 @@ function renderDesign(){
   for (var j=0;j<segBtns.length;j++) segBtns[j].setAttribute("aria-pressed", segBtns[j].getAttribute("data-wall") === state.activeWall ? "true" : "false");
   // wall meter
   var len = wallLength(data, state.activeWall);
-  function runEnd(kinds){
+  function runUsed(kinds){
     return data.units.filter(function(u){ return u.wall === state.activeWall && kinds.indexOf(unitKind(u)) >= 0; })
-      .reduce(function(end, u){ return Math.max(end, u.offset + u.width); }, 0);
+      .reduce(function(sum, u){ return sum + u.width; }, 0);
   }
-  var floorUsed = runEnd(["base","tall"]), upperUsed = runEnd(["wall"]), topUsed = runEnd(["top"]);
+  var floorUsed = runUsed(["base","tall"]), upperUsed = runUsed(["wall"]), topUsed = runUsed(["top"]);
   var meter = "طول " + wallName(state.activeWall) + ": <b class='tabnums'>" + cm(len) + "</b> سم — مستخدم سفلي/طويل: <b class='tabnums'>" +
     cm(floorUsed) + "</b> سم (متبقي <b class='tabnums'>" + cm(Math.max(0, len - floorUsed)) + "</b>) — مستخدم علوي: <b class='tabnums'>" +
     cm(upperUsed) + "</b> سم (متبقي <b class='tabnums'>" + cm(Math.max(0, len - upperUsed)) + "</b>) — مستخدم دور علوي: <b class='tabnums'>" + cm(topUsed) + "</b> سم (متبقي <b class='tabnums'>" + cm(Math.max(0, len - topUsed)) + "</b>)";
@@ -2982,7 +2982,7 @@ var GL3D = (function(){
   mount.appendChild(renderer.domElement);
 
   var scene = new THREE.Scene();
-  scene.background = new THREE.Color("#20242b");
+  scene.background = new THREE.Color("#dde1e4");
   var camera = new THREE.PerspectiveCamera(46, 1, 0.05, 200);
   camera.position.set(3.4, 2.6, 4.6);
   var controls = new THREE.OrbitControls(camera, renderer.domElement);
@@ -2999,11 +2999,11 @@ var GL3D = (function(){
   key.shadow.camera.left = -6; key.shadow.camera.right = 6;
   key.shadow.camera.top = 6; key.shadow.camera.bottom = -6;
   scene.add(key);
-  var fill = new THREE.DirectionalLight(0xdfe8ff, 0.4);
+  var fill = new THREE.DirectionalLight(0xdfe8ff, 0.6);
   fill.position.set(-5, 3, -2);
   scene.add(fill);
   // soft ambient bounce standing in for an environment map
-  scene.add(new THREE.AmbientLight(0xffffff, 0.25));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.35));
 
   var unitsGroup = new THREE.Group();
   scene.add(unitsGroup);
@@ -3475,6 +3475,12 @@ var GL3D = (function(){
     floor.position.set(RW / 2, 0, RD / 2);
     floor.receiveShadow = true;
     room.add(floor);
+    var ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40),
+      new THREE.MeshStandardMaterial({ color: "#cfd4d8", roughness: 1 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(RW / 2, -0.002, RD / 2);
+    ground.receiveShadow = true;
+    room.add(ground);
     var grid = new THREE.GridHelper(RW, Math.max(1, Math.round(RW / 0.5)), 0x8a8378, 0xa39c8e);
     grid.position.set(RW / 2, 0.002, RD / 2);
     grid.material.transparent = true; grid.material.opacity = 0.35;
@@ -3535,6 +3541,7 @@ var GL3D = (function(){
     camera.updateProjectionMatrix();
   }
   function setView(view, room){
+    resize();
     var RW = room.width * S, RD = room.depth * S, RH = room.height * S;
     var cx = RW / 2, cz = RD / 2;
     // distance that fits the whole room in view for the current viewport aspect
@@ -3543,6 +3550,7 @@ var GL3D = (function(){
     var fitW = (Math.max(RW, RD) * 1.15 / 2) / (tanV * camera.aspect);
     var fitD = Math.min(Math.max(fitH, fitW), Math.max(RW, RD) * 2.2);
     if (view === "perspective"){
+      camera.up.set(0, 1, 0);
       var px = cx + RW * 0.62, py = RH * 0.95, pz = cz + RD * 1.05;
       var tx = cx, ty = 0.75, tz = cz * 0.7;
       var dx = px - tx, dy = py - ty, dz = pz - tz;
@@ -3551,10 +3559,14 @@ var GL3D = (function(){
       camera.position.set(tx + dx / dl * nd, ty + dy / dl * nd, tz + dz / dl * nd);
       controls.target.set(tx, ty, tz);
     } else if (view === "front"){
+      camera.up.set(0, 1, 0);
       camera.position.set(cx, 1.25, Math.max(RD + Math.max(RW, RD) * 0.55, fitD));
       controls.target.set(cx, 1.0, 0);
     } else {
-      camera.position.set(cx, Math.max(Math.max(RW, RD) * 1.35, fitD), cz + 0.01);
+      // top view: look straight down with the back wall at the top of the screen;
+      // an explicit up vector keeps the plan from rotating arbitrarily
+      camera.up.set(0, 0, -1);
+      camera.position.set(cx, Math.max(Math.max(RW, RD) * 1.35, fitD), cz);
       controls.target.set(cx, 0, cz);
     }
     controls.update();
