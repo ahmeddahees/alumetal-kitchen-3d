@@ -3377,7 +3377,7 @@ var GL3D = (function(){
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap; // v30: softer shadow edges, closer to a photo render
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12; // v30: brighter, showroom-like photo feel
+  renderer.toneMappingExposure = 1.0; // v31: was 1.12 — clipped the whites
   renderer.outputEncoding = THREE.sRGBEncoding;
   mount.appendChild(renderer.domElement);
 
@@ -3403,30 +3403,30 @@ var GL3D = (function(){
         pn.position.set(x, y, z); pn.rotation.set(rx || 0, ry || 0, 0);
         envScene.add(pn);
       }
-      envPanel(0xfff1da, 5, 0, 7, 0, Math.PI / 2, 0);       // warm ceiling
-      envPanel(0xffffff, 2.2, 0, 2, -7, 0, 0);             // bright back wall
-      envPanel(0xf3ead9, 1.6, 7, 2, 0, 0, -Math.PI / 2);    // warm right wall
-      envPanel(0xdfe8ee, 1.4, -7, 2, 0, 0, Math.PI / 2);    // cool left wall
-      envPanel(0x8a7f70, 0.7, 0, -2, 0, -Math.PI / 2, 0);   // floor
+      envPanel(0xfff1da, 2, 0, 7, 0, Math.PI / 2, 0);       // warm ceiling (v31: was 5 — blew the whites out)
+      envPanel(0xffffff, 1, 0, 2, -7, 0, 0);             // bright back wall (v31: was 2.2)
+      envPanel(0xf3ead9, 0.8, 7, 2, 0, 0, -Math.PI / 2);    // warm right wall (v31: was 1.6)
+      envPanel(0xdfe8ee, 0.6, -7, 2, 0, 0, Math.PI / 2);    // cool left wall (v31: was 1.4)
+      envPanel(0x8a7f70, 0.3, 0, -2, 0, -Math.PI / 2, 0);   // floor (v31: was 0.7 — dark floor gives chrome/glass something to reflect against)
       var pmrem = new THREE.PMREMGenerator(renderer);
       scene.environment = pmrem.fromScene(envScene, 0.04).texture;
       pmrem.dispose();
     } catch (e) { /* no envmap on this browser — the lights still carry the scene */ }
   })();
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x44403a, 0.75));
-  var key = new THREE.DirectionalLight(0xfff2df, 1.25);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x44403a, 0.55));
+  var key = new THREE.DirectionalLight(0xfff2df, 1.1);
   key.position.set(4, 6, 5);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.left = -6; key.shadow.camera.right = 6;
   key.shadow.camera.top = 6; key.shadow.camera.bottom = -6;
   scene.add(key);
-  var fill = new THREE.DirectionalLight(0xdfe8ff, 0.6);
+  var fill = new THREE.DirectionalLight(0xdfe8ff, 0.5);
   fill.position.set(-5, 3, -2);
   scene.add(fill);
   // the environment map now provides most of the ambient bounce; keep a small flat fill
-  scene.add(new THREE.AmbientLight(0xffffff, 0.15));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.1));
 
   var unitsGroup = new THREE.Group();
   scene.add(unitsGroup);
@@ -3530,9 +3530,38 @@ var GL3D = (function(){
     return Math.max(0, Math.min(maxOff, v));
   }
 
+  var _marbleTex = null;
+  function marbleTexture(){
+    // subtle grey veins on white stone, deterministic so every load looks the same
+    if (_marbleTex) return _marbleTex;
+    var cv = document.createElement("canvas"); cv.width = 512; cv.height = 512;
+    var g = cv.getContext("2d");
+    g.fillStyle = "#eceae6"; g.fillRect(0, 0, 512, 512);
+    var rnd = 1234567;
+    function fr(){ rnd = (rnd * 1103515245 + 12345) % 2147483648; return rnd / 2147483648; }
+    for (var i = 0; i < 16; i++){
+      var x = fr() * 512, y = fr() * 512;
+      g.strokeStyle = "rgba(110,115,122," + (0.08 + fr() * 0.14) + ")";
+      g.lineWidth = 0.6 + fr() * 2.2;
+      g.beginPath(); g.moveTo(x, y);
+      for (var s2 = 0; s2 < 5; s2++){
+        x += (fr() - 0.5) * 220; y += (fr() - 0.5) * 220;
+        g.quadraticCurveTo(x + (fr() - 0.5) * 80, y + (fr() - 0.5) * 80, x, y);
+      }
+      g.stroke();
+    }
+    for (var j = 0; j < 900; j++){
+      g.fillStyle = "rgba(120,110,95," + (0.03 + fr() * 0.05) + ")";
+      g.fillRect(fr() * 512, fr() * 512, 1.5, 1.5);
+    }
+    var t = new THREE.CanvasTexture(cv);
+    t.encoding = THREE.sRGBEncoding;
+    _marbleTex = t;
+    return t;
+  }
   function mat(hex, metalness, roughness){
     // v30: envMapIntensity lets the environment map give every surface a gentle photographic sheen
-    return new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), metalness: metalness, roughness: roughness, envMapIntensity: 0.6 });
+    return new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), metalness: metalness, roughness: roughness, envMapIntensity: 0.4 });
   }
   function disposeGroup(g){
     g.traverse(function(o){
@@ -3612,8 +3641,8 @@ var GL3D = (function(){
     if (_tex && data.customDoor){ doorMat.map = _tex; doorMat.needsUpdate = true; }
     var darkMat = mat("#26282c", 0.4, 0.5);
     var chromeMat = mat("#e6ebf0", 0.8, 0.25); // v30: a real envmap exists now, so true chrome reads bright (metalness 1 with no envmap renders near-black)
-    var glassMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color("#bcd6dd"), metalness: 0, roughness: 0.08,
-      transparent: true, opacity: 0.45, depthWrite: false, envMapIntensity: 1.2 });
+    var glassMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color("#9fc3d2"), metalness: 0, roughness: 0.08,
+      transparent: true, opacity: 0.32, depthWrite: false, envMapIntensity: 1.5 }); // v31: was near-opaque white against the white interior
     var W = u.width * S, H = u.height * S, D = u.depth * S;
     var isBase = kind === "base", isWall = kind === "wall", isTop = kind === "top";
     var legH = isBase ? ((data.legStyle || "adjustable") === "none" ? 0 : ((data.legHeight || 100) / 1000)) : 0;
@@ -3707,11 +3736,11 @@ var GL3D = (function(){
     }
     var frontZ = D / 2;
     if (isWall || isTop){
-      var led = new THREE.Mesh(new THREE.BoxGeometry(W - 0.06, 0.025, 0.02), new THREE.MeshBasicMaterial({ color: 0xff8c00 }));
+      var led = new THREE.Mesh(new THREE.BoxGeometry(W - 0.06, 0.025, 0.02), new THREE.MeshBasicMaterial({ color: 0xffb066 }));
       led.position.set(0, y0 - 0.022, frontZ - 0.005); grp.add(led);
     }
     if (isBase && data.toeKickLed){
-      var tk = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, 0.025, 0.02), new THREE.MeshBasicMaterial({ color: 0xff8c00 }));
+      var tk = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, 0.025, 0.02), new THREE.MeshBasicMaterial({ color: 0xffb066 }));
       // sit just proud of the plinth front face (recessed under the body); on the body face when there are no legs
       var _rec = ((data.plinthRecess || 75) / 1000);
       var _tkz = (data.legStyle || "adjustable") === "none" ? frontZ + 0.011 : (Math.max(0.1, D - 2 * _rec) / 2) + 0.011;
@@ -4031,6 +4060,7 @@ var GL3D = (function(){
     var topDef = swatch(COUNTERTOPS, data.countertop);
     var profileMat = mat(data.customProfile || profile.hex, profile.metalness, profile.roughness);
     var topMat = mat(topDef.hex, topDef.metalness, topDef.roughness);
+    if (topDef.id === "marble-white"){ topMat.map = marbleTexture(); topMat.needsUpdate = true; }
     // room
     var room = new THREE.Group(); room.name = "room";
     var RW = data.room.width * S, RD = data.room.depth * S, RH = data.room.height * S;
@@ -4102,11 +4132,11 @@ var GL3D = (function(){
     });
     // warm showroom lights (v30): a ceiling spot + a warm glow under the wall units,
     // like the under-cabinet light in the reference photo
-    var warmCeil = new THREE.PointLight(0xffe2b8, 0.45, 7, 1);
+    var warmCeil = new THREE.PointLight(0xffe2b8, 0.25, 7, 1);
     warmCeil.position.set(RW / 2, RH - 0.25, RD / 2);
     room.add(warmCeil);
-    var warmUnder = new THREE.PointLight(0xffc98a, 0.4, 3.5, 1);
-    warmUnder.position.set(RW / 2, 1.45, 0.35);
+    var warmUnder = new THREE.PointLight(0xffc98a, 0.35, 3.5, 1);
+    warmUnder.position.set(RW / 2, 1.35, 0.45);
     room.add(warmUnder);
     scene.add(room);
     // units
