@@ -4889,7 +4889,7 @@ var GL3D = (function(){
     var savedFront = lastData ? !!lastData.showFrontWall : false;
     camera.up.set(0, 1, 0); camera.fov = 46; camera.updateProjectionMatrix(); // clean basis for the orbit, whatever view we came from
     if (lastData) lastData.showFrontWall = false; // hide the front wall so the orbit sees the kitchen from all sides
-    videoRec = { rec: rec, chunks: chunks, mime: mime, savedCam: savedCam, savedFront: savedFront, startT: performance.now(), dur: 12000, lastSec: -1 };
+    videoRec = { rec: rec, chunks: chunks, mime: mime, savedFront: savedFront, startT: performance.now(), dur: 12000, lastSec: -1 };
     rebuild(lastData || state.data, state.selectedId);
     controls.enabled = false;
     try { rec.start(250); } catch (e){ stopVideo360(); return false; }
