@@ -2110,12 +2110,13 @@ var custom = { name:"", kind:"base", w:600, h:860, d:560, doors:2, drawers:0, sh
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 var statusTimer = null;
-function setStatus(msg, kind){
+function setStatus(msg, kind, sticky){
   var el = $("statusMsg");
   el.textContent = msg || "";
   el.className = "status" + (kind ? " " + kind : "");
   if (statusTimer) clearTimeout(statusTimer);
-  if (msg && kind === "ok") statusTimer = setTimeout(function(){ el.textContent = ""; el.className = "status"; }, 3500);
+  // v30.1: "ok" messages auto-clear after 3.5s — unless sticky (e.g. an import confirmation the recipient must actually read)
+  if (msg && kind === "ok" && !sticky) statusTimer = setTimeout(function(){ el.textContent = ""; el.className = "status"; }, 3500);
 }
 function selectedUnit(){
   for (var i=0;i<state.data.units.length;i++) if (state.data.units[i].id === state.selectedId) return state.data.units[i];
@@ -2667,12 +2668,31 @@ function importProjectFile(file){
       state.prices = Object.assign({}, DEFAULT_PRICES, obj.prices);
       lsSet(LS_PRICES, state.prices);
     }
+    // v30.1: skip units whose type this version does not know (e.g. sent from a newer version)
+    // instead of silently mangling them into a base unit on the floor
+    var dropped = 0;
+    obj.data.units = obj.data.units.filter(function(u){
+      var known = u && UNIT_TYPES.some(function(t){ return t.id === u.type; });
+      if (!known) dropped++;
+      return !!known;
+    });
     var list = loadProjects();
-    var id = "p" + Date.now().toString(36);
-    list.unshift({ id: id, name: obj.name || "مشروع مستورد", clientName: obj.clientName || "", data: obj.data, updatedAt: Date.now() });
+    var name = obj.name || "مشروع مستورد";
+    var id = null, updated = false;
+    list.forEach(function(p){ if (p.name === name){ id = p.id; updated = true; } });
+    if (updated){
+      // re-importing the same file updates the project instead of duplicating it
+      list = list.map(function(p){
+        if (p.id !== id) return p;
+        return { id: id, name: name, clientName: obj.clientName || "", data: obj.data, updatedAt: Date.now() };
+      });
+    } else {
+      id = "p" + Date.now().toString(36);
+      list.unshift({ id: id, name: name, clientName: obj.clientName || "", data: obj.data, updatedAt: Date.now() });
+    }
     if (!storeProjects(list)){ setStatus("اتفتح المشروع بس ما اتحفظش على الجهاز (مساحة التخزين ممتلئة؟)", "err"); }
     loadProjectById(id);
-    setStatus("اتفتح المشروع «" + (obj.name || "مشروع مستورد") + "» من الملف واتحفظ عندك" + (obj.prices ? " — واتطبقت أسعار الملف" : ""), "ok");
+    setStatus("اتفتح المشروع «" + name + "» من الملف " + (updated ? "واتحدّثت نسخته عندك" : "واتحفظ عندك") + (obj.prices ? " — واتطبقت أسعار الملف" : "") + (dropped ? " — وتخطيت " + dropped + " وحدة مش مدعومة في النسخة دي" : ""), "ok", true);
   };
   rd.onerror = function(){ setStatus("ما قدرتش أقرا الملف", "err"); };
   rd.readAsText(file);
