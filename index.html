@@ -4886,8 +4886,8 @@ var GL3D = (function(){
     var chunks = [];
     rec.ondataavailable = function(ev){ if (ev.data && ev.data.size) chunks.push(ev.data); };
     rec.onerror = function(){ setStatus("تسجيل الفيديو فشل في المتصفح ده — جرّب كروم تاني", "err"); };
-    var savedCam = { pos: camera.position.clone(), tgt: controls.target.clone() };
     var savedFront = lastData ? !!lastData.showFrontWall : false;
+    camera.up.set(0, 1, 0); camera.fov = 46; camera.updateProjectionMatrix(); // clean basis for the orbit, whatever view we came from
     if (lastData) lastData.showFrontWall = false; // hide the front wall so the orbit sees the kitchen from all sides
     videoRec = { rec: rec, chunks: chunks, mime: mime, savedCam: savedCam, savedFront: savedFront, startT: performance.now(), dur: 12000, lastSec: -1 };
     rebuild(lastData || state.data, state.selectedId);
@@ -4912,15 +4912,15 @@ var GL3D = (function(){
       a.download = "kitchen-360." + ext;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function(){ URL.revokeObjectURL(a.href); }, 5000);
-      setStatus("اتحفظ فيديو 360° على جهازك (kitchen-360." + ext + ")", "ok");
+      setStatus("اتحفظ فيديو 360° على جهازك (kitchen-360." + ext + " — " + Math.round(total / 1024) + " ك.ب)", "ok", true);
     };
     try { v.rec.stop(); } catch (e){}
-    camera.position.copy(v.savedCam.pos);
-    controls.target.copy(v.savedCam.tgt);
     controls.enabled = true;
     if (lastData) lastData.showFrontWall = v.savedFront;
     rebuild(lastData || state.data, state.selectedId);
-    controls.update();
+    // v39.1: return to the view we came from through setView itself — the manual
+    // position/target restore left the camera stuck at an orbit angle in the v39 test
+    if (lastData) setView(curView, lastData.room);
   }
   function forceRender(){ try { resize(); rebuild(lastData || state.data, state.selectedId); controls.update(); renderer.render(scene, camera); void mount.offsetWidth; } catch (e) {} }
   function reframe(){ if (lastData) setView(curView, lastData.room); }
