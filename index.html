@@ -4921,6 +4921,9 @@ var GL3D = (function(){
     // v39.1: return to the view we came from through setView itself — the manual
     // position/target restore left the camera stuck at an orbit angle in the v39 test
     if (lastData) setView(curView, lastData.room);
+    // v39.3: draw the restored view right now, instead of trusting the next loop
+    // frame to do it (in the v39.2 test the restored view never appeared on screen)
+    try { renderer.render(scene, camera); } catch (e2) {}
   }
   function forceRender(){ try { resize(); rebuild(lastData || state.data, state.selectedId); controls.update(); renderer.render(scene, camera); void mount.offsetWidth; } catch (e) {} }
   function reframe(){ if (lastData) setView(curView, lastData.room); }
