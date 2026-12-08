@@ -4774,10 +4774,10 @@ var GL3D = (function(){
     catch (e){ return false; }
     var chunks = [];
     rec.ondataavailable = function(ev){ if (ev.data && ev.data.size) chunks.push(ev.data); };
-    var savedCam = { pos: camera.position.clone(), tgt: controls.target.clone(), doorsOpen: state.doorsOpen };
+    rec.onerror = function(){ setStatus("تسجيل الفيديو فشل في المتصفح ده — جرّب كروم تاني", "err"); };
+    var savedCam = { pos: camera.position.clone(), tgt: controls.target.clone() };
     var savedFront = lastData ? !!lastData.showFrontWall : false;
     if (lastData) lastData.showFrontWall = false; // hide the front wall so the orbit sees the kitchen from all sides
-    state.doorsOpen = true; // open doors for the video, like the 4K export
     videoRec = { rec: rec, chunks: chunks, mime: mime, savedCam: savedCam, savedFront: savedFront, startT: performance.now(), dur: 12000, lastSec: -1 };
     rebuild(lastData || state.data, state.selectedId);
     controls.enabled = false;
@@ -4789,7 +4789,10 @@ var GL3D = (function(){
     var v = videoRec; videoRec = null;
     var btn = document.getElementById("btnVideo360");
     if (btn){ btn.textContent = "🎥 فيديو 360°"; btn.classList.remove("on"); }
+    setStatus("بيتحفظ فيديو 360°…", "");
     v.rec.onstop = function(){
+      var total = 0; v.chunks.forEach(function(c){ total += c.size; });
+      if (!total){ setStatus("التسجيل خلص بس مفيش بيانات اتسجلت — جرّب تاني", "err"); return; }
       var type = v.mime || v.rec.mimeType || "video/webm";
       var ext = type.indexOf("mp4") >= 0 ? "mp4" : "webm";
       var blob = new Blob(v.chunks, { type: type });
@@ -4804,7 +4807,6 @@ var GL3D = (function(){
     camera.position.copy(v.savedCam.pos);
     controls.target.copy(v.savedCam.tgt);
     controls.enabled = true;
-    state.doorsOpen = v.savedCam.doorsOpen;
     if (lastData) lastData.showFrontWall = v.savedFront;
     rebuild(lastData || state.data, state.selectedId);
     controls.update();
@@ -5075,7 +5077,7 @@ function wire(){
     if (window.GL3D && GL3D.isRecording360 && GL3D.isRecording360()){ GL3D.stopVideo360(); return; }
     if (window.GL3D && GL3D.startVideo360 && GL3D.startVideo360()){
       var b = $("btnVideo360"); b.textContent = "⏹ إيقاف التسجيل (12 ث)"; b.classList.add("on");
-      setStatus("بيسجّل فيديو 360°… الكاميرا بتلف حوالين المطبخ 12 ثانية — الضلف بتتفتح والحيطة الأمامية مخفية أثناء التسجيل عشان المطبخ يبان من كل الجهات", "");
+      setStatus("بيسجّل فيديو 360°… الكاميرا بتلف حوالين المطبخ 12 ثانية — الحيطة الأمامية مخفية أثناء التسجيل عشان المطبخ يبان من كل الجهات", "");
     } else {
       setStatus("المتصفح ده مش بيدعم تسجيل الفيديو — جرّب كروم على أندرويد أو على الكمبيوتر", "err");
     }
