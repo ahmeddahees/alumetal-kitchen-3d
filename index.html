@@ -177,6 +177,9 @@ main{padding-bottom:40px}
       <select id="projSelect" class="proj" aria-label="فتح مشروع محفوظ على هذا الجهاز"></select>
       <button type="button" class="btn" id="btnNew">جديد</button>
       <button type="button" class="btn primary" id="btnSave">حفظ المشروع</button>
+      <button type="button" class="btn" id="btnExportFile" title="يحفظ المشروع كملف على جهازك تقدر تبعته واتساب لأي حد يفتحه من المصمم ويكمل عليه">⬇ تصدير ملف</button>
+      <button type="button" class="btn" id="btnImportFile" title="يفتح ملف مشروع مبعوت لك من المصمم">⬆ استيراد ملف</button>
+      <input type="file" id="fileImport" accept=".json,application/json" class="hidden">
       <span id="projExtra" class="hidden" style="display:contents">
         <button type="button" class="btn" id="btnDup">نسخ</button>
         <button type="button" class="btn danger-o" id="btnDel">حذف</button>
@@ -2629,6 +2632,51 @@ function saveProject(){
   saveDraft();
   renderProjectBar();
 }
+// ---------------- project as a file: export to send, import to continue on another device ----------------
+function projectFileName(){
+  var base = (state.projectName || "مشروع-مطبخ").trim().replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, "-");
+  return base + ".alm3d.json";
+}
+function exportProjectFile(){
+  var payload = { app: "alumetal-kitchen-3d", format: 1, exportedAt: new Date().toISOString(),
+    name: state.projectName || "مشروع مطبخ", clientName: state.clientName || "",
+    data: state.data, prices: state.prices };
+  var json = JSON.stringify(payload);
+  var fname = projectFileName();
+  // On phones, offer the share sheet first (WhatsApp etc.); fall back to a plain download
+  try {
+    var file = new File([json], fname, { type: "application/json" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })){
+      navigator.share({ files: [file], title: "مشروع مطبخ ألوميتال",
+        text: "مشروع مطبخ من مصمم الألوميتال 3D — افتحه من المصمم بزر «استيراد ملف»." }).then(function(){
+        setStatus("اتشارك الملف — اللي يستلمه يفتحه من المصمم بزر «استيراد ملف»", "ok");
+      }).catch(function(e){ if (e && e.name === "AbortError") return; downloadFile(fname, json, "application/json"); setStatus("اتحفظ الملف «" + fname + "» على جهازك — ابعته لأي حد يفتحه من المصمم", "ok"); });
+      return;
+    }
+  } catch (e) { /* fall through to download */ }
+  downloadFile(fname, json, "application/json");
+  setStatus("اتحفظ الملف «" + fname + "» على جهازك — ابعته لأي حد يفتحه من المصمم", "ok");
+}
+function importProjectFile(file){
+  var rd = new FileReader();
+  rd.onload = function(){
+    var obj;
+    try { obj = JSON.parse(rd.result); } catch (e){ setStatus("الملف ده مش ملف مشروع سليم", "err"); return; }
+    if (!obj || !obj.data || !Array.isArray(obj.data.units)){ setStatus("الملف ده مش ملف مشروع من المصمم", "err"); return; }
+    if (obj.prices && typeof obj.prices === "object"){
+      state.prices = Object.assign({}, DEFAULT_PRICES, obj.prices);
+      lsSet(LS_PRICES, state.prices);
+    }
+    var list = loadProjects();
+    var id = "p" + Date.now().toString(36);
+    list.unshift({ id: id, name: obj.name || "مشروع مستورد", clientName: obj.clientName || "", data: obj.data, updatedAt: Date.now() });
+    if (!storeProjects(list)){ setStatus("اتفتح المشروع بس ما اتحفظش على الجهاز (مساحة التخزين ممتلئة؟)", "err"); }
+    loadProjectById(id);
+    setStatus("اتفتح المشروع «" + (obj.name || "مشروع مستورد") + "» من الملف واتحفظ عندك" + (obj.prices ? " — واتطبقت أسعار الملف" : ""), "ok");
+  };
+  rd.onerror = function(){ setStatus("ما قدرتش أقرا الملف", "err"); };
+  rd.readAsText(file);
+}
 
 // ---------------- render: static-ish sections ----------------
 function renderApplianceList(){
@@ -4360,6 +4408,13 @@ function wire(){
   });
   $("btnNew").addEventListener("click", newProject);
   $("btnSave").addEventListener("click", saveProject);
+  $("btnExportFile").addEventListener("click", exportProjectFile);
+  $("btnImportFile").addEventListener("click", function(){ $("fileImport").click(); });
+  $("fileImport").addEventListener("change", function(){
+    var f = $("fileImport").files && $("fileImport").files[0];
+    $("fileImport").value = "";
+    if (f) importProjectFile(f);
+  });
   $("btnDup").addEventListener("click", function(){
     if (!state.projectId) return;
     var list = loadProjects();
