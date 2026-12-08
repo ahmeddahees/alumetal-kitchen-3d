@@ -2631,6 +2631,21 @@ function saveProject(){
 }
 
 // ---------------- render: static-ish sections ----------------
+function renderApplianceList(){
+  var al = $("applianceList"); if (!al) return; al.innerHTML = "";
+  getAppliances(state.data).forEach(function(a){
+    var t = applianceType(a.type);
+    var li = document.createElement("li");
+    var b = document.createElement("button"); b.type = "button";
+    b.innerHTML = "<span class='u-name'>" + esc(t.name) + "</span><span class='u-meta tabnums'>" + wallName(a.wall) + " — " + cm(a.offset) + " سم — فراغ " + esc(t.cutout || "") + "</span>" + (t.note ? "<span class='u-meta'>" + esc(t.note) + "</span>" : "");
+    b.addEventListener("click", function(){ state.activeWall = a.wall; afterChange(false); });
+    li.appendChild(b);
+    var del = document.createElement("button"); del.type = "button"; del.className = "btn sm danger-o"; del.textContent = "✕ حذف";
+    del.addEventListener("click", function(){ removeAppliance(a.id); });
+    li.appendChild(del); al.appendChild(li);
+  });
+  if (getAppliances(state.data).length === 0){ var em = document.createElement("li"); em.className = "dim"; em.textContent = "لسه مفيش أجهزة — اختار جهاز من المكتبة."; al.appendChild(em); }
+}
 function buildStaticSections(){
   // room presets
   var rp = $("roomPresets"); rp.innerHTML = "";
@@ -2672,25 +2687,12 @@ function buildStaticSections(){
   var ag = $("applianceGrid"); if (ag){ ag.innerHTML = "";
     APPLIANCES.forEach(function(t){
       var b = document.createElement("button"); b.type = "button"; b.className = "cat-btn";
-      b.innerHTML = "<span><b>" + esc(t.name) + "</b><br><span class='tabnums'>" + cm(t.w) + "×" + cm(t.h) + " سم — " + (t.place === "floor" ? "أرضي" : t.place === "counter" ? "على السطح" : "على الحيطة") + "</span></span>";
+      b.innerHTML = "<span><b>" + esc(t.name) + "</b><br><span class='tabnums'>" + cm(t.w) + "×" + cm(t.h) + " سم — " + (t.place === "floor" ? "أرضي" : t.place === "counter" ? "على السطح" : "على الحيطة") + "</span>" + (t.cutout ? "<br><span class='u-meta'>فراغ " + esc(t.cutout) + "</span>" : "") + "</span>";
       b.addEventListener("click", function(){ addAppliance(t.id); });
       ag.appendChild(b);
     });
   }
-  var al = $("applianceList"); if (al){ al.innerHTML = "";
-    getAppliances(state.data).forEach(function(a){
-      var t = applianceType(a.type);
-      var li = document.createElement("li");
-      var b = document.createElement("button"); b.type = "button";
-      b.innerHTML = "<span class='u-name'>" + esc(t.name) + "</span><span class='u-meta tabnums'>" + wallName(a.wall) + " — " + cm(a.offset) + " سم — فراغ " + esc(t.cutout || "") + "</span>" + (t.note ? "<span class='u-meta'>" + esc(t.note) + "</span>" : "");
-      b.addEventListener("click", function(){ state.activeWall = a.wall; afterChange(false); });
-      li.appendChild(b);
-      var del = document.createElement("button"); del.type = "button"; del.className = "btn sm danger-o"; del.textContent = "✕ حذف";
-      del.addEventListener("click", function(){ removeAppliance(a.id); });
-      li.appendChild(del); al.appendChild(li);
-    });
-    if (getAppliances(state.data).length === 0){ var em = document.createElement("li"); em.className = "dim"; em.textContent = "لسه مفيش أجهزة — اختار جهاز من المكتبة."; al.appendChild(em); }
-  }
+  renderApplianceList();
   // custom dims + steppers
   var cd = $("cuDims"); cd.innerHTML = "";
   cd.appendChild(cmField({ label:"العرض (سم)", getMm:function(){ return custom.w; }, minMm:150, maxMm:3000, stepCm:1, onCommitMm:function(v){ custom.w = v; runSyncers(); } }));
@@ -2758,6 +2760,7 @@ function rebuildSyncersRoom(rf){
 // ---------------- render: design tab dynamics ----------------
 function renderDesign(){
   var data = state.data;
+  renderApplianceList();
   // presets pressed state
   var chips = $("roomPresets").children;
   for (var i=0;i<chips.length;i++){
@@ -3604,13 +3607,17 @@ var GL3D = (function(){
       box(W, panel, D, sheetMat, 0, y0 + panel / 2, 0);
       box(W, bodyH, panel, sheetMat, 0, yc, -D / 2 + panel / 2);
     }
+    var frontZ = D / 2;
     if (isWall || isTop){
       var led = new THREE.Mesh(new THREE.BoxGeometry(W - 0.06, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
       led.position.set(0, y0 - 0.015, frontZ - 0.01); grp.add(led);
     }
     if (isBase && data.toeKickLed){
       var tk = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
-      tk.position.set(0, 0.012, frontZ - 0.09); grp.add(tk);
+      // sit just proud of the plinth front face (recessed under the body); on the body face when there are no legs
+      var _rec = ((data.plinthRecess || 75) / 1000);
+      var _tkz = (data.legStyle || "adjustable") === "none" ? frontZ + 0.011 : (Math.max(0.1, D - 2 * _rec) / 2) + 0.011;
+      tk.position.set(0, 0.012, _tkz); grp.add(tk);
     }
     var post = 0.028;
     [-1, 1].forEach(function(sx){ [-1, 1].forEach(function(sz){
@@ -3623,7 +3630,6 @@ var GL3D = (function(){
         box(W - 0.05, 0.014, D - 0.05, sheetMat, 0, y0 + (bodyH * i) / (u.shelves + 1), 0, false);
       }
     }
-    var frontZ = D / 2;
     var hasDrawers = u.drawers > 0;
     var drawerZoneH = hasDrawers && u.doors > 0 ? Math.min(0.17, bodyH * 0.25) : 0;
     var doorZoneH = bodyH - drawerZoneH - 0.02;
@@ -3651,8 +3657,8 @@ var GL3D = (function(){
         var lb = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, barLen, 10), chromeMat);
         if (!isDoor) lb.rotation.z = Math.PI / 2;
         lb.position.set(x, y, z); lb.castShadow = true; parent.add(lb);
-        var wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, barLen * 0.6, 10),
-          new THREE.MeshStandardMaterial({ color: "#7a4a2b", roughness: 0.8 }));
+        var wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, barLen * 0.7, 10),
+          new THREE.MeshStandardMaterial({ color: "#b07a45", roughness: 0.8 }));
         if (!isDoor) wrap.rotation.z = Math.PI / 2;
         wrap.position.set(x, y, z); wrap.castShadow = true; parent.add(wrap);
         return;
