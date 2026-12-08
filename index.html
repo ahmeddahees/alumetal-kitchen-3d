@@ -354,6 +354,7 @@ main{padding-bottom:40px}
           <button type="button" class="btn sm danger-o" id="edDel">حذف</button>
         </div>
       </div>
+      <p class="tiny dim" style="margin-top:8px">تلميح: دوس على ضلفة أو درج معيّن في الـ3D مرة تانية عشان يفتح لوحده — الضغطة الأولى بتحدد الوحدة، والتانية بتفتح الضلفة اللي دوست عليها.</p>
       <div class="grid2" style="margin-top:12px">
         <label class="flabel"><span>اسم الوحدة</span>
           <input type="text" id="edName" maxlength="60">
@@ -3527,7 +3528,14 @@ var GL3D = (function(){
 
   var unitsGroup = new THREE.Group();
   scene.add(unitsGroup);
-  var doors = [], drawers = [], openAmount = 0, selectedHelper = null;
+  var doors = [], drawers = [], selectedHelper = null;
+  // v37: each door/drawer has its own open target — the global "فتح الضلف" switch opens all,
+  // and tapping one door/drawer of the selected unit toggles just that part (u.openParts: "d0","w1",...)
+  function partOpenTarget(unitId, kind, idx){
+    if (state.doorsOpen) return 1;
+    var u = findUnit(unitId);
+    return (u && u.openParts && u.openParts[(kind === "door" ? "d" : "w") + idx]) ? 1 : 0;
+  }
   var dragMode = false, drag = null, lastData = null;
   var texCache = { url: null, tex: null, loading: false };
   var wallTexCache = { url: null, tex: null, loading: false };
@@ -3993,7 +4001,7 @@ var GL3D = (function(){
       h.castShadow = true;
       parent.add(h);
     }
-    function makeDoor(doorW, doorH, cx, cy, hingeSide, glazed){
+    function makeDoor(doorW, doorH, cx, cy, hingeSide, glazed, idx){
       var flap = unitFlap(u);
       var pivot = new THREE.Group();
       if (flap){ pivot.position.set(cx, cy + doorH / 2, frontZ + 0.012); }
@@ -4023,9 +4031,10 @@ var GL3D = (function(){
       // flap (lift-up) door: handle centered at the bottom edge, horizontal like a drawer pull
       var hx = flap ? 0 : hingeSide * -(doorW / 2 - 0.07);
       makeHandle(inner, hx, handleY, 0.03, barLen, !flap);
+      pivot.userData.part = { unitId: u.id, kind: "door", idx: idx };
       grp.add(pivot);
       // dir is chosen so the door swings OUT of the unit, toward the room.
-      doors.push({ group: pivot, dir: hingeSide === -1 ? -1 : 1, flap: flap });
+      doors.push({ group: pivot, dir: hingeSide === -1 ? -1 : 1, flap: flap, unitId: u.id, idx: idx, amt: partOpenTarget(u.id, "door", idx) });
     }
     if (u.doors > 0 && doorZoneH > 0.1){
       var doorW = (W - 0.03) / u.doors;
@@ -4033,7 +4042,7 @@ var GL3D = (function(){
         var cx = -W / 2 + 0.015 + doorW * (di + 0.5);
         var hingeSide = u.doors === 1 ? -1 : di < u.doors / 2 ? -1 : 1;
         var glazed = u.doorStyle === "glass" ? true : u.doorStyle === "mixed" ? di % 2 === 0 : false;
-        makeDoor(doorW - 0.006, doorZoneH, cx, doorZoneY, hingeSide, glazed);
+        makeDoor(doorW - 0.006, doorZoneH, cx, doorZoneY, hingeSide, glazed, di);
       }
     }
     if (hasDrawers){
@@ -4044,6 +4053,7 @@ var GL3D = (function(){
         var cy2 = zoneTop - each * (dri + 0.5);
         var dg = new THREE.Group();
         dg.position.z = frontZ + 0.012;
+        dg.userData.part = { unitId: u.id, kind: "drawer", idx: dri };
         grp.add(dg);
         var front = new THREE.Mesh(new THREE.BoxGeometry(W - 0.03, each - 0.008, 0.018), sheetMat);
         front.position.set(0, cy2, 0);
@@ -4060,7 +4070,7 @@ var GL3D = (function(){
         } else {
           makeHandle(dg, 0, cy2 + each / 2 - 0.055, 0.023, dw, false);
         }
-        drawers.push({ group: dg, baseZ: frontZ + 0.012 });
+        drawers.push({ group: dg, baseZ: frontZ + 0.012, unitId: u.id, idx: dri, amt: partOpenTarget(u.id, "drawer", dri) });
       }
     }
     if (isBase && !hasStove) box(W + 0.012, 0.028, D + 0.02, topMat, 0, H + 0.014, 0.006);
@@ -4480,6 +4490,38 @@ var GL3D = (function(){
     }
     return null;
   }
+  function pickPart(e){
+    // v37: the first door/drawer panel hit by the ray, walking up to the pivot/group that carries it
+    var rect = renderer.domElement.getBoundingClientRect();
+    var ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    var hits = raycaster.intersectObjects(unitsGroup.children, true);
+    for (var i = 0; i < hits.length; i++){
+      var obj = hits[i].object;
+      while (obj){
+        if (obj.userData && obj.userData.part) return obj.userData.part;
+        obj = obj.parent;
+      }
+    }
+    return null;
+  }
+  function togglePart(part){
+    // v37: open/close one door or drawer alone. If the global "فتح الضلف" switch has everything
+    // open, this closes just the tapped part and keeps the rest open.
+    var u = findUnit(part.unitId); if (!u) return;
+    u.openParts = u.openParts || {};
+    var key = (part.kind === "door" ? "d" : "w") + part.idx;
+    if (state.doorsOpen){
+      state.doorsOpen = false;
+      var bd = $("btnDoors"); if (bd){ bd.textContent = "فتح الضلف"; bd.setAttribute("aria-pressed", "false"); bd.classList.remove("on"); }
+      doors.forEach(function(d){ var uu = findUnit(d.unitId); if (!uu) return; uu.openParts = uu.openParts || {}; uu.openParts["d" + d.idx] = true; });
+      drawers.forEach(function(dr){ var uu2 = findUnit(dr.unitId); if (!uu2) return; uu2.openParts = uu2.openParts || {}; uu2.openParts["w" + dr.idx] = true; });
+      u.openParts[key] = false;
+    } else {
+      u.openParts[key] = !u.openParts[key];
+    }
+    saveDraft();
+  }
   function floorPoint(e){
     var rect = renderer.domElement.getBoundingClientRect();
     var ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
@@ -4539,7 +4581,9 @@ var GL3D = (function(){
       return;
     }
     if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
-    var id = pickUnit(e);
+    var part = pickPart(e);
+    var id = part ? part.unitId : pickUnit(e);
+    if (part && state.selectedId === id){ togglePart(part); return; } // second tap on the selected unit: open/close just that door/drawer
     state.selectedId = id;
     afterChange(false);
     if (window.GL3D) GL3D.rebuild(state.data, state.selectedId);
@@ -4566,15 +4610,13 @@ var GL3D = (function(){
           if (dchip){ dchip.classList.remove("hidden"); dchip.textContent = unitLabel(du) + " — مغناطيس ماسك في حيطة " + wallAr(dt.wall) + " — " + (Math.round(drag.offset) / 10) + " سم من بداية الحيطة"; }
         }
       }
-      var target = state.doorsOpen ? 1 : 0;
-      openAmount += (target - openAmount) * 0.12;
-      doors.forEach(function(d){ if (d.flap) d.group.rotation.x = -openAmount * 1.5; else d.group.rotation.y = openAmount * d.dir * 1.85; });
-      drawers.forEach(function(dr){ dr.group.position.z = dr.baseZ + openAmount * 0.3; });
+      doors.forEach(function(d){ var t = partOpenTarget(d.unitId, "door", d.idx); d.amt += (t - d.amt) * 0.12; if (d.flap) d.group.rotation.x = -d.amt * 1.5; else d.group.rotation.y = d.amt * d.dir * 1.85; });
+      drawers.forEach(function(dr){ var t2 = partOpenTarget(dr.unitId, "drawer", dr.idx); dr.amt += (t2 - dr.amt) * 0.12; dr.group.position.z = dr.baseZ + dr.amt * 0.3; });
       controls.update();
       renderer.render(scene, camera);
       window.__glDiag.frames++;
       if (!window.__glFirstFrame){ window.__glFirstFrame = true; var _gl = document.getElementById("glLoading"); if (_gl) _gl.classList.add("hidden"); }
-    } catch (e) { /* keep the loop alive on transient errors */ }
+    } catch (e) { try { window.__glDiag.loopErr = (e && e.message) || String(e); } catch (e2) {} }
   })();
   window.__glDiag = window.__glDiag || { frames: 0, timerFrames: 0, rebuilds: 0, rebuildErr: "", initErr: "", canvas: "", sceneChildren: 0 };
   // Fallback timer: renders even if requestAnimationFrame is throttled/paused
@@ -4595,12 +4637,12 @@ var GL3D = (function(){
     try {
       if (hiRes && lastData){
         saved = { w: mount.clientWidth, h: mount.clientHeight, aspect: camera.aspect,
-          bg: scene.background, doorsOpen: state.doorsOpen, openAmount: openAmount };
+          bg: scene.background, doorsOpen: state.doorsOpen };
         scene.background = new THREE.Color("#f2efe9");
         // keep the current camera view exactly as the user framed it (no forced perspective)
-        state.doorsOpen = true; openAmount = 1;
-        doors.forEach(function(d){ d.group.rotation.y = openAmount * d.dir * 1.85; });
-        drawers.forEach(function(dr){ dr.group.position.z = dr.baseZ + openAmount * 0.3; });
+        state.doorsOpen = true;
+        doors.forEach(function(d){ d.amt = 1; if (d.flap) d.group.rotation.x = -1.5; else d.group.rotation.y = d.dir * 1.85; });
+        drawers.forEach(function(dr){ dr.amt = 1; dr.group.position.z = dr.baseZ + 0.3; });
         renderer.setSize(3840, 2160, false);
         camera.aspect = 3840 / 2160; camera.updateProjectionMatrix();
       }
@@ -4609,7 +4651,7 @@ var GL3D = (function(){
       var a = document.createElement("a"); a.href = url; a.download = hiRes ? "kitchen-3d-4k.png" : "kitchen-3d.png";
       document.body.appendChild(a); a.click(); a.remove();
       if (saved){
-        state.doorsOpen = saved.doorsOpen; openAmount = saved.openAmount;
+        state.doorsOpen = saved.doorsOpen;
         scene.background = saved.bg;
         resize();
         renderer.render(scene, camera);
@@ -4619,7 +4661,7 @@ var GL3D = (function(){
       }
       return true;
     } catch (e) {
-      if (saved){ try { renderer.setSize(saved.w, saved.h, false); camera.aspect = saved.aspect; camera.updateProjectionMatrix(); scene.background = saved.bg; state.doorsOpen = saved.doorsOpen; openAmount = saved.openAmount; renderer.render(scene, camera); setTimeout(function(){ try { resize(); renderer.render(scene, camera); } catch (e2) {} }, 150); } catch (e2) {} }
+      if (saved){ try { renderer.setSize(saved.w, saved.h, false); camera.aspect = saved.aspect; camera.updateProjectionMatrix(); scene.background = saved.bg; state.doorsOpen = saved.doorsOpen; renderer.render(scene, camera); setTimeout(function(){ try { resize(); renderer.render(scene, camera); } catch (e2) {} }, 150); } catch (e2) {} }
       return false;
     }
   }
@@ -4932,7 +4974,7 @@ function wire(){
     };
     rd.readAsDataURL(f);
   });
-  $("btnClearTex").addEventListener("click", function(){ try { localStorage.removeItem("alu3d.github.texture.v1"); } catch(e){} $("texStatus").textContent = "اتمسح الملمس."; afterChange(); });
+  $("btnClearTex").addEventListener("click", function(){ try { localStorage.removeItem("alu3d.github.texture.v1"); } catch(e){} $("texUpload").value = ""; $("texStatus").textContent = "اتمسح الملمس."; afterChange(); });
   // wall colour + texture (v36)
   $("wallColorPick").addEventListener("input", function(){ state.data.wallColor = $("wallColorPick").value; afterChange(false); if (window.GL3D) GL3D.rebuild(state.data, state.selectedId); });
   $("wallTexUpload").addEventListener("change", function(){
@@ -4952,7 +4994,7 @@ function wire(){
     };
     rd.readAsDataURL(f);
   });
-  $("btnClearWallTex").addEventListener("click", function(){ try { localStorage.removeItem("alu3d.github.wallTexture.v1"); } catch(e){} $("wallTexStatus").textContent = "اتمسح ملمس الحوائط."; afterChange(); });
+  $("btnClearWallTex").addEventListener("click", function(){ try { localStorage.removeItem("alu3d.github.wallTexture.v1"); } catch(e){} $("wallTexUpload").value = ""; $("wallTexStatus").textContent = "اتمسح ملمس الحوائط."; afterChange(); });
   $("edPrev").addEventListener("click", function(){ var u = selectedUnit(); if (u) swapWithNeighbor(u, -1); });
   $("edNext").addEventListener("click", function(){ var u = selectedUnit(); if (u) swapWithNeighbor(u, 1); });
   $("edDup").addEventListener("click", function(){ var u = selectedUnit(); if (u) duplicateUnit(u); });
@@ -4991,6 +5033,7 @@ function wire(){
 
 // ---------------- init ----------------
 (function init(){
+  window.addEventListener("error", function(ev){ try { window.__glDiag.lastErr = (ev && ev.message) || String(ev); } catch (e2) {} });
   function initStep(name, fn){ try { fn(); window.__glDiag.initStep = name + ":ok"; } catch (e) { try { window.__glDiag.initStep = name + ":ERR " + (e && e.message); window.__glDiag.initErr = name + ":" + (e && e.message); } catch (e2) {} } }
   initStep("buildStaticSections", buildStaticSections);
   initStep("wire", wire);
