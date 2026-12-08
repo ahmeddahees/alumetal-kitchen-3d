@@ -1767,7 +1767,7 @@ var COUNTERTOPS = [
   { id:"marble-white", name:"رخام أبيض", hex:"#e9e7e2", metalness:0.05, roughness:0.2 },
   { id:"corian-beige", name:"كوريان بيج", hex:"#d9cbb2", metalness:0.05, roughness:0.4 },
   { id:"alu-top", name:"سطح ألوميتال", hex:"#c7cdd6", metalness:0.9, roughness:0.3 },
-  { id:"marble-gray", name:"رخام رمادي", hex:"#8a8d90", metalness:0.05, roughness:0.2 },
+  { id:"marble-gray", name:"رخام رمادي", hex:"#6a6e72", metalness:0.05, roughness:0.2 }, // v34: was #8a8d90, read pale whitish-grey
   { id:"wood-top", name:"سطح خشابي", hex:"#a67c52", metalness:0.05, roughness:0.5 }
 ];
 function swatch(list, id){ for (var i=0;i<list.length;i++) if (list[i].id===id) return list[i]; return list[0]; }
@@ -3408,7 +3408,7 @@ var GL3D = (function(){
       envPanel(0xf3ead9, 0.8, 7, 2, 0, 0, -Math.PI / 2);    // warm right wall (v31: was 1.6)
       envPanel(0xdfe8ee, 0.6, -7, 2, 0, 0, Math.PI / 2);    // cool left wall (v31: was 1.4)
       envPanel(0x8a7f70, 0.18, 0, -2, 0, -Math.PI / 2, 0);   // floor (v32: darker still — chrome needs dark areas to reflect)
-      envPanel(0x1a1a1a, 1, 0, 2, 7, 0, 0);                 // dark front wall, behind the camera
+      envPanel(0x6b655a, 1, 0, 2, 7, 0, 0);                 // front wall behind the camera (v34: was near-black — chrome facing the camera reflected it and read flat dark grey)
       envPanel(0xffffff, 3, -3.5, 2.5, 7, 0, 0, 2.5, 5);    // bright window strip on the front-left
       var pmrem = new THREE.PMREMGenerator(renderer);
       scene.environment = pmrem.fromScene(envScene, 0.04).texture;
@@ -3541,10 +3541,10 @@ var GL3D = (function(){
     g.fillStyle = "#eceae6"; g.fillRect(0, 0, 512, 512);
     var rnd = 1234567;
     function fr(){ rnd = (rnd * 1103515245 + 12345) % 2147483648; return rnd / 2147483648; }
-    for (var i = 0; i < 22; i++){
+    for (var i = 0; i < 12; i++){
       var x = fr() * 512, y = fr() * 512;
-      g.strokeStyle = "rgba(105,110,118," + (0.24 + fr() * 0.26) + ")";
-      g.lineWidth = 1.5 + fr() * 4;
+      g.strokeStyle = "rgba(95,100,108," + (0.35 + fr() * 0.25) + ")";
+      g.lineWidth = 5 + fr() * 7;
       g.beginPath(); g.moveTo(x, y);
       for (var s2 = 0; s2 < 5; s2++){
         x += (fr() - 0.5) * 220; y += (fr() - 0.5) * 220;
@@ -3557,10 +3557,10 @@ var GL3D = (function(){
       g.fillRect(fr() * 512, fr() * 512, 1.5, 1.5);
     }
     // a few darker accent veins so the pattern reads at a glance, not only under a magnifier
-    for (var k = 0; k < 5; k++){
+    for (var k = 0; k < 4; k++){
       var ax = fr() * 512, ay = fr() * 512;
-      g.strokeStyle = "rgba(85,90,98,0.45)";
-      g.lineWidth = 3 + fr() * 2;
+      g.strokeStyle = "rgba(80,85,93,0.55)";
+      g.lineWidth = 10 + fr() * 6;
       g.beginPath(); g.moveTo(ax, ay);
       for (var s3 = 0; s3 < 4; s3++){
         ax += (fr() - 0.5) * 260; ay += (fr() - 0.5) * 260;
@@ -3587,6 +3587,22 @@ var GL3D = (function(){
     g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
     var t = new THREE.CanvasTexture(cv);
     _aoTex = t;
+    return t;
+  }
+  var _aoLineTex = null;
+  function aoLineTexture(){
+    // vertical linear gradient: dark in the middle band, transparent at both edges.
+    // A long shadow LINE (unlike the radial blob, it stays uniform along its length).
+    if (_aoLineTex) return _aoLineTex;
+    var cv = document.createElement("canvas"); cv.width = 64; cv.height = 256;
+    var g = cv.getContext("2d");
+    var grd = g.createLinearGradient(0, 0, 0, 256);
+    grd.addColorStop(0, "rgba(0,0,0,0)");
+    grd.addColorStop(0.5, "rgba(0,0,0,0.5)");
+    grd.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 256);
+    var t = new THREE.CanvasTexture(cv);
+    _aoLineTex = t;
     return t;
   }
   function mat(hex, metalness, roughness){
@@ -3672,8 +3688,8 @@ var GL3D = (function(){
     var darkMat = mat("#26282c", 0.4, 0.5);
     var chromeMat = mat("#e6ebf0", 0.8, 0.25); // v30: a real envmap exists now, so true chrome reads bright (metalness 1 with no envmap renders near-black)
     chromeMat.envMapIntensity = 1.2; // v33: let the dark front wall + bright window strip actually show on the chrome
-    var glassMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color("#9fc3d2"), metalness: 0, roughness: 0.08,
-      transparent: true, opacity: 0.38, depthWrite: false, envMapIntensity: 1.5 }); // v32: 0.32 was still too pale to read as glass
+    var glassMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color("#7fb0c4"), metalness: 0, roughness: 0.08,
+      transparent: true, opacity: 0.52, depthWrite: false, envMapIntensity: 2.2, clearcoat: 1, clearcoatRoughness: 0.12 }); // v34: darker tint + clearcoat so it reads as glass, not open shelves: 0.32 was still too pale to read as glass
     var W = u.width * S, H = u.height * S, D = u.depth * S;
     var isBase = kind === "base", isWall = kind === "wall", isTop = kind === "top";
     var legH = isBase ? ((data.legStyle || "adjustable") === "none" ? 0 : ((data.legHeight || 100) / 1000)) : 0;
@@ -3787,6 +3803,13 @@ var GL3D = (function(){
       for (var i = 1; i <= u.shelves; i++){
         box(W - 0.05, 0.014, D - 0.05, sheetMat, 0, y0 + (bodyH * i) / (u.shelves + 1), 0, false);
       }
+    }
+    // v34: warm lit interior behind glass doors, like the reference photo's glowing glass cabinets
+    if ((isWall || isTop) && (u.doorStyle === "glass" || u.doorStyle === "mixed")){
+      var glow = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.06, bodyH - 0.06),
+        new THREE.MeshBasicMaterial({ color: 0xffc98a }));
+      glow.position.set(0, yc, -D / 2 + 0.02);
+      grp.add(glow);
     }
     var hasDrawers = u.drawers > 0;
     var drawerZoneH = hasDrawers && u.doors > 0 ? Math.min(0.17, bodyH * 0.25) : 0;
@@ -4129,7 +4152,8 @@ var GL3D = (function(){
     roomLabel.visible = (curView !== "front");
     room.add(roomLabel);
     var wallMat = new THREE.MeshStandardMaterial({ color: "#cfc6b4", roughness: 0.95 }); // v33: warmer/darker than the white cabinets
-    var backWall = new THREE.Mesh(new THREE.PlaneGeometry(RW, RH), wallMat);
+    var wallMatBack = new THREE.MeshStandardMaterial({ color: "#c2b7a0", roughness: 0.95 }); // v34: the hero wall, a touch darker/warmer — the key light hits it head-on and washes it white
+    var backWall = new THREE.Mesh(new THREE.PlaneGeometry(RW, RH), wallMatBack);
     backWall.position.set(RW / 2, RH / 2, 0); backWall.receiveShadow = true; room.add(backWall);
     var leftWall = new THREE.Mesh(new THREE.PlaneGeometry(RD, RH), wallMat);
     leftWall.rotation.y = Math.PI / 2; leftWall.position.set(0, RH / 2, RD / 2); leftWall.receiveShadow = true; room.add(leftWall);
@@ -4143,6 +4167,27 @@ var GL3D = (function(){
       new THREE.MeshStandardMaterial({ color: backsplashHex(data.backsplashMat), roughness: 0.75, metalness: 0.05 })); // v32: matte stone/ceramic like the reference photo
     splash.position.set(RW / 2, _wt + _bh / 2, 0.004);
     room.add(splash);
+    // countertop-to-wall junction (v34): ONE continuous thin soft line per wall, spanning the
+    // whole base run — the v33 per-unit ovals read as dirt smudges on the backsplash
+    (function(){
+      var runs = { back: [1e9, -1e9], left: [1e9, -1e9], right: [1e9, -1e9] };
+      (data.units || []).forEach(function(u){
+        if (!u || /diag/.test(u.type || "") || unitKind(u) !== "base") return;
+        var r = runs[u.wall] || runs.back;
+        r[0] = Math.min(r[0], u.offset); r[1] = Math.max(r[1], u.offset + u.width);
+      });
+      ["back", "left", "right"].forEach(function(wall){
+        var r = runs[wall];
+        if (r[1] <= r[0]) return;
+        var w = (r[1] - r[0]) * S, c = ((r[0] + r[1]) / 2) * S;
+        var m = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.14),
+          new THREE.MeshBasicMaterial({ map: aoLineTexture(), transparent: true, depthWrite: false, opacity: 0.5 }));
+        if (wall === "back"){ m.position.set(c, _wt, 0.007); }
+        else if (wall === "left"){ m.rotation.y = Math.PI / 2; m.position.set(0.007, _wt, c); }
+        else { m.rotation.y = -Math.PI / 2; m.position.set(RW - 0.007, _wt, RD - c); }
+        room.add(m);
+      });
+    })();
     // fake ambient occlusion (v33): soft dark gradients where units meet the floor and
     // the wall. The real-time renderer has no AO, so white surfaces merge without these.
     // Diagonal corner units are skipped — their footprint is not a rectangle on the wall.
@@ -4171,7 +4216,6 @@ var GL3D = (function(){
       }
       if (kind === "base" || kind === "tall"){
         floorStrip();
-        if (kind === "base") wallStrip(W, 0.22, (unitY(u) + u.height + 28) * S); // countertop-to-wall junction
       } else if (kind === "wall" || kind === "top"){
         wallStrip(W, 0.3, unitY(u) * S); // just under the unit's bottom edge
       }
