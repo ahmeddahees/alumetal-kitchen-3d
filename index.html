@@ -2644,17 +2644,23 @@ function exportProjectFile(){
     data: state.data, prices: state.prices };
   var json = JSON.stringify(payload);
   var fname = projectFileName();
-  // On phones, offer the share sheet first (WhatsApp etc.); fall back to a plain download
-  try {
-    var file = new File([json], fname, { type: "application/json" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })){
-      navigator.share({ files: [file], title: "مشروع مطبخ ألوميتال",
-        text: "مشروع مطبخ من مصمم الألوميتال 3D — افتحه من المصمم بزر «استيراد ملف»." }).then(function(){
-        setStatus("اتشارك الملف — اللي يستلمه يفتحه من المصمم بزر «استيراد ملف»", "ok");
-      }).catch(function(e){ if (e && e.name === "AbortError") return; downloadFile(fname, json, "application/json"); setStatus("اتحفظ الملف «" + fname + "» على جهازك — ابعته لأي حد يفتحه من المصمم", "ok"); });
-      return;
-    }
-  } catch (e) { /* fall through to download */ }
+  // v30.2: offer the share sheet (WhatsApp etc.) only on phones. On desktop/headless
+  // browsers navigator.share() can abort instantly with no user action, and the old
+  // AbortError branch then did nothing at all — no share, no download, no message.
+  // Phones get the share sheet; everything else downloads the file directly.
+  var isPhone = /Android|iPhone|iPad/i.test(navigator.userAgent || "");
+  if (isPhone){
+    try {
+      var file = new File([json], fname, { type: "application/json" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })){
+        navigator.share({ files: [file], title: "مشروع مطبخ ألوميتال",
+          text: "مشروع مطبخ من مصمم الألوميتال 3D — افتحه من المصمم بزر «استيراد ملف»." }).then(function(){
+          setStatus("اتشارك الملف — اللي يستلمه يفتحه من المصمم بزر «استيراد ملف»", "ok");
+        }).catch(function(e){ if (e && e.name === "AbortError") return; downloadFile(fname, json, "application/json"); setStatus("اتحفظ الملف «" + fname + "» على جهازك — ابعته لأي حد يفتحه من المصمم", "ok"); });
+        return;
+      }
+    } catch (e) { /* fall through to download */ }
+  }
   downloadFile(fname, json, "application/json");
   setStatus("اتحفظ الملف «" + fname + "» على جهازك — ابعته لأي حد يفتحه من المصمم", "ok");
 }
