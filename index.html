@@ -98,6 +98,10 @@ input[type="checkbox"]{width:20px;height:20px;min-height:20px;accent-color:var(-
 .fp-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border);flex:none}
 .fp-body{flex:1;overflow-y:auto;padding:12px;min-height:0}
 .fp-body .card{border:0;box-shadow:none;padding:0;margin:0;background:transparent}
+.fp-body .cat-grid{grid-template-columns:1fr 1fr !important}
+@media (max-width:700px){
+  .fp-body .cat-grid{grid-template-columns:1fr !important}
+}
 @media (max-width:700px){
   .float-panel{top:auto;left:10px;right:10px;bottom:10px;width:auto;height:62%}
 }
@@ -252,6 +256,12 @@ main{padding-bottom:40px}
       <h3 class="dim" style="margin-top:16px">الحائط اللي بتضيف عليه</h3>
       <div class="seg" id="wallSeg" role="group" aria-label="اختيار الحائط"></div>
       <p class="tiny dim" id="wallMeter" style="margin-top:8px;line-height:1.9"></p>
+      <h3 class="dim" style="margin-top:16px">لون الحوائط وملمسها</h3>
+      <div class="swatch-row" id="wallSwatches" data-mat="wallColor" style="margin-top:8px"></div>
+      <label class="flabel" style="margin-top:10px"><span>لون مخصص</span><input type="color" id="wallColorPick" value="#cfc6b4"></label>
+      <label class="flabel" style="margin-top:12px"><span>صورة ملمس للحوائط (JPG/PNG)</span><input type="file" id="wallTexUpload" accept="image/*"></label>
+      <div class="btnrow" style="margin-top:8px"><button type="button" class="btn" id="btnClearWallTex">مسح ملمس الحوائط</button></div>
+      <p class="tiny dim" id="wallTexStatus" style="margin-top:6px">الملمس بيغلب اللون، وبيتخزن على جهازك بس ومش بيتنقل مع ملف المشروع — أما اللون فبيتحفظ مع المشروع وبيتنقل معاه.</p>
     </div>
 
     <!-- columns -->
@@ -422,7 +432,7 @@ main{padding-bottom:40px}
     </div>
 
     <!-- appliances -->
-    <div class="card">
+    <div class="card" id="appCard">
       <h2>مكتبة الأجهزة</h2>
       <p class="small dim" style="margin-top:2px">الأجهزة بتتحط على الحيطة النشطة بعد آخر وحدة في مستواها (أرضي / على سطح العمل / على الحيطة)، وبتبان في الـ 3D والمخطط 2D. سعرها بيتضاف لعرض السعر لو حطيت سعر في قائمة الأسعار.</p>
       <div class="cat-grid" id="applianceGrid" style="margin-top:8px"></div>
@@ -1754,6 +1764,16 @@ function unitWashing(u){ return u.washing != null ? !!u.washing : !!unitType(u.t
 function getNotch(u){ var n = u.notch || {}; return { w: Math.max(0, n.w || 0), d: Math.max(0, n.d || 0), side: n.side === "right" ? "right" : "left" }; }
 function getFixed(u){ var f = u.fixed || {}; return { w: Math.max(0, f.w || 0), side: f.side === "left" ? "left" : "right" }; }
 
+var WALL_COLORS = [
+  { id:"#cfc6b4", name:"بيج دافئ", hex:"#cfc6b4" },
+  { id:"#f2f0eb", name:"أبيض", hex:"#f2f0eb" },
+  { id:"#d8d8d8", name:"رمادي فاتح", hex:"#d8d8d8" },
+  { id:"#c9d1c0", name:"أخضر مريمي", hex:"#c9d1c0" },
+  { id:"#c3d2dd", name:"أزرق باهت", hex:"#c3d2dd" },
+  { id:"#e6d3d0", name:"وردي باهت", hex:"#e6d3d0" },
+  { id:"#e3d3a8", name:"أصفر رملي", hex:"#e3d3a8" },
+  { id:"#efe6d0", name:"كريمي", hex:"#efe6d0" }
+];
 var PROFILE_COLORS = [
   { id:"silver", name:"فضي مطفي", hex:"#c7cdd6", metalness:0.9, roughness:0.35 },
   { id:"champagne", name:"شمبين", hex:"#d8c49a", metalness:0.9, roughness:0.35 },
@@ -1865,7 +1885,7 @@ function cornerAngle(u){ var c = u.corner || {}; return (c.angle != null ? c.ang
 function cornerDiagCm(u){ var ax = (u.width - cornerB(u)) / 10, az = (u.depth - cornerD(u)) / 10; var th = cornerAngle(u) * Math.PI / 180; return Math.sqrt(Math.max(0, ax * ax + az * az - 2 * ax * az * Math.cos(th))); }
 var BAR_LENGTH_MM = 6000;
 
-function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", handleStyle:"bar", legStyle:"adjustable", legHeight:100, plinthRecess:75, backsplashMat:"ceramic", backsplashH:60, toeKickLed:false, units:[], columns:[], appliances:[], openings:[], notes:"" }; }
+function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", handleStyle:"bar", legStyle:"adjustable", legHeight:100, plinthRecess:75, backsplashMat:"ceramic", backsplashH:60, toeKickLed:false, wallColor:"#cfc6b4", units:[], columns:[], appliances:[], openings:[], notes:"" }; }
 var uidCounter = 0;
 function newUid(){ uidCounter += 1; return "u" + Date.now().toString(36) + "-" + uidCounter; }
 function makeUnit(t, wall, offset){
@@ -2608,7 +2628,7 @@ function loadProjectById(id){
   var src = found.data || {};
   d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor; d.customProfile = src.customProfile || ""; d.customSheet = src.customSheet || ""; d.customDoor = src.customDoor || "";
   d.sheetType = src.sheetType || d.sheetType; d.countertop = src.countertop || d.countertop;
-  d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.handleStyle = src.handleStyle || "bar"; d.legStyle = src.legStyle || "adjustable"; d.legHeight = src.legHeight || 100; d.plinthRecess = src.plinthRecess || 75; d.backsplashMat = src.backsplashMat || "ceramic"; d.backsplashH = src.backsplashH || 60; d.toeKickLed = !!src.toeKickLed; d.notes = src.notes || "";
+  d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.handleStyle = src.handleStyle || "bar"; d.legStyle = src.legStyle || "adjustable"; d.legHeight = src.legHeight || 100; d.plinthRecess = src.plinthRecess || 75; d.backsplashMat = src.backsplashMat || "ceramic"; d.backsplashH = src.backsplashH || 60; d.wallColor = src.wallColor || "#cfc6b4"; d.toeKickLed = !!src.toeKickLed; d.notes = src.notes || "";
   state.data = d;
   var _fixed = repairOverlaps(d);
   state.selectedId = null;
@@ -2756,6 +2776,16 @@ function buildStaticSections(){
     b.type = "button"; b.textContent = w.name; b.setAttribute("data-wall", w.id);
     b.addEventListener("click", function(){ state.activeWall = w.id; renderDesign(); });
     ws.appendChild(b);
+  });
+  // wall colours (v36)
+  var wsw = $("wallSwatches"); wsw.innerHTML = "";
+  WALL_COLORS.forEach(function(wc){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "swatch"; b.setAttribute("data-id", wc.id);
+    b.setAttribute("aria-label", "لون الحوائط: " + wc.name);
+    b.innerHTML = "<i style='background:" + wc.hex + "'></i>" + esc(wc.name);
+    (function(id){ b.addEventListener("click", function(){ state.data.wallColor = id; var p = $("wallColorPick"); if (p) p.value = id; afterChange(); }); })(wc.id);
+    wsw.appendChild(b);
   });
   // catalogue
   var cat = $("catalogue"); cat.innerHTML = "";
@@ -2929,6 +2959,7 @@ function renderDesign(){
   var bm = $("selBacksplashMat"); if (bm) bm.value = data.backsplashMat || "ceramic";
   var bh = $("inpBacksplashH"); if (bh) bh.value = data.backsplashH || 60;
   var tk = $("selToeKickLed"); if (tk) tk.value = data.toeKickLed ? "yes" : "no";
+  var wp = $("wallColorPick"); if (wp) wp.value = data.wallColor || "#cfc6b4";
   var wh = $("worktopH");
   if (wh){
     var maxBH = 0;
@@ -2964,17 +2995,19 @@ function renderDesign(){
 // without scrolling down to the sections below and back up. The editor / catalogue card is
 // MOVED into the panel (DOM move keeps all handlers) and moved back home on close.
 var floatMode = null;
-var _edHome = null, _catHome = null;
+var _edHome = null, _catHome = null, _appHome = null;
 function floatHomes(){
   if (!_edHome){ var ed = $("editor"); _edHome = { parent: ed.parentNode, next: ed.nextSibling }; }
   if (!_catHome){ var cc = $("catCard"); _catHome = { parent: cc.parentNode, next: cc.nextSibling }; }
+  if (!_appHome){ var ac = $("appCard"); _appHome = { parent: ac.parentNode, next: ac.nextSibling }; }
 }
 function floatClose(){
   if (!floatMode) return;
   floatHomes();
-  var ed = $("editor"), cc = $("catCard");
+  var ed = $("editor"), cc = $("catCard"), ac = $("appCard");
   if (ed.parentNode === $("fpBody")){ _edHome.parent.insertBefore(ed, _edHome.next); ed.classList.add("hidden"); }
   if (cc.parentNode === $("fpBody")){ _catHome.parent.insertBefore(cc, _catHome.next); }
+  if (ac.parentNode === $("fpBody")){ _appHome.parent.insertBefore(ac, _appHome.next); }
   $("floatPanel").classList.add("hidden");
   floatMode = null;
   $("btnFloatEdit").setAttribute("aria-pressed", "false");
@@ -2993,11 +3026,13 @@ function floatOpen(mode){
     $("btnFloatEdit").setAttribute("aria-pressed", "true");
   } else {
     body.appendChild($("catCard"));
-    $("fpTitle").textContent = "مكتبة الوحدات";
+    body.appendChild($("appCard")); // v35.1: the appliances library lives in its own card — include it, or the panel is incomplete
+    $("fpTitle").textContent = "مكتبة الوحدات والأجهزة";
     $("btnFloatCatalog").setAttribute("aria-pressed", "true");
     if (window.GL3D) GL3D.reframe(); // show the whole kitchen while browsing units
   }
   $("floatPanel").classList.remove("hidden");
+  $("fpBody").scrollTop = 0;
   floatMode = mode;
 }
 function floatToggle(mode){ if (floatMode === mode) floatClose(); else floatOpen(mode); }
@@ -3495,6 +3530,23 @@ var GL3D = (function(){
   var doors = [], drawers = [], openAmount = 0, selectedHelper = null;
   var dragMode = false, drag = null, lastData = null;
   var texCache = { url: null, tex: null, loading: false };
+  var wallTexCache = { url: null, tex: null, loading: false };
+  function wallTexture(){
+    var url = null; try { url = localStorage.getItem("alu3d.github.wallTexture.v1"); } catch(e) {}
+    if (!url) return null;
+    if (wallTexCache.url === url && wallTexCache.tex) return wallTexCache.tex;
+    if (wallTexCache.loading) return wallTexCache.tex;
+    wallTexCache.loading = true; wallTexCache.url = url;
+    var img = new Image();
+    img.onload = function(){
+      var t = new THREE.CanvasTexture(img); t.encoding = THREE.sRGBEncoding;
+      t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+      wallTexCache.tex = t; wallTexCache.loading = false;
+      if (lastData) rebuild(lastData, state.selectedId);
+    };
+    img.src = url;
+    return null;
+  }
   function sheetTexture(){
     var url = null; try { url = localStorage.getItem("alu3d.github.texture.v1"); } catch(e) {}
     if (!url) return null;
@@ -3664,6 +3716,14 @@ var GL3D = (function(){
     var t = new THREE.CanvasTexture(cv);
     _aoLineTex = t;
     return t;
+  }
+  function shadeHex(hex, f){
+    // darken (f < 1) or lighten (f > 1) a #rrggbb colour — the back wall stays a touch darker than the side walls
+    var n = parseInt(String(hex || "#cfc6b4").replace("#", ""), 16);
+    var r = Math.min(255, Math.round(((n >> 16) & 255) * f));
+    var g = Math.min(255, Math.round(((n >> 8) & 255) * f));
+    var b = Math.min(255, Math.round((n & 255) * f));
+    return "#" + ((r << 16) | (g << 8) | b).toString(16).padStart(6, "0");
   }
   function mat(hex, metalness, roughness){
     // v30: envMapIntensity lets the environment map give every surface a gentle photographic sheen
@@ -4211,8 +4271,16 @@ var GL3D = (function(){
     room.userData.roomLabel = roomLabel;
     roomLabel.visible = (curView !== "front");
     room.add(roomLabel);
-    var wallMat = new THREE.MeshStandardMaterial({ color: "#cfc6b4", roughness: 0.95 }); // v33: warmer/darker than the white cabinets
-    var wallMatBack = new THREE.MeshStandardMaterial({ color: "#c2b7a0", roughness: 0.95 }); // v34: the hero wall, a touch darker/warmer — the key light hits it head-on and washes it white
+    var wallHex = data.wallColor || "#cfc6b4";
+    var wallMat = new THREE.MeshStandardMaterial({ color: wallHex, roughness: 0.95 }); // v36: user-chosen wall colour
+    var wallMatBack = new THREE.MeshStandardMaterial({ color: shadeHex(wallHex, 0.93), roughness: 0.95 }); // the hero wall stays a touch darker/warmer
+    var wt = wallTexture();
+    if (wt){ // a custom wall texture overrides the colour and tiles once per metre
+      var wtBack = wt.clone(); wtBack.needsUpdate = true; wtBack.repeat.set(RW, RH);
+      var wtSide = wt.clone(); wtSide.needsUpdate = true; wtSide.repeat.set(RD, RH);
+      wallMatBack.map = wtBack; wallMat.map = wtSide;
+      wallMatBack.color.set("#ffffff"); wallMat.color.set("#ffffff");
+    }
     var backWall = new THREE.Mesh(new THREE.PlaneGeometry(RW, RH), wallMatBack);
     backWall.position.set(RW / 2, RH / 2, 0); backWall.receiveShadow = true; room.add(backWall);
     var leftWall = new THREE.Mesh(new THREE.PlaneGeometry(RD, RH), wallMat);
@@ -4865,6 +4933,26 @@ function wire(){
     rd.readAsDataURL(f);
   });
   $("btnClearTex").addEventListener("click", function(){ try { localStorage.removeItem("alu3d.github.texture.v1"); } catch(e){} $("texStatus").textContent = "اتمسح الملمس."; afterChange(); });
+  // wall colour + texture (v36)
+  $("wallColorPick").addEventListener("input", function(){ state.data.wallColor = $("wallColorPick").value; afterChange(false); if (window.GL3D) GL3D.rebuild(state.data, state.selectedId); });
+  $("wallTexUpload").addEventListener("change", function(){
+    var f = $("wallTexUpload").files && $("wallTexUpload").files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function(){
+      var img = new Image();
+      img.onload = function(){
+        var sc = Math.min(1, 512 / Math.max(img.width, img.height));
+        var cv = document.createElement("canvas"); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+        try { localStorage.setItem("alu3d.github.wallTexture.v1", cv.toDataURL("image/jpeg", 0.85)); $("wallTexStatus").textContent = "ملمس الحوائط اترفع واتطبق."; }
+        catch(e){ $("wallTexStatus").textContent = "الصورة كبيرة — جرّب صورة أصغر."; return; }
+        afterChange();
+      };
+      img.src = rd.result;
+    };
+    rd.readAsDataURL(f);
+  });
+  $("btnClearWallTex").addEventListener("click", function(){ try { localStorage.removeItem("alu3d.github.wallTexture.v1"); } catch(e){} $("wallTexStatus").textContent = "اتمسح ملمس الحوائط."; afterChange(); });
   $("edPrev").addEventListener("click", function(){ var u = selectedUnit(); if (u) swapWithNeighbor(u, -1); });
   $("edNext").addEventListener("click", function(){ var u = selectedUnit(); if (u) swapWithNeighbor(u, 1); });
   $("edDup").addEventListener("click", function(){ var u = selectedUnit(); if (u) duplicateUnit(u); });
@@ -4916,7 +5004,7 @@ function wire(){
     var d = emptyProject(), src = draft.data;
     d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor; d.customProfile = src.customProfile || ""; d.customSheet = src.customSheet || ""; d.customDoor = src.customDoor || "";
     d.sheetType = src.sheetType || d.sheetType; d.countertop = src.countertop || d.countertop;
-    d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.handleStyle = src.handleStyle || "bar"; d.legStyle = src.legStyle || "adjustable"; d.legHeight = src.legHeight || 100; d.plinthRecess = src.plinthRecess || 75; d.backsplashMat = src.backsplashMat || "ceramic"; d.backsplashH = src.backsplashH || 60; d.toeKickLed = !!src.toeKickLed; d.notes = src.notes || "";
+    d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.handleStyle = src.handleStyle || "bar"; d.legStyle = src.legStyle || "adjustable"; d.legHeight = src.legHeight || 100; d.plinthRecess = src.plinthRecess || 75; d.backsplashMat = src.backsplashMat || "ceramic"; d.backsplashH = src.backsplashH || 60; d.wallColor = src.wallColor || "#cfc6b4"; d.toeKickLed = !!src.toeKickLed; d.notes = src.notes || "";
     state.data = d;
     $("inpName").value = state.projectName;
     $("inpClient").value = state.clientName;
@@ -4930,7 +5018,7 @@ function wire(){
       var d2 = emptyProject(), src2 = list[0].data || {};
       d2.room = src2.room || d2.room; d2.profileColor = src2.profileColor || d2.profileColor; d2.customProfile = src2.customProfile || ""; d2.customSheet = src2.customSheet || ""; d2.customDoor = src2.customDoor || "";
       d2.sheetType = src2.sheetType || d2.sheetType; d2.countertop = src2.countertop || d2.countertop;
-      d2.units = Array.isArray(src2.units) ? src2.units : []; d2.columns = Array.isArray(src2.columns) ? src2.columns : []; d2.appliances = Array.isArray(src2.appliances) ? src2.appliances : []; d2.openings = Array.isArray(src2.openings) ? src2.openings : []; d2.handleStyle = src2.handleStyle || "bar"; d2.legStyle = src2.legStyle || "adjustable"; d2.legHeight = src2.legHeight || 100; d2.plinthRecess = src2.plinthRecess || 75; d2.backsplashMat = src2.backsplashMat || "ceramic"; d2.backsplashH = src2.backsplashH || 60; d2.toeKickLed = !!src2.toeKickLed; d2.notes = src2.notes || "";
+      d2.units = Array.isArray(src2.units) ? src2.units : []; d2.columns = Array.isArray(src2.columns) ? src2.columns : []; d2.appliances = Array.isArray(src2.appliances) ? src2.appliances : []; d2.openings = Array.isArray(src2.openings) ? src2.openings : []; d2.handleStyle = src2.handleStyle || "bar"; d2.legStyle = src2.legStyle || "adjustable"; d2.legHeight = src2.legHeight || 100; d2.plinthRecess = src2.plinthRecess || 75; d2.backsplashMat = src2.backsplashMat || "ceramic"; d2.backsplashH = src2.backsplashH || 60; d2.wallColor = src2.wallColor || "#cfc6b4"; d2.toeKickLed = !!src2.toeKickLed; d2.notes = src2.notes || "";
       state.data = d2;
       $("inpName").value = state.projectName;
       $("inpClient").value = state.clientName;
