@@ -384,8 +384,20 @@ main{padding-bottom:40px}
       <h2>المقابض والأرجل</h2>
       <p class="small dim" style="margin-top:2px">المقبض بيتحط أوتوماتيك في المكان الصح: العلوي من تحت، السفلي من فوق، والطويلة على ارتفاع 105 سم من الأرض. جولا يعني ضلفة من غير مقبض بقناة ألوميتال مخفية — بيتخصم 31.75 مم من ارتفاع الضلفة وبيتحسب البروفايل بالمتر في عرض السعر.</p>
       <div class="grid3" style="margin-top:10px">
-        <label class="flabel"><span>ستايل المقابض</span><select id="selHandleStyle"><option value="bar">بار</option><option value="knob">كرة</option><option value="edge">حافة</option><option value="gola">جولا (مخفي)</option></select></label>
+        <label class="flabel"><span>ستايل المقابض</span><select id="selHandleStyle"><option value="bar">بار</option><option value="knob">كرة</option><option value="edge">حافة</option><option value="gola">جولا (مخفي)</option><option value="cup">كوب (للأدراج)</option><option value="leather">جلد</option><option value="push">ضغط (بدون مقبض)</option></select></label>
         <label class="flabel"><span>ستايل الأرجل</span><select id="selLegStyle"><option value="adjustable">قابلة للتعديل</option><option value="metal">معدن</option><option value="plinth">سوكل</option><option value="none">بدون</option></select></label>
+        <label class="flabel"><span>ارتفاع الرجل (مم) — يحدد ارتفاع سطح العمل</span><select id="selLegHeight"><option value="60">60</option><option value="100">100</option><option value="150">150</option><option value="200">200</option></select></label>
+        <label class="flabel"><span>ارتداد السوكل من الواجهة (مم) — 40 إلى 100</span><input type="number" id="inpPlinthRecess" value="75" min="40" max="100" step="5"></label>
+      </div>
+      <p class="small" id="worktopH" style="margin-top:8px">ارتفاع سطح العمل: —</p>
+    </div>
+    <div class="card">
+      <h2>سطح العمل والظهر والإضاءة</h2>
+      <p class="small dim" style="margin-top:2px">حساب سطح العمل (المساحة والشريط والفتحات والفواصل) والظهر والإضاءة LED بيظهر في جدول التقطيع وعرض السعر. الفواصل بتتحسب لوح سطح 3 متر.</p>
+      <div class="grid3" style="margin-top:10px">
+        <label class="flabel"><span>خامة الظهر (باكسبلاش)</span><select id="selBacksplashMat"><option value="ceramic">سيراميك</option><option value="glass">زجاج</option><option value="marble">رخام</option><option value="alumetal">ألوميتال</option></select></label>
+        <label class="flabel"><span>ارتفاع الظهر (سم) — 30 إلى 120</span><input type="number" id="inpBacksplashH" value="60" min="30" max="120" step="5"></label>
+        <label class="flabel"><span>LED تحت السوكل</span><select id="selToeKickLed"><option value="no">لا</option><option value="yes">نعم</option></select></label>
       </div>
     </div>
 
@@ -1699,7 +1711,15 @@ var UNIT_TYPES = [
   { id:"wall-open-corner", name:"علوية ركن مفتوح", kind:"wall", defW:600, defH:720, defD:320, doors:0, drawers:0, shelves:3, doorStyle:"solid", cornerL:true },
   { id:"tall-oven", name:"طويلة فرن مدمج", kind:"tall", defW:600, defH:2100, defD:600, doors:2, drawers:0, shelves:1, doorStyle:"solid", oven:true },
   { id:"tall-laundry", name:"طويلة غسالة ومجفف", kind:"tall", defW:700, defH:2100, defD:650, doors:2, drawers:0, shelves:1, doorStyle:"solid", washing:true },
-  { id:"top-dishrack", name:"دور علوي مطبقية", kind:"top", defW:800, defH:600, defD:320, doors:2, drawers:0, shelves:1, doorStyle:"glass", dishRack:true }
+  { id:"top-dishrack", name:"دور علوي مطبقية", kind:"top", defW:800, defH:600, defD:320, doors:2, drawers:0, shelves:1, doorStyle:"glass", dishRack:true },
+  { id:"base-blind-corner", name:"ركن أعمى (كروازيل)", kind:"base", defW:900, defH:860, defD:560, doors:1, drawers:0, shelves:2, doorStyle:"solid", blind:true },
+  { id:"tall-larder-pullout", name:"طويلة مخزن بسحب", kind:"tall", defW:600, defH:2100, defD:560, doors:1, drawers:0, shelves:4, doorStyle:"solid", pullout:true },
+  { id:"base-bin", name:"سفلية سلة قمامة", kind:"base", defW:450, defH:860, defD:560, doors:1, drawers:0, shelves:0, doorStyle:"solid", bin:true },
+  { id:"base-spice", name:"سفلية توابل (ضيقة)", kind:"base", defW:200, defH:860, defD:560, doors:0, drawers:1, shelves:0, doorStyle:"solid", spice:true },
+  { id:"tall-fridge-double", name:"طويلة ثلاجة دبل", kind:"tall", defW:900, defH:2100, defD:650, doors:2, drawers:0, shelves:2, doorStyle:"solid" },
+  { id:"base-pandrawers", name:"سفلية أدراج عميقة (أواني)", kind:"base", defW:600, defH:860, defD:560, doors:0, drawers:2, shelves:0, doorStyle:"solid" },
+  { id:"base-sink-double", name:"وحدة حوض مزدوج", kind:"base", defW:1200, defH:860, defD:560, doors:2, drawers:0, shelves:0, doorStyle:"solid", sink:true },
+  { id:"wall-flap", name:"علوية باب قلاب", kind:"wall", defW:600, defH:720, defD:320, doors:1, drawers:0, shelves:2, doorStyle:"solid", flap:true }
 ];
 function unitType(id){ for (var i=0;i<UNIT_TYPES.length;i++) if (UNIT_TYPES[i].id===id) return UNIT_TYPES[i]; return UNIT_TYPES[0]; }
 function unitLabel(u){ var c=(u.customName||"").trim(); return c || unitType(u.type).name; }
@@ -1707,6 +1727,7 @@ function unitKind(u){ return u.customKind || unitType(u.type).kind; }
 function unitSink(u){ return u.sink != null ? !!u.sink : !!unitType(u.type).sink; }
 function unitStove(u){ return u.stove != null ? !!u.stove : !!unitType(u.type).stove; }
 function unitDishRack(u){ return u.dishRack != null ? !!u.dishRack : !!unitType(u.type).dishRack; }
+function unitFlap(u){ return u.flap != null ? !!u.flap : !!unitType(u.type).flap; }
 function unitDiagonal(u){ return u.diagonal != null ? !!u.diagonal : !!unitType(u.type).diagonal; }
 function unitOven(u){ return u.oven != null ? !!u.oven : !!unitType(u.type).oven; }
 function unitWashing(u){ return u.washing != null ? !!u.washing : !!unitType(u.type).washing; }
@@ -1749,10 +1770,10 @@ var COUNTERTOPS = [
 function swatch(list, id){ for (var i=0;i<list.length;i++) if (list[i].id===id) return list[i]; return list[0]; }
 
 var DEFAULT_PRICES = { profilePerMeter:95, sheetPerM2:1450, glassPerM2:850, countertopPerMeter:1800,
-  hinge:45, handle:60, handleKnob:45, handleEdge:85, golaPerMeter:180, runner:220, leg:35, legMetal:60, plinth:150, shelfSupport:8, sinkPrice:2400, dishRackPrice:650, fridgePrice:0, ovenPrice:0, hobPrice:0, hoodPrice:0, dishwasherPrice:0, washingPrice:0, microwavePrice:0, laborPerMeter:900, profitPercent:15 };
+  hinge:45, handle:60, handleKnob:45, handleEdge:85, handleCup:70, handleLeather:110, handlePush:90, handleScrew:2, golaPerMeter:180, backsplashPerM2:450, ledPerMeter:120, runner:220, leg:35, legMetal:60, plinth:150, shelfSupport:8, sinkPrice:2400, dishRackPrice:650, fridgePrice:0, ovenPrice:0, hobPrice:0, hoodPrice:0, dishwasherPrice:0, washingPrice:0, microwavePrice:0, laborPerMeter:900, profitPercent:15 };
 var PRICE_FIELDS = [
   ["profilePerMeter","القطاع (ج/متر)"],["sheetPerM2","الألواح (ج/م²)"],["glassPerM2","الزجاج (ج/م²)"],
-  ["countertopPerMeter","سطح العمل (ج/متر)"],["hinge","مفصلة (ج)"],["handle","مقبض بار (ج)"],["handleKnob","مقبض كرة (ج)"],["handleEdge","مقبض حافة (ج)"],["golaPerMeter","بروفايل جولا (ج/متر)"],
+  ["countertopPerMeter","سطح العمل (ج/متر)"],["hinge","مفصلة (ج)"],["handle","مقبض بار (ج)"],["handleKnob","مقبض كرة (ج)"],["handleEdge","مقبض حافة (ج)"],["handleCup","مقبض كوب (ج)"],["handleLeather","مقبض جلد (ج)"],["handlePush","آلية ضغط (ج)"],["handleScrew","مسمار مقبض (ج)"],["golaPerMeter","بروفايل جولا (ج/متر)"],["backsplashPerM2","ظهر باكسبلاش (ج/م²)"],["ledPerMeter","شريط LED (ج/متر)"],
   ["runner","مجرى درج (ج)"],["leg","رجل قابلة للتعديل (ج)"],["legMetal","رجل معدن (ج)"],["plinth","سوكل / قاعدة (ج)"],["shelfSupport","حامل رف (ج)"],
   ["sinkPrice","حوض (ج)"],["dishRackPrice","مطبقية (ج)"],["fridgePrice","ثلاجة (ج)"],["ovenPrice","فرن (ج)"],["hobPrice","مسطح (ج)"],["hoodPrice","شفاط (ج)"],["dishwasherPrice","غسالة أطباق (ج)"],["washingPrice","غسالة ملابس (ج)"],["microwavePrice","ميكروويف (ج)"],["laborPerMeter","مصنعية (ج/متر)"],["profitPercent","هامش الربح (٪)"]
 ];
@@ -1794,15 +1815,19 @@ var ROOM_PRESETS = [
 ];
 var KIND_DEFAULTS = { base:{height:860,depth:560}, wall:{height:720,depth:320}, tall:{height:2100,depth:560}, top:{height:600,depth:320} };
 var APPLIANCES = [
-  { id:"fridge", name:"ثلاجة", w:700, h:1850, d:650, place:"floor" },
-  { id:"minifridge", name:"ثلاجة صغيرة (ميني بار)", w:550, h:850, d:550, place:"floor" },
-  { id:"oven-app", name:"فرن قائم", w:600, h:850, d:600, place:"floor" },
-  { id:"hob-app", name:"مسطح بوتاجاز", w:600, h:60, d:550, place:"counter" },
-  { id:"hood-app", name:"شفاط", w:600, h:500, d:450, place:"wall" },
-  { id:"hood-900", name:"شفاط 90 سم", w:900, h:500, d:450, place:"wall" },
-  { id:"dishwasher-app", name:"غسالة أطباق", w:600, h:850, d:600, place:"floor" },
-  { id:"washing-app", name:"غسالة ملابس", w:600, h:850, d:600, place:"floor" },
-  { id:"microwave-app", name:"ميكروويف", w:600, h:400, d:400, place:"counter" }
+  { id:"fridge", name:"ثلاجة", w:700, h:1850, d:650, place:"floor", cutout:"70×65 سم", note:"تهوية 5 سم من الخلف وفوق، وفتحة باب 70 سم" },
+  { id:"minifridge", name:"ثلاجة صغيرة (ميني بار)", w:550, h:850, d:550, place:"floor", cutout:"55×55 سم", note:"تهوية 5 سم من الخلف" },
+  { id:"oven-app", name:"فرن قائم", w:600, h:850, d:600, place:"floor", cutout:"60×60 سم", note:"تهوية 5 سم من الخلف" },
+  { id:"hob-app", name:"مسطح بوتاجاز", w:600, h:60, d:550, place:"counter", cutout:"فتحة سطح 56×49 سم", note:"فتحة في سطح العمل، وتهوية تحت المسطح" },
+  { id:"hood-app", name:"شفاط", w:600, h:500, d:450, place:"wall", cutout:"60 سم عرض", note:"ارتفاع التركيب 65–75 سم فوق المسطح" },
+  { id:"hood-900", name:"شفاط 90 سم", w:900, h:500, d:450, place:"wall", cutout:"90 سم عرض", note:"ارتفاع التركيب 65–75 سم فوق المسطح" },
+  { id:"dishwasher-app", name:"غسالة أطباق", w:600, h:850, d:600, place:"floor", cutout:"60×60 سم", note:"وصلة مياه وصرف، وتهوية 2 سم" },
+  { id:"washing-app", name:"غسالة ملابس", w:600, h:850, d:600, place:"floor", cutout:"60×60 سم", note:"وصلة مياه وصرف، وتهوية 2 سم" },
+  { id:"microwave-app", name:"ميكروويف", w:600, h:400, d:400, place:"counter", cutout:"60×40 سم", note:"تهوية 5 سم من الخلف وفوق" },
+  { id:"oven-mw-app", name:"فرن + ميكروويف", w:600, h:1200, d:600, place:"floor", cutout:"60×60 سم", note:"تهوية 5 سم من الخلف وفوق" },
+  { id:"fridge-double", name:"ثلاجة دبل", w:900, h:1850, d:650, place:"floor", cutout:"90×65 سم", note:"تهوية 5 سم من الخلف، وفتحة باب 90 سم" },
+  { id:"range-app", name:"بوتاجاز قائم (رينج)", w:900, h:900, d:600, place:"floor", cutout:"90×60 سم", note:"وصلة غاز/كهرباء خلف الجهاز، وتهوية 5 سم" },
+  { id:"coffee-app", name:"ماكينة قهوة مدمجة", w:600, h:450, d:550, place:"counter", cutout:"60×55 سم", note:"وصلة مياه وكهرباء، وتهوية 3 سم" }
 ];
 function applianceType(id){ for (var i=0;i<APPLIANCES.length;i++) if (APPLIANCES[i].id===id) return APPLIANCES[i]; return APPLIANCES[0]; }
 function getAppliances(data){ return (data && data.appliances) || []; }
@@ -1820,7 +1845,7 @@ function cornerAngle(u){ var c = u.corner || {}; return (c.angle != null ? c.ang
 function cornerDiagCm(u){ var ax = (u.width - cornerB(u)) / 10, az = (u.depth - cornerD(u)) / 10; var th = cornerAngle(u) * Math.PI / 180; return Math.sqrt(Math.max(0, ax * ax + az * az - 2 * ax * az * Math.cos(th))); }
 var BAR_LENGTH_MM = 6000;
 
-function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", handleStyle:"bar", legStyle:"adjustable", units:[], columns:[], appliances:[], openings:[], notes:"" }; }
+function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", handleStyle:"bar", legStyle:"adjustable", legHeight:100, plinthRecess:75, backsplashMat:"ceramic", backsplashH:60, toeKickLed:false, units:[], columns:[], appliances:[], openings:[], notes:"" }; }
 var uidCounter = 0;
 function newUid(){ uidCounter += 1; return "u" + Date.now().toString(36) + "-" + uidCounter; }
 function makeUnit(t, wall, offset){
@@ -1885,6 +1910,11 @@ function addSheet(list, label, w, h, count, material){
 function cutUnit(u, defaultSheet, handleStyle){
   var kind = unitKind(u), W = u.width, H = u.height, D = u.depth;
   var isGola = (handleStyle || "bar") === "gola";
+  var hStyle = handleStyle || "bar";
+  var twoPull = W > 900 && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather");
+  var drawerHandles = u.drawers * (twoPull ? 2 : 1);
+  var handleCount = isGola ? 0 : u.doors + drawerHandles;
+  var handleScrews = isGola ? 0 : handleCount * (hStyle === "knob" ? 1 : 2);
   var sheet = u.sheetOverride || defaultSheet;
   var profiles = [], sheets = [];
   addCut(profiles, "قائم رأسي — هيكل", H, 4);
@@ -1932,22 +1962,30 @@ function cutUnit(u, defaultSheet, handleStyle){
     addSheet(sheets, "واجهة درج", W - 6, Math.floor((H - 30) / u.drawers) - 6, u.drawers, sheet);
     addSheet(sheets, "قاع درج", W - 70, D - 70, u.drawers, sheet);
   }
-  return { unit:u, profiles:profiles, sheets:sheets, hinges:doorCount * 2, handles: isGola ? 0 : doorCount + u.drawers,
+  return { unit:u, profiles:profiles, sheets:sheets, hinges:doorCount * 2, handles: handleCount, handleScrews: handleScrews,
     runners:u.drawers, legs: kind === "base" ? 4 : 0, golaMm: isGola ? W : 0, shelfSupports:u.shelves * 4,
     hasSink:unitSink(u), hasStove:unitStove(u), dishRack: unitDishRack(u) ? 1 : 0 };
 }
 function cutProject(data){
   var perUnit = data.units.map(function(u){ return cutUnit(u, data.sheetType, data.handleStyle); });
   var profiles = [], sheets = [];
-  var hinges=0, handles=0, runners=0, legs=0, golaMm=0, baseUnits=0, shelfSupports=0, sinks=0, dishRacks=0, baseLinearMm=0;
+  var hinges=0, handles=0, handleScrews=0, runners=0, legs=0, golaMm=0, baseUnits=0, shelfSupports=0, sinks=0, dishRacks=0, baseLinearMm=0;
   perUnit.forEach(function(c){
     c.profiles.forEach(function(p){ addCut(profiles, p.label, p.length, p.count); });
     c.sheets.forEach(function(s){ addSheet(sheets, s.label, s.w, s.h, s.count, s.material); });
-    hinges += c.hinges; handles += c.handles; runners += c.runners; legs += c.legs; shelfSupports += c.shelfSupports;
+    hinges += c.hinges; handles += c.handles; handleScrews += c.handleScrews || 0; runners += c.runners; legs += c.legs; shelfSupports += c.shelfSupports;
     if (c.hasSink) sinks += 1;
     dishRacks += c.dishRack || 0;     golaMm += c.golaMm || 0;
     if (unitKind(c.unit) === "base"){ baseLinearMm += c.unit.width; baseUnits += 1; }
   });
+  var wallLedM = 0, stoves = 0, baseRunByWall = { back:0, left:0, right:0 };
+  data.units.forEach(function(u){
+    var k = unitKind(u);
+    if (k === "wall" || k === "top") wallLedM += u.width / 1000;
+    if (k === "base"){ baseRunByWall[u.wall] = (baseRunByWall[u.wall] || 0) + u.width; if (unitStove(u)) stoves += 1; }
+  });
+  var worktopSeams = 0, wallsWithBase = 0;
+  ["back","left","right"].forEach(function(w){ var r = baseRunByWall[w] || 0; if (r > 0) wallsWithBase += 1; if (r > 3000) worktopSeams += Math.ceil(r / 3000) - 1; });
   profiles.sort(function(a,b){ return b.length - a.length; });
   var totalProfileMm = profiles.reduce(function(s,p){ return s + p.length * p.count; }, 0);
   var sheetArea = 0, glassArea = 0;
@@ -1958,7 +1996,11 @@ function cutProject(data){
   return { perUnit:perUnit, profiles:profiles, sheets:sheets, totalProfileMm:totalProfileMm,
     barsNeeded: totalProfileMm === 0 ? 0 : Math.ceil(totalProfileMm / BAR_LENGTH_MM),
     sheetAreaM2:sheetArea, glassAreaM2:glassArea, hinges:hinges, handles:handles, runners:runners,
-    legs:legs, golaMm:golaMm, baseUnits:baseUnits, shelfSupports:shelfSupports, sinks:sinks, dishRacks:dishRacks, baseLinearMeters: baseLinearMm / 1000 };
+    legs:legs, golaMm:golaMm, baseUnits:baseUnits, handleScrews:handleScrews, shelfSupports:shelfSupports, sinks:sinks, dishRacks:dishRacks, baseLinearMeters: baseLinearMm / 1000,
+    worktopAreaM2: baseLinearMm / 1000 * 0.6, worktopEdgeM: baseLinearMm / 1000 + 1.2 * wallsWithBase, worktopSeams: worktopSeams,
+    worktopCutoutsSink: sinks, worktopCutoutsStove: stoves,
+    backsplashAreaM2: baseLinearMm / 1000 * ((data.backsplashH || 60) / 100),
+    ledUnderM: wallLedM, ledToeM: data.toeKickLed ? baseLinearMm / 1000 : 0 };
 }
 function quoteProject(data, prices){
   var cut = cutProject(data);
@@ -1969,6 +2011,9 @@ function quoteProject(data, prices){
   push("ألواح وحشوات", cut.sheetAreaM2.toFixed(2) + " م² × " + fmt(prices.sheetPerM2) + " ج", cut.sheetAreaM2 * prices.sheetPerM2);
   push("زجاج", cut.glassAreaM2.toFixed(2) + " م² × " + fmt(prices.glassPerM2) + " ج", cut.glassAreaM2 * prices.glassPerM2);
   push("سطح العمل", cm(cut.baseLinearMeters * 1000) + " سم × " + fmt(prices.countertopPerMeter) + " ج/م", cut.baseLinearMeters * prices.countertopPerMeter);
+  push("ظهر (باكسبلاش)", fmt2(cut.backsplashAreaM2) + " م² × " + fmt(prices.backsplashPerM2 || 0) + " ج", cut.backsplashAreaM2 * (prices.backsplashPerM2 || 0));
+  push("LED تحت العلوي", fmt2(cut.ledUnderM) + " م × " + fmt(prices.ledPerMeter || 0) + " ج", cut.ledUnderM * (prices.ledPerMeter || 0));
+  push("LED تحت السوكل", fmt2(cut.ledToeM) + " م × " + fmt(prices.ledPerMeter || 0) + " ج", cut.ledToeM * (prices.ledPerMeter || 0));
   push("مفصلات", cut.hinges + " × " + fmt(prices.hinge) + " ج", cut.hinges * prices.hinge);
   if ((data.handleStyle || "bar") === "gola"){
     var gm = cut.golaMm / 1000;
@@ -1977,6 +2022,7 @@ function quoteProject(data, prices){
     var hp = handlePrice(prices, data.handleStyle);
     push("مقابض (" + handleStyleName(data.handleStyle) + ")", cut.handles + " × " + fmt(hp) + " ج", cut.handles * hp);
   }
+  push("مسامير مقابض", cut.handleScrews + " × " + fmt(prices.handleScrew || 0) + " ج", cut.handleScrews * (prices.handleScrew || 0));
   push("مجاري أدراج", cut.runners + " × " + fmt(prices.runner) + " ج", cut.runners * prices.runner);
   var _li = legInfo(cut, prices, data.legStyle);
   push(_li.label, _li.count + " × " + fmt(_li.price) + " ج", _li.count * _li.price);
@@ -2021,6 +2067,7 @@ function cutListCsv(data){
   var _li3 = legInfo(cut, state.prices, data.legStyle);
   rows.push(["مفصلات", cut.hinges],
     (data.handleStyle || "bar") === "gola" ? ["بروفايل جولا (م)", (cut.golaMm / 1000).toFixed(2)] : ["مقابض (" + handleStyleName(data.handleStyle) + ")", cut.handles],
+    ["مسامير مقابض", cut.handleScrews],
     ["مجاري أدراج", cut.runners], [_li3.label, _li3.count], ["حوامل أرفف", cut.shelfSupports]);
   return rows;
 }
@@ -2197,6 +2244,12 @@ function firstFreeOffset(data, wall, y0, h0, width, excludeId){
     if (!(y0 < oy + openingH(o) && oy < y0 + h0)) return;
     ivs.push([o.offset, o.offset + o.width]);
   });
+  (data.appliances || []).forEach(function(a){
+    if (a.wall !== wall) return;
+    var t = applianceType(a.type), ay = applianceMountY(a);
+    if (!(y0 < ay + t.h && ay < y0 + h0)) return;
+    ivs.push([a.offset, a.offset + t.w]);
+  });
   ivs.sort(function(a, b){ return a[0] - b[0]; });
   var cur = 0;
   for (var i = 0; i < ivs.length; i++){
@@ -2221,6 +2274,11 @@ function overlapsAt(data, wall, off, width, y0, h0, excludeId){
     if (o.wall !== wall) return;
     var oy = openingY0(o);
     if (y0 < oy + openingH(o) && oy < y0 + h0 && off < o.offset + o.width && off + width > o.offset) hit = true;
+  });
+  (data.appliances || []).forEach(function(a){
+    if (a.wall !== wall) return;
+    var t = applianceType(a.type), ay = applianceMountY(a);
+    if (y0 < ay + t.h && ay < y0 + h0 && off < a.offset + t.w && off + width > a.offset) hit = true;
   });
   return hit;
 }
@@ -2370,18 +2428,10 @@ function addUnit(typeId){
 }
 function addAppliance(typeId){
   var t = applianceType(typeId), wall = state.activeWall;
-  var end = 0;
-  state.data.units.forEach(function(u){
-    if (u.wall !== wall) return;
-    var k = unitKind(u);
-    if (t.place === "floor" && (k === "base" || k === "tall")) end = Math.max(end, u.offset + u.width);
-    if (t.place === "counter" && k === "base") end = Math.max(end, u.offset + u.width);
-    if (t.place === "wall" && (k === "wall" || k === "top")) end = Math.max(end, u.offset + u.width);
-  });
-  getAppliances(state.data).forEach(function(a){
-    if (a.wall === wall && applianceType(a.type).place === t.place) end = Math.max(end, a.offset + applianceType(a.type).w);
-  });
-  var a = { id:newUid(), type:typeId, wall:wall, offset: Math.min(end, Math.max(0, wallLength(state.data, wall) - t.w)) };
+  var y0 = applianceMountY({ type:typeId });
+  var off = firstFreeOffset(state.data, wall, y0, t.h, t.w);
+  if (off < 0){ toast("مفيش مكان فاضي للجهاز ده على الحيطة دي — كبّر الحيطة أو احذف وحدة"); return; }
+  var a = { id:newUid(), type:typeId, wall:wall, offset: off };
   if (!state.data.appliances) state.data.appliances = [];
   state.data.appliances.push(a);
   afterChange();
@@ -2453,14 +2503,20 @@ function removeOpening(id){
   afterChange();
 }
 
+var BACKSPLASH_MATS = [{id:"ceramic",name:"سيراميك",hex:"#8d99a3"},{id:"glass",name:"زجاج",hex:"#bcd6dd"},{id:"marble",name:"رخام",hex:"#e8e2d8"},{id:"alumetal",name:"ألوميتال",hex:"#c7cdd6"}];
+function backsplashHex(mat){ for (var i=0;i<BACKSPLASH_MATS.length;i++) if (BACKSPLASH_MATS[i].id===mat) return BACKSPLASH_MATS[i].hex; return "#8d99a3"; }
+
 // ---------------- handle & leg styles ----------------
-var HANDLE_STYLES = [{id:"bar",name:"بار"},{id:"knob",name:"كرة"},{id:"edge",name:"حافة"},{id:"gola",name:"جولا (مخفي)"}];
+var HANDLE_STYLES = [{id:"bar",name:"بار"},{id:"knob",name:"كرة"},{id:"edge",name:"حافة"},{id:"gola",name:"جولا (مخفي)"},{id:"cup",name:"كوب (للأدراج)"},{id:"leather",name:"جلد"},{id:"push",name:"ضغط (بدون مقبض)"}];
 var LEG_STYLES = [{id:"adjustable",name:"قابلة للتعديل"},{id:"metal",name:"معدن"},{id:"plinth",name:"سوكل"},{id:"none",name:"بدون"}];
 function handleStyleName(s){ var f = HANDLE_STYLES.filter(function(x){ return x.id === s; })[0]; return f ? f.name : "بار"; }
 function legStyleName(s){ var f = LEG_STYLES.filter(function(x){ return x.id === s; })[0]; return f ? f.name : "قابلة للتعديل"; }
 function handlePrice(prices, style){
   if (style === "knob") return prices.handleKnob || 0;
   if (style === "edge") return prices.handleEdge || 0;
+  if (style === "cup") return prices.handleCup || 0;
+  if (style === "leather") return prices.handleLeather || 0;
+  if (style === "push") return prices.handlePush || 0;
   return prices.handle || 0;
 }
 function legInfo(cut, prices, style){
@@ -2531,7 +2587,7 @@ function loadProjectById(id){
   var src = found.data || {};
   d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor; d.customProfile = src.customProfile || ""; d.customSheet = src.customSheet || ""; d.customDoor = src.customDoor || "";
   d.sheetType = src.sheetType || d.sheetType; d.countertop = src.countertop || d.countertop;
-  d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.handleStyle = src.handleStyle || "bar"; d.legStyle = src.legStyle || "adjustable"; d.notes = src.notes || "";
+  d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.handleStyle = src.handleStyle || "bar"; d.legStyle = src.legStyle || "adjustable"; d.legHeight = src.legHeight || 100; d.plinthRecess = src.plinthRecess || 75; d.backsplashMat = src.backsplashMat || "ceramic"; d.backsplashH = src.backsplashH || 60; d.toeKickLed = !!src.toeKickLed; d.notes = src.notes || "";
   state.data = d;
   var _fixed = repairOverlaps(d);
   state.selectedId = null;
@@ -2626,7 +2682,7 @@ function buildStaticSections(){
       var t = applianceType(a.type);
       var li = document.createElement("li");
       var b = document.createElement("button"); b.type = "button";
-      b.innerHTML = "<span class='u-name'>" + esc(t.name) + "</span><span class='u-meta tabnums'>" + wallName(a.wall) + " — " + cm(a.offset) + " سم</span>";
+      b.innerHTML = "<span class='u-name'>" + esc(t.name) + "</span><span class='u-meta tabnums'>" + wallName(a.wall) + " — " + cm(a.offset) + " سم — فراغ " + esc(t.cutout || "") + "</span>" + (t.note ? "<span class='u-meta'>" + esc(t.note) + "</span>" : "");
       b.addEventListener("click", function(){ state.activeWall = a.wall; afterChange(false); });
       li.appendChild(b);
       var del = document.createElement("button"); del.type = "button"; del.className = "btn sm danger-o"; del.textContent = "✕ حذف";
@@ -2774,6 +2830,20 @@ function renderDesign(){
   }
   var hs = $("selHandleStyle"); if (hs) hs.value = data.handleStyle || "bar";
   var ls = $("selLegStyle"); if (ls) ls.value = data.legStyle || "adjustable";
+  var lh = $("selLegHeight"); if (lh) lh.value = String(data.legHeight || 100);
+  var pr = $("inpPlinthRecess"); if (pr) pr.value = data.plinthRecess || 75;
+  var bm = $("selBacksplashMat"); if (bm) bm.value = data.backsplashMat || "ceramic";
+  var bh = $("inpBacksplashH"); if (bh) bh.value = data.backsplashH || 60;
+  var tk = $("selToeKickLed"); if (tk) tk.value = data.toeKickLed ? "yes" : "no";
+  var wh = $("worktopH");
+  if (wh){
+    var maxBH = 0;
+    data.units.forEach(function(u){ if (unitKind(u) === "base") maxBH = Math.max(maxBH, u.height); });
+    if (maxBH <= 0) maxBH = 860;
+    var legMm = (data.legStyle || "adjustable") === "none" ? 0 : (data.legHeight || 100);
+    var carcass = maxBH - legMm;
+    wh.textContent = "ارتفاع سطح العمل: " + ((maxBH + 28) / 10).toFixed(1) + " سم  (هيكل " + (carcass / 10).toFixed(1) + " سم + رجل " + (legMm / 10).toFixed(1) + " سم + سطح 2.8 سم)";
+  }
   var cut = cutProject(data);
   $("projTotals").textContent = "إجمالي الوحدات في المشروع: " + data.units.length + " — إجمالي طول الوحدات السفلية: " + cm(cut.baseLinearMeters * 1000) + " سم";
   // empty hint over viewport
@@ -2856,7 +2926,14 @@ function renderCut(){
     ["أعواد ٦٠٠ سم مطلوبة", String(cut.barsNeeded)],
     ["إجمالي القطاعات", cm(cut.totalProfileMm) + " سم"],
     ["مساحة الألواح", fmt2(cut.sheetAreaM2) + " م²"],
-    ["مساحة الزجاج", fmt2(cut.glassAreaM2) + " م²"]
+    ["مساحة الزجاج", fmt2(cut.glassAreaM2) + " م²"],
+    ["مساحة سطح العمل", fmt2(cut.worktopAreaM2) + " م²"],
+    ["شريط حافة سطح العمل", fmt2(cut.worktopEdgeM) + " م"],
+    ["فتحات سطح العمل", cut.worktopCutoutsSink + " حوض / " + cut.worktopCutoutsStove + " مسطح"],
+    ["فواصل سطح العمل", String(cut.worktopSeams)],
+    ["مساحة الظهر (باكسبلاش)", fmt2(cut.backsplashAreaM2) + " م²"],
+    ["LED تحت العلوي", fmt2(cut.ledUnderM) + " م"],
+    ["LED تحت السوكل", fmt2(cut.ledToeM) + " م"]
   ];
   $("cutStats").innerHTML = stats.map(function(s){
     return "<div class='stat'><p class='sl'>" + s[0] + "</p><p class='sv tabnums'>" + s[1] + "</p></div>";
@@ -2876,6 +2953,7 @@ function renderCut(){
   var _li2 = legInfo(cut, state.prices, data.legStyle);
   var acc = [["مفصلات", cut.hinges],
     (data.handleStyle || "bar") === "gola" ? ["بروفايل جولا", (cut.golaMm / 1000).toFixed(2) + " م"] : ["مقابض (" + handleStyleName(data.handleStyle) + ")", cut.handles],
+    ["مسامير مقابض", cut.handleScrews],
     ["مجاري أدراج", cut.runners], [_li2.label, _li2.count], ["حوامل أرفف", cut.shelfSupports], ["أحواض", cut.sinks]];
   $("accList").innerHTML = acc.map(function(a){ return "<li>" + a[0] + ": <b class='tabnums'>" + a[1] + "</b></li>"; }).join("");
   $("perUnit").innerHTML = cut.perUnit.map(function(c){
@@ -3437,7 +3515,7 @@ var GL3D = (function(){
       transparent: true, opacity: 0.45, depthWrite: false });
     var W = u.width * S, H = u.height * S, D = u.depth * S;
     var isBase = kind === "base", isWall = kind === "wall", isTop = kind === "top";
-    var legH = isBase ? ((data.legStyle || "adjustable") === "none" ? 0 : 0.1) : 0;
+    var legH = isBase ? ((data.legStyle || "adjustable") === "none" ? 0 : ((data.legHeight || 100) / 1000)) : 0;
     var bodyH = H - legH;
     var mountY = unitY(u) * S;
     var grp = new THREE.Group();
@@ -3455,7 +3533,8 @@ var GL3D = (function(){
       var ls = data.legStyle || "adjustable";
       if (ls === "none" || legH <= 0) return;
       if (ls === "plinth" && !unitDiagonal(u)){
-        var pb = new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, legH, D - 0.15), darkMat);
+        var _pr = (data.plinthRecess || 75) / 1000;
+        var pb = new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, legH, Math.max(0.1, D - 2 * _pr)), darkMat);
         pb.position.set(0, legH / 2, 0);
         pb.castShadow = true; pb.receiveShadow = true;
         grp.add(pb);
@@ -3529,6 +3608,10 @@ var GL3D = (function(){
       var led = new THREE.Mesh(new THREE.BoxGeometry(W - 0.06, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
       led.position.set(0, y0 - 0.015, frontZ - 0.01); grp.add(led);
     }
+    if (isBase && data.toeKickLed){
+      var tk = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
+      tk.position.set(0, 0.012, frontZ - 0.09); grp.add(tk);
+    }
     var post = 0.028;
     [-1, 1].forEach(function(sx){ [-1, 1].forEach(function(sz){
       box(post, bodyH, post, profileMat, sx * (W / 2 - post / 2), yc, sz * (D / 2 - post / 2));
@@ -3549,6 +3632,31 @@ var GL3D = (function(){
     // knob, edge lip, gola (recessed channel, no protruding handle)
     function makeHandle(parent, x, y, z, wdt, isDoor){
       var style = data.handleStyle || "bar";
+      if (style === "push") return; // push-to-open: no handle, mechanism only
+      if (style === "cup"){
+        if (isDoor){
+          // cup pulls stay off doors: fall back to a knob
+          var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.025, 8), chromeMat);
+          stem.rotation.x = Math.PI / 2; stem.position.set(x, y, z + 0.012); parent.add(stem);
+          var knob = new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 12), chromeMat);
+          knob.position.set(x, y, z + 0.03); knob.castShadow = true; parent.add(knob);
+          return;
+        }
+        var cup = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.12, wdt), 0.05, 0.02), chromeMat);
+        cup.position.set(x, y, z + 0.005); cup.castShadow = true; parent.add(cup);
+        return;
+      }
+      if (style === "leather"){
+        var barLen = isDoor ? wdt : wdt;
+        var lb = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, barLen, 10), chromeMat);
+        if (!isDoor) lb.rotation.z = Math.PI / 2;
+        lb.position.set(x, y, z); lb.castShadow = true; parent.add(lb);
+        var wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, barLen * 0.6, 10),
+          new THREE.MeshStandardMaterial({ color: "#7a4a2b", roughness: 0.8 }));
+        if (!isDoor) wrap.rotation.z = Math.PI / 2;
+        wrap.position.set(x, y, z); wrap.castShadow = true; parent.add(wrap);
+        return;
+      }
       if (style === "gola"){
         var ch = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.16, wdt), 0.022, 0.012), darkMat);
         ch.position.set(x, y, z - 0.004);
@@ -3568,7 +3676,7 @@ var GL3D = (function(){
         return;
       }
       if (isDoor){
-        var v = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 10), chromeMat);
+        var v = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, wdt, 10), chromeMat);
         v.position.set(x, y, z); v.castShadow = true; parent.add(v);
         return;
       }
@@ -3579,10 +3687,13 @@ var GL3D = (function(){
       parent.add(h);
     }
     function makeDoor(doorW, doorH, cx, cy, hingeSide, glazed){
+      var flap = unitFlap(u);
       var pivot = new THREE.Group();
-      pivot.position.set(cx + hingeSide * (doorW / 2), cy, frontZ + 0.012);
+      if (flap){ pivot.position.set(cx, cy + doorH / 2, frontZ + 0.012); }
+      else { pivot.position.set(cx + hingeSide * (doorW / 2), cy, frontZ + 0.012); }
       var inner = new THREE.Group();
-      inner.position.x = -hingeSide * (doorW / 2);
+      if (flap){ inner.position.y = -doorH / 2; }
+      else { inner.position.x = -hingeSide * (doorW / 2); }
       pivot.add(inner);
       var rail = 0.045;
       function mk(w, h, x, y){
@@ -3601,10 +3712,13 @@ var GL3D = (function(){
       if (glazed) panelMesh.renderOrder = 2;
       inner.add(panelMesh);
       var handleY = (isWall || isTop) ? -doorH / 2 + 0.07 : isBase ? doorH / 2 - 0.07 : 0;
-      makeHandle(inner, hingeSide * -(doorW / 2 - 0.07), handleY, 0.03, 0.11, true);
+      var barLen = doorW >= 0.6 ? 0.16 : 0.128;
+      // flap (lift-up) door: handle centered at the bottom edge, horizontal like a drawer pull
+      var hx = flap ? 0 : hingeSide * -(doorW / 2 - 0.07);
+      makeHandle(inner, hx, handleY, 0.03, barLen, !flap);
       grp.add(pivot);
       // dir is chosen so the door swings OUT of the unit, toward the room.
-      doors.push({ group: pivot, dir: hingeSide === -1 ? -1 : 1 });
+      doors.push({ group: pivot, dir: hingeSide === -1 ? -1 : 1, flap: flap });
     }
     if (u.doors > 0 && doorZoneH > 0.1){
       var doorW = (W - 0.03) / u.doors;
@@ -3631,7 +3745,14 @@ var GL3D = (function(){
         var frame = new THREE.Mesh(new THREE.BoxGeometry(W - 0.03, 0.02, 0.006), profileMat);
         frame.position.set(0, cy2 + each / 2 - 0.014, 0.008);
         dg.add(frame);
-        makeHandle(dg, 0, cy2 + each / 2 - 0.055, 0.023, Math.min(0.16, W * 0.4), false);
+        var dw = Math.max(0.096, Math.min(0.32, W * 0.33));
+        var _hs = data.handleStyle || "bar";
+        if (W > 0.9 && (_hs === "bar" || _hs === "edge" || _hs === "leather")){
+          makeHandle(dg, -W / 3, cy2 + each / 2 - 0.055, 0.023, dw, false);
+          makeHandle(dg, W / 3, cy2 + each / 2 - 0.055, 0.023, dw, false);
+        } else {
+          makeHandle(dg, 0, cy2 + each / 2 - 0.055, 0.023, dw, false);
+        }
         drawers.push({ group: dg, baseZ: frontZ + 0.012 });
       }
     }
@@ -3849,9 +3970,13 @@ var GL3D = (function(){
     leftWall.rotation.y = Math.PI / 2; leftWall.position.set(0, RH / 2, RD / 2); leftWall.receiveShadow = true; room.add(leftWall);
     var rightWall = new THREE.Mesh(new THREE.PlaneGeometry(RD, RH), wallMat);
     rightWall.rotation.y = -Math.PI / 2; rightWall.position.set(RW, RH / 2, RD / 2); rightWall.receiveShadow = true; room.add(rightWall);
-    var splash = new THREE.Mesh(new THREE.PlaneGeometry(RW, 0.6),
-      new THREE.MeshStandardMaterial({ color: "#8d99a3", roughness: 0.35, metalness: 0.3 }));
-    splash.position.set(RW / 2, 1.15, 0.004);
+    var _bh = ((data.backsplashH || 60) / 100);
+    var _maxBH = 0; (data.units || []).forEach(function(u){ if (unitKind(u) === "base") _maxBH = Math.max(_maxBH, u.height); });
+    if (_maxBH <= 0) _maxBH = 860;
+    var _wt = (_maxBH + 28) * S;
+    var splash = new THREE.Mesh(new THREE.PlaneGeometry(RW, _bh),
+      new THREE.MeshStandardMaterial({ color: backsplashHex(data.backsplashMat), roughness: 0.35, metalness: 0.3 }));
+    splash.position.set(RW / 2, _wt + _bh / 2, 0.004);
     room.add(splash);
     (data.columns || []).forEach(function(c){
       var cw = c.width * S, cd = c.depth * S;
@@ -4055,7 +4180,7 @@ var GL3D = (function(){
       }
       var target = state.doorsOpen ? 1 : 0;
       openAmount += (target - openAmount) * 0.12;
-      doors.forEach(function(d){ d.group.rotation.y = openAmount * d.dir * 1.85; });
+      doors.forEach(function(d){ if (d.flap) d.group.rotation.x = -openAmount * 1.5; else d.group.rotation.y = openAmount * d.dir * 1.85; });
       drawers.forEach(function(dr){ dr.group.position.z = dr.baseZ + openAmount * 0.3; });
       controls.update();
       renderer.render(scene, camera);
@@ -4300,6 +4425,33 @@ function wire(){
   $("selLegStyle").addEventListener("change", function(){
     state.data.legStyle = $("selLegStyle").value; afterChange();
   });
+  $("selLegHeight").addEventListener("change", function(){
+    var oldH = state.data.legHeight || 100;
+    var newH = Number($("selLegHeight").value || 100);
+    var delta = newH - oldH;
+    state.data.legHeight = newH;
+    // keep the carcass height constant: the total unit height follows the leg
+    if (delta !== 0 && (state.data.legStyle || "adjustable") !== "none"){
+      state.data.units.forEach(function(u){ if (unitKind(u) === "base") u.height = Math.max(400, u.height + delta); });
+    }
+    afterChange();
+  });
+  $("inpPlinthRecess").addEventListener("change", function(){
+    var v = Number($("inpPlinthRecess").value || 75);
+    state.data.plinthRecess = Math.max(40, Math.min(100, v));
+    afterChange();
+  });
+  $("selBacksplashMat").addEventListener("change", function(){
+    state.data.backsplashMat = $("selBacksplashMat").value; afterChange();
+  });
+  $("inpBacksplashH").addEventListener("change", function(){
+    var v = Number($("inpBacksplashH").value || 60);
+    state.data.backsplashH = Math.max(30, Math.min(120, v));
+    afterChange();
+  });
+  $("selToeKickLed").addEventListener("change", function(){
+    state.data.toeKickLed = $("selToeKickLed").value === "yes"; afterChange();
+  });
   $("btnExportImg").addEventListener("click", function(){
     if (window.GL3D && GL3D.exportImage()) setStatus("اتحفظت صورة التصميم 3D على جهازك (kitchen-3d.png)", "ok");
     else setStatus("تعذّر تصدير الصورة — جرّب تاني بعد ما يظهر الـ 3D", "err");
@@ -4432,7 +4584,7 @@ function wire(){
     var d = emptyProject(), src = draft.data;
     d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor; d.customProfile = src.customProfile || ""; d.customSheet = src.customSheet || ""; d.customDoor = src.customDoor || "";
     d.sheetType = src.sheetType || d.sheetType; d.countertop = src.countertop || d.countertop;
-    d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.handleStyle = src.handleStyle || "bar"; d.legStyle = src.legStyle || "adjustable"; d.notes = src.notes || "";
+    d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.handleStyle = src.handleStyle || "bar"; d.legStyle = src.legStyle || "adjustable"; d.legHeight = src.legHeight || 100; d.plinthRecess = src.plinthRecess || 75; d.backsplashMat = src.backsplashMat || "ceramic"; d.backsplashH = src.backsplashH || 60; d.toeKickLed = !!src.toeKickLed; d.notes = src.notes || "";
     state.data = d;
     $("inpName").value = state.projectName;
     $("inpClient").value = state.clientName;
@@ -4446,7 +4598,7 @@ function wire(){
       var d2 = emptyProject(), src2 = list[0].data || {};
       d2.room = src2.room || d2.room; d2.profileColor = src2.profileColor || d2.profileColor; d2.customProfile = src2.customProfile || ""; d2.customSheet = src2.customSheet || ""; d2.customDoor = src2.customDoor || "";
       d2.sheetType = src2.sheetType || d2.sheetType; d2.countertop = src2.countertop || d2.countertop;
-      d2.units = Array.isArray(src2.units) ? src2.units : []; d2.columns = Array.isArray(src2.columns) ? src2.columns : []; d2.appliances = Array.isArray(src2.appliances) ? src2.appliances : []; d2.openings = Array.isArray(src2.openings) ? src2.openings : []; d2.handleStyle = src2.handleStyle || "bar"; d2.legStyle = src2.legStyle || "adjustable"; d2.notes = src2.notes || "";
+      d2.units = Array.isArray(src2.units) ? src2.units : []; d2.columns = Array.isArray(src2.columns) ? src2.columns : []; d2.appliances = Array.isArray(src2.appliances) ? src2.appliances : []; d2.openings = Array.isArray(src2.openings) ? src2.openings : []; d2.handleStyle = src2.handleStyle || "bar"; d2.legStyle = src2.legStyle || "adjustable"; d2.legHeight = src2.legHeight || 100; d2.plinthRecess = src2.plinthRecess || 75; d2.backsplashMat = src2.backsplashMat || "ceramic"; d2.backsplashH = src2.backsplashH || 60; d2.toeKickLed = !!src2.toeKickLed; d2.notes = src2.notes || "";
       state.data = d2;
       $("inpName").value = state.projectName;
       $("inpClient").value = state.clientName;
