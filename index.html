@@ -3397,9 +3397,9 @@ var GL3D = (function(){
     try {
       var envScene = new THREE.Scene();
       var panelGeo = new THREE.PlaneGeometry(12, 12);
-      function envPanel(color, mult, x, y, z, rx, ry){
+      function envPanel(color, mult, x, y, z, rx, ry, w, h){
         var m = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(mult), side: THREE.DoubleSide });
-        var pn = new THREE.Mesh(panelGeo, m);
+        var pn = new THREE.Mesh((w && h) ? new THREE.PlaneGeometry(w, h) : panelGeo, m);
         pn.position.set(x, y, z); pn.rotation.set(rx || 0, ry || 0, 0);
         envScene.add(pn);
       }
@@ -3407,7 +3407,9 @@ var GL3D = (function(){
       envPanel(0xffffff, 1, 0, 2, -7, 0, 0);             // bright back wall (v31: was 2.2)
       envPanel(0xf3ead9, 0.8, 7, 2, 0, 0, -Math.PI / 2);    // warm right wall (v31: was 1.6)
       envPanel(0xdfe8ee, 0.6, -7, 2, 0, 0, Math.PI / 2);    // cool left wall (v31: was 1.4)
-      envPanel(0x8a7f70, 0.3, 0, -2, 0, -Math.PI / 2, 0);   // floor (v31: was 0.7 — dark floor gives chrome/glass something to reflect against)
+      envPanel(0x8a7f70, 0.18, 0, -2, 0, -Math.PI / 2, 0);   // floor (v32: darker still — chrome needs dark areas to reflect)
+      envPanel(0x1a1a1a, 1, 0, 2, 7, 0, 0);                 // dark front wall, behind the camera
+      envPanel(0xffffff, 3, -3.5, 2.5, 7, 0, 0, 2.5, 5);    // bright window strip on the front-left
       var pmrem = new THREE.PMREMGenerator(renderer);
       scene.environment = pmrem.fromScene(envScene, 0.04).texture;
       pmrem.dispose();
@@ -3539,10 +3541,10 @@ var GL3D = (function(){
     g.fillStyle = "#eceae6"; g.fillRect(0, 0, 512, 512);
     var rnd = 1234567;
     function fr(){ rnd = (rnd * 1103515245 + 12345) % 2147483648; return rnd / 2147483648; }
-    for (var i = 0; i < 16; i++){
+    for (var i = 0; i < 22; i++){
       var x = fr() * 512, y = fr() * 512;
-      g.strokeStyle = "rgba(110,115,122," + (0.08 + fr() * 0.14) + ")";
-      g.lineWidth = 0.6 + fr() * 2.2;
+      g.strokeStyle = "rgba(110,115,122," + (0.16 + fr() * 0.22) + ")";
+      g.lineWidth = 1 + fr() * 3.5;
       g.beginPath(); g.moveTo(x, y);
       for (var s2 = 0; s2 < 5; s2++){
         x += (fr() - 0.5) * 220; y += (fr() - 0.5) * 220;
@@ -3554,8 +3556,21 @@ var GL3D = (function(){
       g.fillStyle = "rgba(120,110,95," + (0.03 + fr() * 0.05) + ")";
       g.fillRect(fr() * 512, fr() * 512, 1.5, 1.5);
     }
+    // a few darker accent veins so the pattern reads at a glance, not only under a magnifier
+    for (var k = 0; k < 3; k++){
+      var ax = fr() * 512, ay = fr() * 512;
+      g.strokeStyle = "rgba(90,95,102,0.32)";
+      g.lineWidth = 2.5 + fr() * 1.5;
+      g.beginPath(); g.moveTo(ax, ay);
+      for (var s3 = 0; s3 < 4; s3++){
+        ax += (fr() - 0.5) * 260; ay += (fr() - 0.5) * 260;
+        g.quadraticCurveTo(ax + (fr() - 0.5) * 90, ay + (fr() - 0.5) * 90, ax, ay);
+      }
+      g.stroke();
+    }
     var t = new THREE.CanvasTexture(cv);
     t.encoding = THREE.sRGBEncoding;
+    t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 1);
     _marbleTex = t;
     return t;
   }
@@ -3642,7 +3657,7 @@ var GL3D = (function(){
     var darkMat = mat("#26282c", 0.4, 0.5);
     var chromeMat = mat("#e6ebf0", 0.8, 0.25); // v30: a real envmap exists now, so true chrome reads bright (metalness 1 with no envmap renders near-black)
     var glassMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color("#9fc3d2"), metalness: 0, roughness: 0.08,
-      transparent: true, opacity: 0.32, depthWrite: false, envMapIntensity: 1.5 }); // v31: was near-opaque white against the white interior
+      transparent: true, opacity: 0.38, depthWrite: false, envMapIntensity: 1.5 }); // v32: 0.32 was still too pale to read as glass
     var W = u.width * S, H = u.height * S, D = u.depth * S;
     var isBase = kind === "base", isWall = kind === "wall", isTop = kind === "top";
     var legH = isBase ? ((data.legStyle || "adjustable") === "none" ? 0 : ((data.legHeight || 100) / 1000)) : 0;
@@ -4109,7 +4124,7 @@ var GL3D = (function(){
     if (_maxBH <= 0) _maxBH = 860;
     var _wt = (_maxBH + 28) * S;
     var splash = new THREE.Mesh(new THREE.PlaneGeometry(RW, _bh),
-      new THREE.MeshStandardMaterial({ color: backsplashHex(data.backsplashMat), roughness: 0.35, metalness: 0.3 }));
+      new THREE.MeshStandardMaterial({ color: backsplashHex(data.backsplashMat), roughness: 0.75, metalness: 0.05 })); // v32: matte stone/ceramic like the reference photo
     splash.position.set(RW / 2, _wt + _bh / 2, 0.004);
     room.add(splash);
     (data.columns || []).forEach(function(c){
@@ -4365,13 +4380,15 @@ var GL3D = (function(){
       if (saved){
         state.doorsOpen = saved.doorsOpen; openAmount = saved.openAmount;
         scene.background = saved.bg;
-        renderer.setSize(saved.w, saved.h, false);
-        camera.aspect = saved.aspect; camera.updateProjectionMatrix();
+        resize();
         renderer.render(scene, camera);
+        // v32: a 4K render can leave the live canvas black on some browsers until the next
+        // repaint — force a second render shortly after restore
+        setTimeout(function(){ try { resize(); renderer.render(scene, camera); void mount.offsetWidth; } catch (e2) {} }, 150);
       }
       return true;
     } catch (e) {
-      if (saved){ try { renderer.setSize(saved.w, saved.h, false); camera.aspect = saved.aspect; camera.updateProjectionMatrix(); scene.background = saved.bg; state.doorsOpen = saved.doorsOpen; openAmount = saved.openAmount; } catch (e2) {} }
+      if (saved){ try { renderer.setSize(saved.w, saved.h, false); camera.aspect = saved.aspect; camera.updateProjectionMatrix(); scene.background = saved.bg; state.doorsOpen = saved.doorsOpen; openAmount = saved.openAmount; renderer.render(scene, camera); setTimeout(function(){ try { resize(); renderer.render(scene, camera); } catch (e2) {} }, 150); } catch (e2) {} }
       return false;
     }
   }
