@@ -228,6 +228,7 @@ main{padding-bottom:40px}
         <button type="button" class="vbtn" id="btnFloatCatalog">▦ الوحدات</button>
         <button type="button" class="vbtn" id="btnExportImg">تصدير صورة 3D</button>
         <button type="button" class="vbtn" id="btnExport4k">تصدير 4K</button>
+        <button type="button" class="vbtn" id="btnVideo360">🎥 فيديو 360°</button>
         <button type="button" class="vbtn" id="btnGlRetry">تحديث العرض</button>
         <span class="vchip hidden" id="selChip"></span>
         </span>
@@ -262,6 +263,7 @@ main{padding-bottom:40px}
       <label class="flabel" style="margin-top:12px"><span>صورة ملمس للحوائط (JPG/PNG)</span><input type="file" id="wallTexUpload" accept="image/*"></label>
       <div class="btnrow" style="margin-top:8px"><button type="button" class="btn" id="btnClearWallTex">مسح ملمس الحوائط</button></div>
       <p class="tiny dim" id="wallTexStatus" style="margin-top:6px">الملمس بيغلب اللون، وبيتخزن على جهازك بس ومش بيتنقل مع ملف المشروع — أما اللون فبيتحفظ مع المشروع وبيتنقل معاه.</p>
+      <label class="flabel" style="margin-top:10px"><span>الحيطة الرابعة (الأمامية)</span><select id="selFrontWall"><option value="no">مخفية — عشان تشوف المطبخ</option><option value="yes">ظاهرة في الـ3D</option></select></label>
     </div>
 
     <!-- columns -->
@@ -293,6 +295,22 @@ main{padding-bottom:40px}
       </div>
       <div class="btnrow" style="margin-top:10px"><button type="button" class="btn primary" id="btnAddOpening">إضافة</button></div>
       <ul class="perunit" id="opList" style="margin-top:10px"></ul>
+    </div>
+
+    <!-- wall letters -->
+    <div class="card">
+      <h2>حروف على الحيطة</h2>
+      <p class="small dim" style="margin-top:2px">اكتب كلمة أو اسم يظهر على الحيطة في الـ3D — زي اسم العميل أو كلمة ترحيب. حدد الحيطة ومكانها وحجم الحروف ولونها.</p>
+      <div class="grid3" style="margin-top:10px">
+        <label class="flabel"><span>النص</span><input type="text" id="wtText" value="مطبخ" maxlength="30"></label>
+        <label class="flabel"><span>الحيطة</span><select id="wtWall"><option value="back">حيطة الظهر</option><option value="left">الحيطة الشمال</option><option value="right">الحيطة اليمين</option><option value="front">الحيطة الأمامية</option></select></label>
+        <label class="flabel"><span>البُعد من بداية الحيطة (سم)</span><input type="number" id="wtOffset" value="100" min="0" step="5"></label>
+        <label class="flabel"><span>الارتفاع عن الأرض (سم)</span><input type="number" id="wtY" value="170" min="30" step="5"></label>
+        <label class="flabel"><span>حجم الحرف (سم)</span><input type="number" id="wtSize" value="15" min="5" max="60" step="1"></label>
+        <label class="flabel"><span>اللون</span><input type="color" id="wtColor" value="#26282c"></label>
+      </div>
+      <div class="btnrow" style="margin-top:10px"><button type="button" class="btn primary" id="btnAddWallText">إضافة الحروف</button></div>
+      <ul class="perunit" id="wtList" style="margin-top:10px"></ul>
     </div>
 
     <!-- catalogue -->
@@ -1886,7 +1904,7 @@ function cornerAngle(u){ var c = u.corner || {}; return (c.angle != null ? c.ang
 function cornerDiagCm(u){ var ax = (u.width - cornerB(u)) / 10, az = (u.depth - cornerD(u)) / 10; var th = cornerAngle(u) * Math.PI / 180; return Math.sqrt(Math.max(0, ax * ax + az * az - 2 * ax * az * Math.cos(th))); }
 var BAR_LENGTH_MM = 6000;
 
-function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", handleStyle:"bar", legStyle:"adjustable", legHeight:100, plinthRecess:75, backsplashMat:"ceramic", backsplashH:60, toeKickLed:false, wallColor:"#cfc6b4", units:[], columns:[], appliances:[], openings:[], notes:"" }; }
+function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", handleStyle:"bar", legStyle:"adjustable", legHeight:100, plinthRecess:75, backsplashMat:"ceramic", backsplashH:60, toeKickLed:false, wallColor:"#cfc6b4", showFrontWall:false, wallTexts:[], units:[], columns:[], appliances:[], openings:[], notes:"" }; }
 var uidCounter = 0;
 function newUid(){ uidCounter += 1; return "u" + Date.now().toString(36) + "-" + uidCounter; }
 function makeUnit(t, wall, offset){
@@ -2629,7 +2647,7 @@ function loadProjectById(id){
   var src = found.data || {};
   d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor; d.customProfile = src.customProfile || ""; d.customSheet = src.customSheet || ""; d.customDoor = src.customDoor || "";
   d.sheetType = src.sheetType || d.sheetType; d.countertop = src.countertop || d.countertop;
-  d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.handleStyle = src.handleStyle || "bar"; d.legStyle = src.legStyle || "adjustable"; d.legHeight = src.legHeight || 100; d.plinthRecess = src.plinthRecess || 75; d.backsplashMat = src.backsplashMat || "ceramic"; d.backsplashH = src.backsplashH || 60; d.wallColor = src.wallColor || "#cfc6b4"; d.toeKickLed = !!src.toeKickLed; d.notes = src.notes || "";
+  d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.handleStyle = src.handleStyle || "bar"; d.legStyle = src.legStyle || "adjustable"; d.legHeight = src.legHeight || 100; d.plinthRecess = src.plinthRecess || 75; d.backsplashMat = src.backsplashMat || "ceramic"; d.backsplashH = src.backsplashH || 60; d.wallColor = src.wallColor || "#cfc6b4"; d.showFrontWall = !!src.showFrontWall; d.wallTexts = Array.isArray(src.wallTexts) ? src.wallTexts : []; d.toeKickLed = !!src.toeKickLed; d.notes = src.notes || "";
   state.data = d;
   var _fixed = repairOverlaps(d);
   state.selectedId = null;
@@ -2953,6 +2971,15 @@ function renderDesign(){
       li.appendChild(b); ol.appendChild(li);
     });
   }
+  var wl = $("wtList"); if (wl){ wl.innerHTML = "";
+    (data.wallTexts || []).forEach(function(w){
+      var li = document.createElement("li");
+      li.innerHTML = "<b>" + esc(w.text) + "</b> — " + esc(WT_WALLS[w.wall] || w.wall) + " — على بُعد <span class='tabnums'>" + (w.offset / 10) + "</span> سم، حجم <span class='tabnums'>" + (w.size / 10) + "</span> سم";
+      var b = document.createElement("button"); b.type = "button"; b.className = "btn danger-o"; b.textContent = "حذف";
+      b.addEventListener("click", function(){ removeWallText(w.id); });
+      li.appendChild(b); wl.appendChild(li);
+    });
+  }
   var hs = $("selHandleStyle"); if (hs) hs.value = data.handleStyle || "bar";
   var ls = $("selLegStyle"); if (ls) ls.value = data.legStyle || "adjustable";
   var lh = $("selLegHeight"); if (lh) lh.value = String(data.legHeight || 100);
@@ -2961,6 +2988,7 @@ function renderDesign(){
   var bh = $("inpBacksplashH"); if (bh) bh.value = data.backsplashH || 60;
   var tk = $("selToeKickLed"); if (tk) tk.value = data.toeKickLed ? "yes" : "no";
   var wp = $("wallColorPick"); if (wp) wp.value = data.wallColor || "#cfc6b4";
+  var fw = $("selFrontWall"); if (fw) fw.value = data.showFrontWall ? "yes" : "no";
   var wh = $("worktopH");
   if (wh){
     var maxBH = 0;
@@ -4297,6 +4325,48 @@ var GL3D = (function(){
     leftWall.rotation.y = Math.PI / 2; leftWall.position.set(0, RH / 2, RD / 2); leftWall.receiveShadow = true; room.add(leftWall);
     var rightWall = new THREE.Mesh(new THREE.PlaneGeometry(RD, RH), wallMat);
     rightWall.rotation.y = -Math.PI / 2; rightWall.position.set(RW, RH / 2, RD / 2); rightWall.receiveShadow = true; room.add(rightWall);
+    if (data.showFrontWall){
+      // v38: the fourth wall — DoubleSide so it is visible from the normal outside camera too
+      var wallMatFront = new THREE.MeshStandardMaterial({ color: wallHex, roughness: 0.95, side: THREE.DoubleSide });
+      if (wt){
+        var wtFront = wt.clone(); wtFront.needsUpdate = true; wtFront.repeat.set(RW, RH);
+        wallMatFront.map = wtFront; wallMatFront.color.set("#ffffff");
+      }
+      var frontWall = new THREE.Mesh(new THREE.PlaneGeometry(RW, RH), wallMatFront);
+      frontWall.rotation.y = Math.PI; frontWall.position.set(RW / 2, RH / 2, RD); frontWall.receiveShadow = true; room.add(frontWall);
+    }
+    // wall letters (v38): canvas-texture decals on the walls
+    (data.wallTexts || []).forEach(function(wt2){
+      if (!wt2.text) return;
+      if (wt2.wall === "front" && !data.showFrontWall) return; // no wall to hang it on
+      var cv = document.createElement("canvas");
+      var ctx = cv.getContext("2d");
+      var fontPx = 200;
+      ctx.font = "bold " + fontPx + "px Arial, sans-serif";
+      var tw = Math.max(10, ctx.measureText(wt2.text).width);
+      cv.width = Math.ceil(tw + 80); cv.height = 300;
+      var c2 = cv.getContext("2d");
+      c2.font = "bold " + fontPx + "px Arial, sans-serif";
+      c2.textAlign = "center"; c2.textBaseline = "middle";
+      c2.fillStyle = wt2.color || "#26282c";
+      c2.fillText(wt2.text, cv.width / 2, cv.height / 2 + 10);
+      var tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding;
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      var hM = (wt2.size || 150) / 1000;
+      var wM = hM * (cv.width / cv.height);
+      var pm = new THREE.Mesh(new THREE.PlaneGeometry(wM, hM),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+      var yM = (wt2.y || 1700) / 1000;
+      var offM = (wt2.offset || 0) / 1000;
+      var wallLen = (wt2.wall === "back" || wt2.wall === "front") ? RW : RD;
+      var half = wM / 2 + 0.05;
+      var cx = Math.min(Math.max(offM + half, half), Math.max(half, wallLen - half));
+      if (wt2.wall === "back"){ pm.position.set(cx, yM, 0.012); }
+      else if (wt2.wall === "left"){ pm.rotation.y = Math.PI / 2; pm.position.set(0.012, yM, cx); }
+      else if (wt2.wall === "right"){ pm.rotation.y = -Math.PI / 2; pm.position.set(RW - 0.012, yM, RD - cx); }
+      else { pm.rotation.y = Math.PI; pm.position.set(RW - cx, yM, RD - 0.012); }
+      room.add(pm);
+    });
     var _bh = ((data.backsplashH || 60) / 100);
     var _maxBH = 0; (data.units || []).forEach(function(u){ if (unitKind(u) === "base") _maxBH = Math.max(_maxBH, u.height); });
     if (_maxBH <= 0) _maxBH = 860;
@@ -4534,6 +4604,7 @@ var GL3D = (function(){
   function findGroup(id){ for (var i=0;i<unitsGroup.children.length;i++) if (unitsGroup.children[i].userData.unitId===id) return unitsGroup.children[i]; return null; }
   renderer.domElement.addEventListener("pointerdown", function(e){
     downX = e.clientX; downY = e.clientY;
+    if (videoRec) return;
     if (!dragMode || !lastData) return;
     var id = pickUnit(e);
     if (!id) return;
@@ -4581,6 +4652,7 @@ var GL3D = (function(){
       return;
     }
     if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+    if (videoRec) return;
     var part = pickPart(e);
     var id = part ? part.unitId : pickUnit(e);
     if (part && state.selectedId === id){ togglePart(part); return; } // second tap on the selected unit: open/close just that door/drawer
@@ -4612,7 +4684,26 @@ var GL3D = (function(){
       }
       doors.forEach(function(d){ var t = partOpenTarget(d.unitId, "door", d.idx); d.amt += (t - d.amt) * 0.12; if (d.flap) d.group.rotation.x = -d.amt * 1.5; else d.group.rotation.y = d.amt * d.dir * 1.85; });
       drawers.forEach(function(dr){ var t2 = partOpenTarget(dr.unitId, "drawer", dr.idx); dr.amt += (t2 - dr.amt) * 0.12; dr.group.position.z = dr.baseZ + dr.amt * 0.3; });
-      controls.update();
+      if (videoRec){
+        // 360° video: one full orbit around the room, then stop and download
+        var rw = lastData ? lastData.room.width / 1000 : 3.6, rd = lastData ? lastData.room.depth / 1000 : 3;
+        var p = (performance.now() - videoRec.startT) / videoRec.dur;
+        if (p >= 1){ stopVideo360(); }
+        else {
+          var ang = p * Math.PI * 2 - Math.PI / 2;
+          var R = Math.max(rw, rd) * 1.35 + 0.6;
+          camera.position.set(rw / 2 + Math.cos(ang) * R, 2.3, rd / 2 + Math.sin(ang) * R);
+          camera.lookAt(rw / 2, 0.9, rd / 2);
+          var sec = Math.ceil((videoRec.dur - (performance.now() - videoRec.startT)) / 1000);
+          if (sec !== videoRec.lastSec){
+            videoRec.lastSec = sec;
+            var b360 = document.getElementById("btnVideo360");
+            if (b360) b360.textContent = "⏹ إيقاف التسجيل (" + sec + " ث)";
+          }
+        }
+      } else {
+        controls.update();
+      }
       renderer.render(scene, camera);
       window.__glDiag.frames++;
       if (!window.__glFirstFrame){ window.__glFirstFrame = true; var _gl = document.getElementById("glLoading"); if (_gl) _gl.classList.add("hidden"); }
@@ -4665,9 +4756,62 @@ var GL3D = (function(){
       return false;
     }
   }
+  // 360° video recording (v38): orbit the camera once around the kitchen while
+  // MediaRecorder captures the canvas stream, then download the video file.
+  var videoRec = null;
+  function isRecording360(){ return !!videoRec; }
+  function startVideo360(){
+    if (videoRec) return false;
+    if (typeof MediaRecorder === "undefined" || !renderer.domElement.captureStream) return false;
+    var stream;
+    try { stream = renderer.domElement.captureStream(30); } catch (e){ return false; }
+    var mime = "";
+    ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"].forEach(function(m){
+      if (!mime){ try { if (MediaRecorder.isTypeSupported(m)) mime = m; } catch (e){} }
+    });
+    var rec;
+    try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 2500000 } : { videoBitsPerSecond: 2500000 }); }
+    catch (e){ return false; }
+    var chunks = [];
+    rec.ondataavailable = function(ev){ if (ev.data && ev.data.size) chunks.push(ev.data); };
+    var savedCam = { pos: camera.position.clone(), tgt: controls.target.clone(), doorsOpen: state.doorsOpen };
+    var savedFront = lastData ? !!lastData.showFrontWall : false;
+    if (lastData) lastData.showFrontWall = false; // hide the front wall so the orbit sees the kitchen from all sides
+    state.doorsOpen = true; // open doors for the video, like the 4K export
+    videoRec = { rec: rec, chunks: chunks, mime: mime, savedCam: savedCam, savedFront: savedFront, startT: performance.now(), dur: 12000, lastSec: -1 };
+    rebuild(lastData || state.data, state.selectedId);
+    controls.enabled = false;
+    try { rec.start(250); } catch (e){ stopVideo360(); return false; }
+    return true;
+  }
+  function stopVideo360(){
+    if (!videoRec) return;
+    var v = videoRec; videoRec = null;
+    var btn = document.getElementById("btnVideo360");
+    if (btn){ btn.textContent = "🎥 فيديو 360°"; btn.classList.remove("on"); }
+    v.rec.onstop = function(){
+      var type = v.mime || v.rec.mimeType || "video/webm";
+      var ext = type.indexOf("mp4") >= 0 ? "mp4" : "webm";
+      var blob = new Blob(v.chunks, { type: type });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "kitchen-360." + ext;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 5000);
+      setStatus("اتحفظ فيديو 360° على جهازك (kitchen-360." + ext + ")", "ok");
+    };
+    try { v.rec.stop(); } catch (e){}
+    camera.position.copy(v.savedCam.pos);
+    controls.target.copy(v.savedCam.tgt);
+    controls.enabled = true;
+    state.doorsOpen = v.savedCam.doorsOpen;
+    if (lastData) lastData.showFrontWall = v.savedFront;
+    rebuild(lastData || state.data, state.selectedId);
+    controls.update();
+  }
   function forceRender(){ try { resize(); rebuild(lastData || state.data, state.selectedId); controls.update(); renderer.render(scene, camera); void mount.offsetWidth; } catch (e) {} }
   function reframe(){ if (lastData) setView(curView, lastData.room); }
-  return { rebuild: rebuild, resize: resize, setView: setView, reframe: reframe, setDragMode: setDragMode, exportImage: exportImage, forceRender: forceRender };
+  return { rebuild: rebuild, resize: resize, setView: setView, reframe: reframe, setDragMode: setDragMode, exportImage: exportImage, forceRender: forceRender, startVideo360: startVideo360, stopVideo360: stopVideo360, isRecording360: isRecording360 };
 })();
 
 // ---------------- GitHub package downloads ----------------
@@ -4773,6 +4917,24 @@ if ("serviceWorker" in navigator){
       return navigator.serviceWorker.register("data:application/javascript;base64,Ly8gU2VydmljZSB3b3JrZXIgZm9yIHRoZSBhbHVtZXRhbCBraXRjaGVuIGRlc2lnbmVyLgovLyBDYWNoZS1maXJzdCBmb3IgdGhlIGFwcCBzaGVsbCBzbyB0aGUgaW5zdGFsbGVkIGFwcCBvcGVucyBvZmZsaW5lOwovLyBuZXR3b3JrLWZpcnN0IGZvciBwYWdlIG5hdmlnYXRpb25zIHNvIGEgZnJlc2ggZGVwbG95IG9uIEdpdEh1YiBQYWdlcwovLyBzaG93cyB1cCBhcyBzb29uIGFzIHRoZSBwaG9uZSBpcyBiYWNrIG9ubGluZS4KdmFyIENBQ0hFID0gImFsdS1raXRjaGVuLXYxIjsKdmFyIENPUkUgPSBbIi4vIiwgIi4vaW5kZXguaHRtbCIsICIuL21hbmlmZXN0LndlYm1hbmlmZXN0IiwgIi4vaWNvbi0xOTIucG5nIiwgIi4vaWNvbi01MTIucG5nIl07CgpzZWxmLmFkZEV2ZW50TGlzdGVuZXIoImluc3RhbGwiLCBmdW5jdGlvbiAoZSkgewogIGUud2FpdFVudGlsKAogICAgY2FjaGVzLm9wZW4oQ0FDSEUpLnRoZW4oZnVuY3Rpb24gKGMpIHsKICAgICAgcmV0dXJuIGMuYWRkQWxsKENPUkUpOwogICAgfSkudGhlbihmdW5jdGlvbiAoKSB7CiAgICAgIHJldHVybiBzZWxmLnNraXBXYWl0aW5nKCk7CiAgICB9KQogICk7Cn0pOwoKc2VsZi5hZGRFdmVudExpc3RlbmVyKCJhY3RpdmF0ZSIsIGZ1bmN0aW9uIChlKSB7CiAgZS53YWl0VW50aWwoCiAgICBjYWNoZXMua2V5cygpLnRoZW4oZnVuY3Rpb24gKGtleXMpIHsKICAgICAgcmV0dXJuIFByb21pc2UuYWxsKAogICAgICAgIGtleXMuZmlsdGVyKGZ1bmN0aW9uIChrKSB7IHJldHVybiBrICE9PSBDQUNIRTsgfSkubWFwKGZ1bmN0aW9uIChrKSB7IHJldHVybiBjYWNoZXMuZGVsZXRlKGspOyB9KQogICAgICApOwogICAgfSkudGhlbihmdW5jdGlvbiAoKSB7CiAgICAgIHJldHVybiBzZWxmLmNsaWVudHMuY2xhaW0oKTsKICAgIH0pCiAgKTsKfSk7CgpzZWxmLmFkZEV2ZW50TGlzdGVuZXIoImZldGNoIiwgZnVuY3Rpb24gKGUpIHsKICB2YXIgcmVxID0gZS5yZXF1ZXN0OwogIGlmIChyZXEubWV0aG9kICE9PSAiR0VUIikgcmV0dXJuOwogIGlmIChyZXEubW9kZSA9PT0gIm5hdmlnYXRlIikgewogICAgZS5yZXNwb25kV2l0aCgKICAgICAgZmV0Y2gocmVxKS50aGVuKGZ1bmN0aW9uIChyZXMpIHsKICAgICAgICB2YXIgY29weSA9IHJlcy5jbG9uZSgpOwogICAgICAgIGNhY2hlcy5vcGVuKENBQ0hFKS50aGVuKGZ1bmN0aW9uIChjKSB7IGMucHV0KCIuL2luZGV4Lmh0bWwiLCBjb3B5KTsgfSk7CiAgICAgICAgcmV0dXJuIHJlczsKICAgICAgfSkuY2F0Y2goZnVuY3Rpb24gKCkgewogICAgICAgIHJldHVybiBjYWNoZXMubWF0Y2goIi4vaW5kZXguaHRtbCIpOwogICAgICB9KQogICAgKTsKICAgIHJldHVybjsKICB9CiAgZS5yZXNwb25kV2l0aCgKICAgIGNhY2hlcy5tYXRjaChyZXEpLnRoZW4oZnVuY3Rpb24gKGhpdCkgewogICAgICByZXR1cm4gaGl0IHx8IGZldGNoKHJlcSkudGhlbihmdW5jdGlvbiAocmVzKSB7CiAgICAgICAgdmFyIGNvcHkgPSByZXMuY2xvbmUoKTsKICAgICAgICBjYWNoZXMub3BlbihDQUNIRSkudGhlbihmdW5jdGlvbiAoYykgeyBjLnB1dChyZXEsIGNvcHkpOyB9KTsKICAgICAgICByZXR1cm4gcmVzOwogICAgICB9KTsKICAgIH0pCiAgKTsKfSk7Cg==");
     }).catch(function(){ /* install still works without a SW on modern Chrome */ });
   });
+}
+
+var WT_WALLS = { back:"حيطة الظهر", left:"الحيطة الشمال", right:"الحيطة اليمين", front:"الحيطة الأمامية" };
+function addWallText(){
+  var t = ($("wtText").value || "").trim(); if (!t){ setStatus("اكتب النص الأول", "err"); return; }
+  var wall = $("wtWall").value;
+  var off = Math.max(0, Number($("wtOffset").value || 0) * 10);
+  var y = Math.max(300, Number($("wtY").value || 170) * 10);
+  var size = Math.max(50, Math.min(600, Number($("wtSize").value || 15) * 10));
+  var color = $("wtColor").value || "#26282c";
+  state.data.wallTexts = state.data.wallTexts || [];
+  state.data.wallTexts.push({ id: "wt" + Date.now().toString(36), text: t, wall: wall, offset: off, y: y, size: size, color: color });
+  afterChange();
+  setStatus("اتضافت الحروف على " + (WT_WALLS[wall] || wall), "ok");
+}
+function removeWallText(id){
+  state.data.wallTexts = (state.data.wallTexts || []).filter(function(w){ return w.id !== id; });
+  afterChange();
 }
 
 // ---------------- wiring ----------------
@@ -4909,6 +5071,15 @@ function wire(){
       else setStatus("تعذّر تصدير صورة 4K — جرّب تاني بعد ما يظهر الـ 3D", "err");
     }, 60);
   });
+  $("btnVideo360").addEventListener("click", function(){
+    if (window.GL3D && GL3D.isRecording360 && GL3D.isRecording360()){ GL3D.stopVideo360(); return; }
+    if (window.GL3D && GL3D.startVideo360 && GL3D.startVideo360()){
+      var b = $("btnVideo360"); b.textContent = "⏹ إيقاف التسجيل (12 ث)"; b.classList.add("on");
+      setStatus("بيسجّل فيديو 360°… الكاميرا بتلف حوالين المطبخ 12 ثانية — الضلف بتتفتح والحيطة الأمامية مخفية أثناء التسجيل عشان المطبخ يبان من كل الجهات", "");
+    } else {
+      setStatus("المتصفح ده مش بيدعم تسجيل الفيديو — جرّب كروم على أندرويد أو على الكمبيوتر", "err");
+    }
+  });
   $("btnDelSel").addEventListener("click", function(){
     var u = selectedUnit();
     if (!u){ setStatus("اختار وحدة من الـ 3D أو من القايمة الأول", "err"); return; }
@@ -5001,6 +5172,9 @@ function wire(){
     rd.readAsDataURL(f);
   });
   $("btnClearWallTex").addEventListener("click", function(){ try { localStorage.removeItem("alu3d.github.wallTexture.v1"); } catch(e){} $("wallTexUpload").value = ""; $("wallTexStatus").textContent = "اتمسح ملمس الحوائط."; afterChange(); });
+  // front wall + wall letters (v38)
+  $("selFrontWall").addEventListener("change", function(){ state.data.showFrontWall = $("selFrontWall").value === "yes"; afterChange(); });
+  $("btnAddWallText").addEventListener("click", addWallText);
   $("edPrev").addEventListener("click", function(){ var u = selectedUnit(); if (u) swapWithNeighbor(u, -1); });
   $("edNext").addEventListener("click", function(){ var u = selectedUnit(); if (u) swapWithNeighbor(u, 1); });
   $("edDup").addEventListener("click", function(){ var u = selectedUnit(); if (u) duplicateUnit(u); });
@@ -5053,7 +5227,7 @@ function wire(){
     var d = emptyProject(), src = draft.data;
     d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor; d.customProfile = src.customProfile || ""; d.customSheet = src.customSheet || ""; d.customDoor = src.customDoor || "";
     d.sheetType = src.sheetType || d.sheetType; d.countertop = src.countertop || d.countertop;
-    d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.handleStyle = src.handleStyle || "bar"; d.legStyle = src.legStyle || "adjustable"; d.legHeight = src.legHeight || 100; d.plinthRecess = src.plinthRecess || 75; d.backsplashMat = src.backsplashMat || "ceramic"; d.backsplashH = src.backsplashH || 60; d.wallColor = src.wallColor || "#cfc6b4"; d.toeKickLed = !!src.toeKickLed; d.notes = src.notes || "";
+    d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.handleStyle = src.handleStyle || "bar"; d.legStyle = src.legStyle || "adjustable"; d.legHeight = src.legHeight || 100; d.plinthRecess = src.plinthRecess || 75; d.backsplashMat = src.backsplashMat || "ceramic"; d.backsplashH = src.backsplashH || 60; d.wallColor = src.wallColor || "#cfc6b4"; d.showFrontWall = !!src.showFrontWall; d.wallTexts = Array.isArray(src.wallTexts) ? src.wallTexts : []; d.toeKickLed = !!src.toeKickLed; d.notes = src.notes || "";
     state.data = d;
     $("inpName").value = state.projectName;
     $("inpClient").value = state.clientName;
@@ -5067,7 +5241,7 @@ function wire(){
       var d2 = emptyProject(), src2 = list[0].data || {};
       d2.room = src2.room || d2.room; d2.profileColor = src2.profileColor || d2.profileColor; d2.customProfile = src2.customProfile || ""; d2.customSheet = src2.customSheet || ""; d2.customDoor = src2.customDoor || "";
       d2.sheetType = src2.sheetType || d2.sheetType; d2.countertop = src2.countertop || d2.countertop;
-      d2.units = Array.isArray(src2.units) ? src2.units : []; d2.columns = Array.isArray(src2.columns) ? src2.columns : []; d2.appliances = Array.isArray(src2.appliances) ? src2.appliances : []; d2.openings = Array.isArray(src2.openings) ? src2.openings : []; d2.handleStyle = src2.handleStyle || "bar"; d2.legStyle = src2.legStyle || "adjustable"; d2.legHeight = src2.legHeight || 100; d2.plinthRecess = src2.plinthRecess || 75; d2.backsplashMat = src2.backsplashMat || "ceramic"; d2.backsplashH = src2.backsplashH || 60; d2.wallColor = src2.wallColor || "#cfc6b4"; d2.toeKickLed = !!src2.toeKickLed; d2.notes = src2.notes || "";
+      d2.units = Array.isArray(src2.units) ? src2.units : []; d2.columns = Array.isArray(src2.columns) ? src2.columns : []; d2.appliances = Array.isArray(src2.appliances) ? src2.appliances : []; d2.openings = Array.isArray(src2.openings) ? src2.openings : []; d2.handleStyle = src2.handleStyle || "bar"; d2.legStyle = src2.legStyle || "adjustable"; d2.legHeight = src2.legHeight || 100; d2.plinthRecess = src2.plinthRecess || 75; d2.backsplashMat = src2.backsplashMat || "ceramic"; d2.backsplashH = src2.backsplashH || 60; d2.wallColor = src2.wallColor || "#cfc6b4"; d2.showFrontWall = !!src2.showFrontWall; d2.wallTexts = Array.isArray(src2.wallTexts) ? src2.wallTexts : []; d2.toeKickLed = !!src2.toeKickLed; d2.notes = src2.notes || "";
       state.data = d2;
       $("inpName").value = state.projectName;
       $("inpClient").value = state.clientName;
