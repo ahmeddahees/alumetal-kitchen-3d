@@ -93,6 +93,14 @@ input[type="checkbox"]{width:20px;height:20px;min-height:20px;accent-color:var(-
 @media (min-width:1024px){.viewport{height:62vh}}
 .viewport canvas{display:block;width:100%;height:100%;touch-action:none}
 .vtools{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;margin-bottom:8px}
+.float-panel{position:absolute;top:10px;bottom:10px;inset-inline-end:10px;width:min(380px,94%);z-index:6;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 10px 32px rgba(0,0,0,.35);overflow:hidden}
+.float-panel.hidden{display:none}
+.fp-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border);flex:none}
+.fp-body{flex:1;overflow-y:auto;padding:12px;min-height:0}
+.fp-body .card{border:0;box-shadow:none;padding:0;margin:0;background:transparent}
+@media (max-width:700px){
+  .float-panel{top:auto;left:10px;right:10px;bottom:10px;width:auto;height:62%}
+}
 .vtools-body{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .vtools.collapsed .vtools-body{display:none}
 .vbtn{min-height:38px;border:0;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;padding:4px 12px;font-size:12px;font-weight:700}
@@ -212,6 +220,8 @@ main{padding-bottom:40px}
         <button type="button" class="vbtn" id="btnDoors" aria-pressed="false">فتح الضلف</button>
         <button type="button" class="vbtn" id="btnDrag" aria-pressed="false">سحب مغناطيسي</button>
         <button type="button" class="vbtn" id="btnDelSel">حذف المختارة</button>
+        <button type="button" class="vbtn hidden" id="btnFloatEdit">⚙ تخصيص</button>
+        <button type="button" class="vbtn" id="btnFloatCatalog">▦ الوحدات</button>
         <button type="button" class="vbtn" id="btnExportImg">تصدير صورة 3D</button>
         <button type="button" class="vbtn" id="btnExport4k">تصدير 4K</button>
         <button type="button" class="vbtn" id="btnGlRetry">تحديث العرض</button>
@@ -220,6 +230,13 @@ main{padding-bottom:40px}
       </div>
       <div class="viewport" id="viewport">
       <div id="glmount" style="position:absolute;inset:0"></div>
+      <div class="float-panel hidden" id="floatPanel">
+        <div class="fp-head">
+          <strong id="fpTitle">الوحدات</strong>
+          <button type="button" class="vbtn" id="fpClose">✕ إغلاق</button>
+        </div>
+        <div class="fp-body" id="fpBody"></div>
+      </div>
       <p class="vempty hidden" id="emptyHint">الغرفة فاضية — اختار الحائط وضيف أول وحدة من المكتبة تحت، وهتظهر هنا فورًا في الـ 3D.</p>
       <p class="vempty" id="glLoading">جاري تحميل العرض 3D…</p>
       <p class="vempty hidden" id="glFail">تعذّر تشغيل العارض ثلاثي الأبعاد على هذا الجهاز — باقي الأدوات (المكتبة والتقطيع وعرض السعر) شغالة عادي.</p>
@@ -269,7 +286,7 @@ main{padding-bottom:40px}
     </div>
 
     <!-- catalogue -->
-    <div class="card">
+    <div class="card" id="catCard">
       <h2 id="catTitle">مكتبة الوحدات</h2>
       <div id="catalogue"></div>
 
@@ -2932,6 +2949,7 @@ function renderDesign(){
     chip.textContent = unitLabel(sel) + " — " + cm(sel.width) + "×" + cm(sel.height) + "×" + cm(sel.depth) + " سم";
     chip.classList.remove("hidden");
   } else chip.classList.add("hidden");
+  $("btnFloatEdit").classList.toggle("hidden", !sel); // v35: customize button appears with a selection
   // materials pressed state
   var rows = document.querySelectorAll("[data-mat]");
   rows.forEach(function(row){
@@ -2942,10 +2960,52 @@ function renderDesign(){
   renderEditor(sel);
   runSyncers();
 }
+// floating panel over the viewport (v35): edit the selected unit or browse the catalogue
+// without scrolling down to the sections below and back up. The editor / catalogue card is
+// MOVED into the panel (DOM move keeps all handlers) and moved back home on close.
+var floatMode = null;
+var _edHome = null, _catHome = null;
+function floatHomes(){
+  if (!_edHome){ var ed = $("editor"); _edHome = { parent: ed.parentNode, next: ed.nextSibling }; }
+  if (!_catHome){ var cc = $("catCard"); _catHome = { parent: cc.parentNode, next: cc.nextSibling }; }
+}
+function floatClose(){
+  if (!floatMode) return;
+  floatHomes();
+  var ed = $("editor"), cc = $("catCard");
+  if (ed.parentNode === $("fpBody")){ _edHome.parent.insertBefore(ed, _edHome.next); ed.classList.add("hidden"); }
+  if (cc.parentNode === $("fpBody")){ _catHome.parent.insertBefore(cc, _catHome.next); }
+  $("floatPanel").classList.add("hidden");
+  floatMode = null;
+  $("btnFloatEdit").setAttribute("aria-pressed", "false");
+  $("btnFloatCatalog").setAttribute("aria-pressed", "false");
+}
+function floatOpen(mode){
+  floatHomes();
+  floatClose();
+  var body = $("fpBody");
+  if (mode === "edit"){
+    var sel = selectedUnit();
+    if (!sel) return;
+    body.appendChild($("editor"));
+    $("editor").classList.remove("hidden");
+    $("fpTitle").textContent = "تخصيص: " + unitLabel(sel);
+    $("btnFloatEdit").setAttribute("aria-pressed", "true");
+  } else {
+    body.appendChild($("catCard"));
+    $("fpTitle").textContent = "مكتبة الوحدات";
+    $("btnFloatCatalog").setAttribute("aria-pressed", "true");
+    if (window.GL3D) GL3D.reframe(); // show the whole kitchen while browsing units
+  }
+  $("floatPanel").classList.remove("hidden");
+  floatMode = mode;
+}
+function floatToggle(mode){ if (floatMode === mode) floatClose(); else floatOpen(mode); }
 function renderEditor(sel){
   var ed = $("editor");
-  if (!sel){ ed.classList.add("hidden"); return; }
+  if (!sel){ ed.classList.add("hidden"); floatClose(); return; }
   ed.classList.remove("hidden");
+  if (floatMode === "edit"){ $("fpTitle").textContent = "تخصيص: " + unitLabel(sel); }
   $("edTitle").textContent = "تعديل: " + unitLabel(sel);
   var nameInput = $("edName");
   if (document.activeElement !== nameInput) nameInput.value = sel.customName || "";
@@ -4167,25 +4227,46 @@ var GL3D = (function(){
       new THREE.MeshStandardMaterial({ color: backsplashHex(data.backsplashMat), roughness: 0.75, metalness: 0.05 })); // v32: matte stone/ceramic like the reference photo
     splash.position.set(RW / 2, _wt + _bh / 2, 0.004);
     room.add(splash);
-    // countertop-to-wall junction (v34): ONE continuous thin soft line per wall, spanning the
-    // whole base run — the v33 per-unit ovals read as dirt smudges on the backsplash
+    // contact shadows (v34 junction line, v35 floor line): ONE continuous thin soft line per
+    // wall, spanning the whole base run — the per-unit radial ovals read as dirt smudges
     (function(){
-      var runs = { back: [1e9, -1e9], left: [1e9, -1e9], right: [1e9, -1e9] };
+      var bruns = { back: [1e9, -1e9], left: [1e9, -1e9], right: [1e9, -1e9] }; // base units (junction line)
+      var fruns = { back: [1e9, -1e9, 0], left: [1e9, -1e9, 0], right: [1e9, -1e9, 0] }; // base+tall (floor line, with max depth)
       (data.units || []).forEach(function(u){
-        if (!u || /diag/.test(u.type || "") || unitKind(u) !== "base") return;
-        var r = runs[u.wall] || runs.back;
-        r[0] = Math.min(r[0], u.offset); r[1] = Math.max(r[1], u.offset + u.width);
+        if (!u || /diag/.test(u.type || "")) return;
+        var k = unitKind(u);
+        if (k === "base"){
+          var rb = bruns[u.wall] || bruns.back;
+          rb[0] = Math.min(rb[0], u.offset); rb[1] = Math.max(rb[1], u.offset + u.width);
+        }
+        if (k === "base" || k === "tall"){
+          var rf = fruns[u.wall] || fruns.back;
+          rf[0] = Math.min(rf[0], u.offset); rf[1] = Math.max(rf[1], u.offset + u.width);
+          rf[2] = Math.max(rf[2], u.depth || 560);
+        }
       });
+      function lineMat(){ return new THREE.MeshBasicMaterial({ map: aoLineTexture(), transparent: true, depthWrite: false, opacity: 0.5 }); }
       ["back", "left", "right"].forEach(function(wall){
-        var r = runs[wall];
-        if (r[1] <= r[0]) return;
-        var w = (r[1] - r[0]) * S, c = ((r[0] + r[1]) / 2) * S;
-        var m = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.14),
-          new THREE.MeshBasicMaterial({ map: aoLineTexture(), transparent: true, depthWrite: false, opacity: 0.5 }));
-        if (wall === "back"){ m.position.set(c, _wt, 0.007); }
-        else if (wall === "left"){ m.rotation.y = Math.PI / 2; m.position.set(0.007, _wt, c); }
-        else { m.rotation.y = -Math.PI / 2; m.position.set(RW - 0.007, _wt, RD - c); }
-        room.add(m);
+        var r = bruns[wall];
+        if (r[1] > r[0]){
+          var w = (r[1] - r[0]) * S, c = ((r[0] + r[1]) / 2) * S;
+          var m = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.14), lineMat());
+          if (wall === "back"){ m.position.set(c, _wt, 0.007); }
+          else if (wall === "left"){ m.rotation.y = Math.PI / 2; m.position.set(0.007, _wt, c); }
+          else { m.rotation.y = -Math.PI / 2; m.position.set(RW - 0.007, _wt, RD - c); }
+          room.add(m);
+        }
+        var f = fruns[wall];
+        if (f[1] > f[0]){
+          var fw = (f[1] - f[0]) * S, fc = ((f[0] + f[1]) / 2) * S, fd = f[2] * S + 0.05;
+          var geo = wall === "back" ? new THREE.PlaneGeometry(fw, 0.5) : new THREE.PlaneGeometry(0.5, fw);
+          var fm = new THREE.Mesh(geo, lineMat());
+          fm.rotation.x = -Math.PI / 2;
+          if (wall === "back"){ fm.position.set(fc, 0.002, fd); }
+          else if (wall === "left"){ fm.position.set(fd, 0.002, fc); }
+          else { fm.position.set(RW - fd, 0.002, RD - fc); }
+          room.add(fm);
+        }
       });
     })();
     // fake ambient occlusion (v33): soft dark gradients where units meet the floor and
@@ -4205,18 +4286,7 @@ var GL3D = (function(){
         else { m.rotation.y = -Math.PI / 2; m.position.set(RW - 0.007, y, cz); }
         room.add(m);
       }
-      function floorStrip(){
-        var geo = u.wall === "back" ? new THREE.PlaneGeometry(W, 0.5) : new THREE.PlaneGeometry(0.5, W);
-        var m = new THREE.Mesh(geo, aoMat());
-        m.rotation.x = -Math.PI / 2;
-        if (u.wall === "back"){ m.position.set(cx, 0.002, D + 0.05); }
-        else if (u.wall === "left"){ m.position.set(D + 0.05, 0.002, cz); }
-        else { m.position.set(RW - (D + 0.05), 0.002, cz); }
-        room.add(m);
-      }
-      if (kind === "base" || kind === "tall"){
-        floorStrip();
-      } else if (kind === "wall" || kind === "top"){
+      if (kind === "wall" || kind === "top"){
         wallStrip(W, 0.3, unitY(u) * S); // just under the unit's bottom edge
       }
     });
@@ -4648,6 +4718,9 @@ function wire(){
     if (window.GL3D && GL3D.reframe) GL3D.reframe();
   });
   $("viewPersp").addEventListener("click", function(){ if (window.GL3D) GL3D.setView("perspective", state.data.room); });
+  $("btnFloatEdit").addEventListener("click", function(){ floatToggle("edit"); });
+  $("btnFloatCatalog").addEventListener("click", function(){ floatToggle("catalog"); });
+  $("fpClose").addEventListener("click", floatClose);
   $("viewFront").addEventListener("click", function(){ if (window.GL3D) GL3D.setView("front", state.data.room); });
   $("viewTop").addEventListener("click", function(){ if (window.GL3D) GL3D.setView("top", state.data.room); });
   $("btnDrag").addEventListener("click", function(){
