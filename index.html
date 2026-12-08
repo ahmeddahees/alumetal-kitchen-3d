@@ -4927,6 +4927,12 @@ function wire(){
   });
   $("btnDoors").addEventListener("click", function(){
     state.doorsOpen = !state.doorsOpen;
+    if (!state.doorsOpen){
+      // v37.1: closing all must really close all — clear the per-part open flags that
+      // togglePart may have materialised (all-open except one), or the global close would leave them open
+      (state.data.units || []).forEach(function(u){ u.openParts = {}; });
+      saveDraft();
+    }
     var b = $("btnDoors");
     b.textContent = state.doorsOpen ? "إغلاق الضلف" : "فتح الضلف";
     b.setAttribute("aria-pressed", state.doorsOpen ? "true" : "false");
