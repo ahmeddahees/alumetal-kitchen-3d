@@ -43,7 +43,7 @@ input,select,textarea{font-family:inherit}
 .wrap{max-width:1152px;margin:0 auto;padding:0 12px}
 
 /* header / project bar */
-header{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--border);padding-top:env(safe-area-inset-top)}
+header{z-index:20;background:var(--surface);border-bottom:1px solid var(--border);padding-top:env(safe-area-inset-top)}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:8px}
 .bar select.proj{flex:1 1 180px;max-width:340px}
 .names{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 0 4px}
@@ -51,7 +51,7 @@ header{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:
 .status{padding:2px 0 6px;text-align:center;font-size:14px;min-height:24px}
 .status.err{color:var(--danger)} .status.ok{color:#178a46}
 @media (prefers-color-scheme: dark){.status.ok{color:#5fd08a}}
-nav.tabs{display:flex;gap:4px;padding-bottom:8px}
+nav.tabs{position:sticky;top:0;z-index:20;display:flex;gap:4px;max-width:1152px;margin:0 auto;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--border)}
 nav.tabs button{flex:1;min-height:42px;border:0;border-radius:9px;font-size:14px;font-weight:700;background:var(--bg);color:var(--dim)}
 nav.tabs button[aria-pressed="true"]{background:var(--ink);color:var(--ink-text)}
 
@@ -202,14 +202,14 @@ main{padding-bottom:40px}
       <input type="text" id="inpClient" aria-label="اسم العميل" placeholder="اسم العميل" maxlength="80">
     </div>
     <p class="status" id="statusMsg" role="status"></p>
-    <nav class="tabs" aria-label="أقسام المصمم">
-      <button type="button" data-tab="design" aria-pressed="true">التصميم 3D</button>
-      <button type="button" data-tab="cut" aria-pressed="false">جدول التقطيع</button>
-      <button type="button" data-tab="quote" aria-pressed="false">عرض السعر والأسعار</button>
-      <button type="button" data-tab="plan" aria-pressed="false">مخطط 2D بالأبعاد</button>
-    </nav>
   </div>
 </header>
+
+<nav class="tabs" aria-label="أقسام المصمم">
+  <button type="button" data-tab="design" aria-pressed="true">التصميم 3D</button>
+  <button type="button" data-tab="cut" aria-pressed="false">جدول التقطيع</button>
+  <button type="button" data-tab="plan" aria-pressed="false">مخطط 2D بالأبعاد</button>
+</nav>
 
 <main class="wrap">
 
@@ -548,35 +548,6 @@ main{padding-bottom:40px}
   </section>
 
   <!-- ======================= QUOTE TAB ======================= -->
-  <section id="tab-quote" aria-label="عرض السعر" class="hidden">
-    <div class="card" style="margin-top:12px">
-      <h2 id="quoteTitle" style="font-size:19px">عرض سعر</h2>
-      <p class="small dim" id="quoteMeta" style="margin-top:2px"></p>
-      <p class="small dim hidden" id="quoteEmpty" style="margin-top:10px">ضيف وحدات للتصميم الأول عشان يتحسب عرض السعر.</p>
-      <div class="tblwrap" id="quoteTblWrap"><table>
-        <thead><tr><th>البند</th><th>التفصيل</th><th>القيمة (ج)</th></tr></thead>
-        <tbody id="quoteBody"></tbody>
-      </table></div>
-      <p class="total-line">الإجمالي: <b class="tabnums" id="quoteTotal">٠</b> جنيه</p>
-      <label class="flabel" style="margin-top:12px"><span>ملاحظات للعميل</span>
-        <textarea id="inpNotes" rows="2" placeholder="مثال: السعر شامل التركيب، التنفيذ خلال أسبوعين من التعاقد"></textarea>
-      </label>
-      <div class="btnrow">
-        <button type="button" class="btn dark" id="btnQuoteCsv">تحميل عرض السعر CSV</button>
-        <a class="btn green" id="btnWhats" href="#" target="_blank" rel="noreferrer">إرسال الإجمالي واتساب</a>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>قائمة أسعار الورشة</h2>
-      <p class="small dim" style="margin-top:2px">عدّل الأسعار على أسعارك الحالية واضغط حفظ — بتتطبق على كل عروض الأسعار وبتتحفظ على هذا الجهاز.</p>
-      <div class="price-grid" id="priceGrid"></div>
-      <div class="btnrow">
-        <button type="button" class="btn blue" id="btnSavePrices">حفظ قائمة الأسعار</button>
-      </div>
-    </div>
-  </section>
-
   <section id="tab-plan" aria-label="مخطط 2D" class="hidden">
     <div class="card" style="margin-top:12px">
       <h2>مخطط 2D وواجهات بالأبعاد</h2>
@@ -2874,7 +2845,8 @@ function buildStaticSections(){
     mat.appendChild(h); mat.appendChild(div);
   });
   // price grid
-  var pg = $("priceGrid"); pg.innerHTML = "";
+  var pg = $("priceGrid"); if (!pg) return; // v41: quote section removed
+  pg.innerHTML = "";
   PRICE_FIELDS.forEach(function(pair){
     var wrap = document.createElement("label"); wrap.className = "flabel";
     var span = document.createElement("span"); span.textContent = pair[1];
@@ -3165,6 +3137,7 @@ function renderCut(){
   }).join("");
 }
 function renderQuote(){
+  if (!$("quoteBody")) return; // v41: quote section removed
   var data = state.data, prices = state.prices;
   var cut = cutProject(data);
   var quote = quoteProject(data, prices);
@@ -3590,7 +3563,6 @@ function setTab(tab){
   btns.forEach(function(b){ b.setAttribute("aria-pressed", b.getAttribute("data-tab") === tab ? "true" : "false"); });
   $("tab-design").classList.toggle("hidden", tab !== "design");
   $("tab-cut").classList.toggle("hidden", tab !== "cut");
-  $("tab-quote").classList.toggle("hidden", tab !== "quote");
   $("tab-plan").classList.toggle("hidden", tab !== "plan");
   if (tab === "design" && window.GL3D) GL3D.resize();
 }
@@ -4844,11 +4816,11 @@ var GL3D = (function(){
     mount.appendChild(_dbg);
     // v39.5: text immediately, so the readout is visible even if the timer never fires;
     // the version in the text also proves which build is actually loaded.
-    _dbg.textContent = 'v40 debug — starting…';
+    _dbg.textContent = 'v41 debug — starting…';
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v40 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v41 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -4921,7 +4893,7 @@ var GL3D = (function(){
     var userDist = camera.position.distanceTo(controls.target); // the distance the user framed
     var R = Math.max(userDist, fitR); // keep the user's distance, never closer than the fit minimum
     var camH = Math.max(2.3, ty + 1.0); // high enough that the top tier stays in frame
-    videoRec = { rec: rec, chunks: chunks, mime: mime, savedFront: savedFront, startT: performance.now(), dur: 12000, lastSec: -1, R: R, ty: ty, camH: camH };
+    videoRec = { rec: rec, chunks: chunks, mime: mime, savedFront: savedFront, startT: performance.now(), dur: 12000, lastSec: -1, R: R, ty: ty, camH: camH, savedPos: camera.position.clone(), savedTgt: controls.target.clone(), savedUp: camera.up.clone(), savedFov: camera.fov };
     rebuild(lastData || state.data, state.selectedId);
     controls.enabled = false;
     try { rec.start(250); } catch (e){ stopVideo360(); return false; }
@@ -4950,9 +4922,11 @@ var GL3D = (function(){
     controls.enabled = true;
     if (lastData) lastData.showFrontWall = v.savedFront;
     rebuild(lastData || state.data, state.selectedId);
-    // v39.1: return to the view we came from through setView itself — the manual
-    // position/target restore left the camera stuck at an orbit angle in the v39 test
-    if (lastData) setView(curView, lastData.room);
+    // v41: restore the user's exact camera (position/target/up/fov). setView
+    // recomputes the default framing and loses a zoomed-out view — v40.1 test:
+    // the camera returned to 3.36,2.56,4.19 instead of the zoomed-out 4.94,3.73,6.94.
+    if (v.savedPos){ camera.position.copy(v.savedPos); controls.target.copy(v.savedTgt); camera.up.copy(v.savedUp); camera.fov = v.savedFov; camera.updateProjectionMatrix(); controls.update(); }
+    else if (lastData) setView(curView, lastData.room);
     // v39.3: draw the restored view right now, instead of trusting the next loop
     // frame to do it (in the v39.2 test the restored view never appeared on screen)
     try { renderer.render(scene, camera); } catch (e2) {}
@@ -5333,7 +5307,7 @@ function wire(){
   $("btnCutCsv").addEventListener("click", function(){
     downloadCsv("cutlist-" + (state.projectName || "kitchen") + ".csv", cutListCsv(state.data));
   });
-  $("btnQuoteCsv").addEventListener("click", function(){
+  var _bq = $("btnQuoteCsv"); if (_bq) _bq.addEventListener("click", function(){
     var quote = quoteProject(state.data, state.prices);
     var cut = cutProject(state.data);
     void cut;
@@ -5349,7 +5323,7 @@ function wire(){
       ["الإجمالي", "", Math.round(quote.total)]
     ]));
   });
-  $("btnSavePrices").addEventListener("click", function(){
+  var _bsp = $("btnSavePrices"); if (_bsp) _bsp.addEventListener("click", function(){
     if (lsSet(LS_PRICES, state.prices)) setStatus("تم حفظ قائمة الأسعار على هذا الجهاز", "ok");
     else setStatus("تعذّر حفظ الأسعار على هذا الجهاز", "err");
   });
