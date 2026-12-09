@@ -264,6 +264,7 @@ main{padding-bottom:40px}
       <div class="btnrow" style="margin-top:8px"><button type="button" class="btn" id="btnClearWallTex">مسح ملمس الحوائط</button></div>
       <p class="tiny dim" id="wallTexStatus" style="margin-top:6px">الملمس بيغلب اللون، وبيتخزن على جهازك بس ومش بيتنقل مع ملف المشروع — أما اللون فبيتحفظ مع المشروع وبيتنقل معاه.</p>
       <label class="flabel" style="margin-top:10px"><span>الحيطة الرابعة (الأمامية)</span><select id="selFrontWall"><option value="no">مخفية — عشان تشوف المطبخ</option><option value="yes">ظاهرة في الـ3D</option></select></label>
+      <label class="flabel" style="margin-top:10px"><span>ملاحظات المشروع</span><textarea id="inpNotes" rows="2" maxlength="500" placeholder="مثال: السعر شامل التركيب، التنفيذ خلال أسبوعين من التعاقد"></textarea></label>
     </div>
 
     <!-- columns -->
@@ -4816,15 +4817,17 @@ var GL3D = (function(){
     mount.appendChild(_dbg);
     // v39.5: text immediately, so the readout is visible even if the timer never fires;
     // the version in the text also proves which build is actually loaded.
-    _dbg.textContent = 'v41 debug — starting…';
+    _dbg.textContent = 'v41.1 debug — starting…';
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v41 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v41.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
-          + ' | loopErr ' + ((window.__glDiag && window.__glDiag.loopErr) || '-');
+          + ' | loopErr ' + ((window.__glDiag && window.__glDiag.loopErr) || '-')
+          + '\ninit ' + ((window.__glDiag && window.__glDiag.initStep) || '-')
+          + ' | initErr ' + ((window.__glDiag && window.__glDiag.initErr) || '-');
       } catch (e) {}
     }, 500);
   }
