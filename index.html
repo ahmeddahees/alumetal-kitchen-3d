@@ -516,38 +516,45 @@ main{padding-bottom:40px}
 
   <!-- ======================= CUT TAB ======================= -->
   <section id="tab-cut" aria-label="جدول التقطيع" class="hidden">
+    <div class="card" id="dedSetCard">
+      <h2>إعدادات التخصيم</h2>
+      <p class="small dim" style="margin-top:2px">قواعد قص وحساب المطبخ — بتتطبق على كل الوحدات، وبتتحفظ على هذا الجهاز. كل الأرقام بالسنتيمتر.</p>
+      <div class="grid2" style="margin-top:10px">
+        <label class="flabel"><span>طول العود الكامل (سم)</span><input type="number" id="dedBarLen" min="100" step="10"></label>
+        <label class="flabel"><span>طول عود المقابض (سم)</span><input type="number" id="dedHandleBar" min="100" step="10"></label>
+        <label class="flabel"><span>سمك الوصلة (سم)</span><input type="number" id="dedConnector" min="0" step="0.1"></label>
+        <label class="flabel"><span>خصم إضافي على الوصلة (سم)</span><input type="number" id="dedExtraConn" min="0" step="0.1"></label>
+        <label class="flabel"><span>خصم إضافي في عرض الدرج (سم)</span><input type="number" id="dedExtraDW" min="0" step="0.1"></label>
+        <label class="flabel"><span>خصم إضافي في عمق الدرج (سم)</span><input type="number" id="dedExtraDD" min="0" step="0.1"></label>
+        <label class="flabel"><span>خصم إضافي في هالك القص (سم)</span><input type="number" id="dedExtraWaste" min="0" step="0.1"></label>
+        <label class="flabel"><span>أقل طول للباقي (سم)</span><input type="number" id="dedMinLeft" min="0" step="5"></label>
+        <label class="flabel"><span>لوح الحشو — العرض (سم)</span><input type="number" id="dedSheetW" min="50" step="10"></label>
+        <label class="flabel"><span>لوح الحشو — الارتفاع (سم)</span><input type="number" id="dedSheetH" min="50" step="10"></label>
+        <label class="flabel"><span>هالك القص على اللوح (سم)</span><input type="number" id="dedSheetWaste" min="0" step="0.1"></label>
+        <label class="flabel"><span>فرق الحشو (سم)</span><input type="number" id="dedGap" min="0" step="0.1"></label>
+        <label class="flabel"><span>أوجه الضلفة</span><input type="number" id="dedFaces" min="1" step="1"></label>
+      </div>
+      <div class="btnrow" style="margin-top:10px">
+        <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="dedUseLeft"> استخدام البواقي المخزنة</label>
+        <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="dedRotate"> تدوير القطع على اللوح</label>
+        <button type="button" class="btn" id="btnDedReset">إعادة الإعدادات الافتراضية</button>
+      </div>
+      <p class="tiny dim" id="leftStatus" style="margin-top:6px"></p>
+      <div class="btnrow" style="margin-top:6px">
+        <button type="button" class="btn" id="btnLeftSave">حفظ بواقي هذه التقطيعة في المخزن</button>
+        <button type="button" class="btn" id="btnLeftClear">مسح البواقي المخزنة</button>
+      </div>
+    </div>
     <div class="stats" id="cutStats"></div>
     <p class="card small dim hidden" id="cutEmpty">لسه مفيش وحدات في التصميم — ضيف وحدات من تبويب التصميم وهيتولّد جدول التقطيع تلقائيًا.</p>
-    <div id="cutBody" class="hidden">
-      <div class="card">
-        <h2 id="profilesTitle">تقطيع القطاعات</h2>
-        <div class="tblwrap"><table>
-          <thead><tr><th>القطعة</th><th>الطول (سم)</th><th>العدد</th><th>الإجمالي (سم)</th></tr></thead>
-          <tbody id="profilesBody"></tbody>
-        </table></div>
-      </div>
-      <div class="card">
-        <h2>تقطيع الألواح والزجاج</h2>
-        <div class="tblwrap"><table>
-          <thead><tr><th>القطعة</th><th>المقاس (سم)</th><th>العدد</th><th>الخامة</th></tr></thead>
-          <tbody id="sheetsBody"></tbody>
-        </table></div>
-      </div>
-      <div class="card">
-        <h2>الإكسسوارات</h2>
-        <ul class="acc-list" id="accList"></ul>
-        <details>
-          <summary>التفصيل حسب كل وحدة</summary>
-          <ul class="perunit" id="perUnit"></ul>
-        </details>
-        <div class="btnrow">
-          <button type="button" class="btn dark" id="btnCutCsv">تحميل جدول التقطيع CSV</button>
-          <button type="button" class="btn dark" id="btnSketch">تصدير كروكي PDF للصنايعي</button>
-        </div>
+    <div id="cutBody" class="hidden"></div>
+    <div class="card">
+      <div class="btnrow">
+        <button type="button" class="btn dark" id="btnCutCsv">تحميل جدول التقطيع CSV</button>
+        <button type="button" class="btn dark" id="btnSketch">تصدير كروكي PDF للصنايعي</button>
       </div>
     </div>
   </section>
-
   <!-- ======================= QUOTE TAB ======================= -->
   <section id="tab-plan" aria-label="مخطط 2D" class="hidden">
     <div class="card" style="margin-top:12px">
@@ -1875,17 +1882,27 @@ function cornerAngle(u){ var c = u.corner || {}; return (c.angle != null ? c.ang
 // diagonal (cut) side length in cm, by the law of cosines with the wall angle
 function cornerDiagCm(u){ var ax = (u.width - cornerB(u)) / 10, az = (u.depth - cornerD(u)) / 10; var th = cornerAngle(u) * Math.PI / 180; return Math.sqrt(Math.max(0, ax * ax + az * az - 2 * ax * az * Math.cos(th))); }
 var BAR_LENGTH_MM = 6000;
+// v42: deduction settings from the workshop program (PDF "تخصيمات المطابخ") — all values in cm
+var DED_DEFAULTS = { barLen:600, handleBarLen:300, connector:2.5, extraConnector:0, extraDrawerW:0, extraDrawerD:0, extraWaste:0, useLeftovers:true, minLeftover:50, sheetW:280, sheetH:130, sheetWaste:0.3, infillGap:0.2, doorFaces:2, rotate:true };
+var LS_DEDSET = "alu3d.github.dedset.v1";
+var LS_LEFT = "alu3d.github.leftovers.v1";
+function dedSet(){ return state.dedSet || DED_DEFAULTS; }
+function loadDedSet(){ var d = lsGet(LS_DEDSET, null); var out = {}; for (var k in DED_DEFAULTS) out[k] = (d && d[k] != null) ? d[k] : DED_DEFAULTS[k]; return out; }
+function saveDedSet(){ lsSet(LS_DEDSET, state.dedSet); }
+function loadLeftovers(){ var l = lsGet(LS_LEFT, []); return Array.isArray(l) ? l.filter(function(x){ return isFinite(x) && x > 0; }) : []; }
+function saveLeftovers(list){ lsSet(LS_LEFT, list); }
+function unitDividers(u){ return u.dividers == null ? Math.max(0, (u.doors || 0) - 1) : u.dividers; }
 
 function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", handleStyle:"bar", legStyle:"adjustable", legHeight:100, plinthRecess:75, backsplashMat:"ceramic", backsplashH:60, toeKickLed:false, wallColor:"#cfc6b4", showFrontWall:false, wallTexts:[], units:[], columns:[], appliances:[], openings:[], notes:"" }; }
 var uidCounter = 0;
 function newUid(){ uidCounter += 1; return "u" + Date.now().toString(36) + "-" + uidCounter; }
 function makeUnit(t, wall, offset){
   return { id:newUid(), type:t.id, wall:wall, offset:offset, width:t.defW, height:t.defH, depth:t.defD, cornerL:!!t.cornerL,
-    doors:t.doors, drawers:t.drawers, shelves:t.shelves, doorStyle:t.doorStyle, sheetOverride:null, y:mountYFor(t.kind) };
+    doors:t.doors, drawers:t.drawers, shelves:t.shelves, dividers: Math.max(0, (t.doors || 0) - 1), doorStyle:t.doorStyle, sheetOverride:null, y:mountYFor(t.kind) };
 }
 function makeCustomUnit(spec, wall, offset){
   return { id:newUid(), type:"custom", wall:wall, offset:offset, width:spec.width, height:spec.height, depth:spec.depth,
-    doors:spec.doors, drawers:spec.drawers, shelves:spec.shelves, doorStyle:spec.doorStyle, sheetOverride:null, y:mountYFor(spec.kind),
+    doors:spec.doors, drawers:spec.drawers, shelves:spec.shelves, dividers: Math.max(0, (spec.doors || 0) - 1), doorStyle:spec.doorStyle, sheetOverride:null, y:mountYFor(spec.kind),
     customName:(spec.name||"").trim() || "وحدة مخصصة", customKind:spec.kind,
     sink: spec.kind==="base" ? !!spec.sink : false, stove: spec.kind==="base" ? !!spec.stove : false,
     notch:{w:0,d:0,side:'left'}, fixed:{w:0,side:'right'}, dishRack:false, diagonal:false };
@@ -1938,77 +1955,200 @@ function addSheet(list, label, w, h, count, material){
   }
   list.push({ label:label, w:w, h:h, count:count, material:material });
 }
-function cutUnit(u, defaultSheet, handleStyle){
+function cutUnit(u, data, ded){
+  // v42: deduction engine from the workshop program (PDF "تخصيمات المطابخ").
+  // All internal lengths are mm; ded values are cm. Frame pieces are cut 5 cm shorter
+  // than the unit (2.5 cm connector on each end) and chamfered 45 degrees.
   var kind = unitKind(u), W = u.width, H = u.height, D = u.depth;
-  var isGola = (handleStyle || "bar") === "gola";
-  var hStyle = handleStyle || "bar";
+  var isGola = (data.handleStyle || "bar") === "gola";
+  var hStyle = data.handleStyle || "bar";
+  var conn2 = (ded.connector + ded.extraConnector) * 20; // 2 x connector, mm (default 50)
+  var gap = ded.infillGap * 10; // mm (default 2)
+  var dwDed = (2.6 + ded.extraDrawerW) * 10; // mm (default 26)
+  var ddDed = (2 + ded.extraDrawerD) * 10; // mm (default 20)
+  var sheet = u.sheetOverride || data.sheetType;
+  var frame = [], doors = [], shelves = [], drawers = [], handles = [], infill = [], glass = [];
+  // frame (العظم): 4 width + 4 height + 4 depth
+  addCut(frame, "عرض — عظم (شطف 45°)", W - conn2, 4);
+  addCut(frame, "ارتفاع — عظم (شطف 45°)", H - conn2, 4);
+  addCut(frame, "عمق — عظم (شطف 45°)", D - conn2, 4);
+  var nDiv = unitDividers(u);
+  if (nDiv > 0){
+    addCut(frame, "ارتفاع — فاصل (شطف 45°)", H - conn2, 2 * nDiv);
+    addCut(frame, "عمق — فاصل (شطف 45°)", D - conn2, 2 * nDiv);
+  }
+  var doorCount = u.doors;
+  var rows = (kind === "tall" && doorCount > 1) ? 2 : 1;
+  var doorW = doorCount > 0 ? W / doorCount : 0;
+  var doorH = (rows === 2 ? H / 2 : H) - (isGola ? 31.75 : 0);
   var twoPull = W > 900 && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather");
   var drawerHandles = u.drawers * (twoPull ? 2 : 1);
-  var handleCount = isGola ? 0 : u.doors + drawerHandles;
+  var handleCount = isGola ? 0 : doorCount * rows + drawerHandles;
   var handleScrews = isGola ? 0 : handleCount * (hStyle === "knob" ? 1 : 2);
-  var sheet = u.sheetOverride || defaultSheet;
-  var profiles = [], sheets = [];
-  addCut(profiles, "قائم رأسي — هيكل", H, 4);
-  addCut(profiles, "عارضة عرض — هيكل", W - 50, 4);
-  addCut(profiles, "عارضة عمق — هيكل", D - 50, 4);
-  var doorCount = u.doors;
   if (doorCount > 0){
-    var doorW = W / doorCount;
-    var rows = (kind === "tall" && doorCount > 1) ? 2 : 1;
-    // Gola: deduct 31.75 mm of front height per profile crossing the face
-    var doorH = (rows === 2 ? H / 2 : H) - (isGola ? 31.75 : 0);
-    addCut(profiles, "قائم ضلفة", doorH - 10, doorCount * rows * 2);
-    addCut(profiles, "عارضة ضلفة", doorW - 10, doorCount * rows * 2);
+    // door frame: 2 width + 2 height per door, at the typed size
+    addCut(doors, "عرض — ضلفة", doorW, doorCount * rows * 2);
+    addCut(doors, "ارتفاع — ضلفة", doorH, doorCount * rows * 2);
     var glazed = u.doorStyle === "glass" ? doorCount * rows : u.doorStyle === "mixed" ? Math.ceil((doorCount * rows) / 2) : 0;
     var solid = doorCount * rows - glazed;
-    if (solid > 0) addSheet(sheets, "حشوة ضلفة", doorW - 60, doorH - 60, solid, sheet);
-    if (glazed > 0) addSheet(sheets, "زجاج ضلفة", doorW - 60, doorH - 60, glazed, "glass");
+    if (solid > 0) addSheet(infill, "ضلفة — حشو", doorW - gap, doorH - gap, solid * ded.doorFaces, sheet);
+    if (glazed > 0) addSheet(glass, "زجاج ضلفة", doorW - gap, doorH - gap, glazed, "glass");
   }
-  var _nt = getNotch(u), _hasNt = _nt.w > 0 && _nt.d > 0;
-  var _fx = getFixed(u);
-  if (_hasNt){
-    addSheet(sheets, "جنب (بعد الخلع)", D - _nt.d, H, 1, sheet);
-    addSheet(sheets, "جنب", D, H, 1, sheet);
-    addSheet(sheets, "ظهر (بعد الخلع)", W - _nt.w, H, 1, sheet);
-    addSheet(sheets, "قاعدة رئيسية (بعد الخلع)", W - _nt.w, D, 1, sheet);
-    addSheet(sheets, "قاعدة أمام الخلع", _nt.w, D - _nt.d, 1, sheet);
-  } else {
-    addSheet(sheets, "جنب", D, H, 2, sheet);
-    addSheet(sheets, "ظهر", W, H, 1, sheet);
-    addSheet(sheets, "قاعدة", W, D, 1, sheet);
+  if (u.shelves > 0){
+    addCut(shelves, "عرض — رف (شطف 45°)", W - conn2, u.shelves * 2);
+    addCut(shelves, "عمق — رف (شطف 45°)", D - conn2, u.shelves * 2);
   }
-  if (kind === "wall" || kind === "top"){
-    if (_hasNt){ addSheet(sheets, "سقف رئيسي (بعد الخلع)", W - _nt.w, D, 1, sheet); addSheet(sheets, "سقف أمام الخلع", _nt.w, D - _nt.d, 1, sheet); }
-    else addSheet(sheets, "سقف وحدة", W, D, 1, sheet);
-  }
-  if (_fx.w > 0){
-    addSheet(sheets, "لوح ثابت ملاصق", _fx.w, H, 1, sheet);
-    addCut(profiles, "قائم ثابت", H, 2);
-    addCut(profiles, "عارضة ثابت", Math.max(50, _fx.w - 50), 2);
-  }
-  if (u.shelves > 0) addSheet(sheets, "رف", W - 60, D - 60, u.shelves, sheet);
   if (u.drawers > 0){
-    addCut(profiles, "جنب درج", D - 70, u.drawers * 2);
-    addCut(profiles, "واجهة درج داخلية", W - 70, u.drawers * 2);
-    addSheet(sheets, "واجهة درج", W - 6, Math.floor((H - 30) / u.drawers) - 6, u.drawers, sheet);
-    addSheet(sheets, "قاع درج", W - 70, D - 70, u.drawers, sheet);
+    addCut(drawers, "عرض — درج", W - dwDed, u.drawers * 2);
+    addCut(drawers, "عمق — درج", D - ddDed, u.drawers * 2);
   }
-  return { unit:u, profiles:profiles, sheets:sheets, hinges:doorCount * 2, handles: handleCount, handleScrews: handleScrews,
+  // handles on the 300 cm bar (bar-style pulls only; knob/cup/push are counted as pieces)
+  if (!isGola && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather")){
+    if (doorCount > 0) addCut(handles, "مقبض — ضلفة", doorW, doorCount * rows);
+    if (u.drawers > 0) addCut(handles, "مقبض — درج", W, drawerHandles);
+  }
+  // infill (الحشو): cladding/fiber sheets, PDF formulas
+  addSheet(infill, "سطح/أرضية — حشو", W - conn2 - gap, D - conn2 - gap, 2, sheet);
+  addSheet(infill, "جانب — حشو", H - conn2 - gap, D - conn2 - gap, 2, sheet);
+  if (nDiv > 0) addSheet(infill, "فاصل — حشو", H - conn2 * 2 - gap, D - conn2 - gap, nDiv, sheet);
+  addSheet(infill, "ضهرية — حشو", W - 10, H - 10, 1, sheet);
+  if (u.drawers > 0) addSheet(infill, "أرضية درج — حشو", W - dwDed - 10, D - ddDed - 10, u.drawers, sheet);
+  var profiles = [];
+  [frame, doors, shelves, drawers, handles].forEach(function(sec){ sec.forEach(function(p){ addCut(profiles, p.label, p.length, p.count); }); });
+  var sheets = [];
+  infill.forEach(function(s){ addSheet(sheets, s.label, s.w, s.h, s.count, s.material); });
+  glass.forEach(function(s){ addSheet(sheets, s.label, s.w, s.h, s.count, s.material); });
+  return { unit:u, profiles:profiles, sheets:sheets,
+    sectors:{ frame:frame, doors:doors, shelves:shelves, drawers:drawers, handles:handles },
+    infill:infill, glass:glass,
+    hinges: doorCount * rows * 2, handles: handleCount, handleScrews: handleScrews,
     runners:u.drawers, legs: kind === "base" ? 4 : 0, golaMm: isGola ? W : 0, shelfSupports:u.shelves * 4,
     hasSink:unitSink(u), hasStove:unitStove(u), dishRack: unitDishRack(u) ? 1 : 0 };
 }
+function distributeBars(pieces, barLenCm, ded, pool){
+  // v42: first-fit decreasing bar distribution. Each piece reserves length + cutting waste.
+  // Stored leftovers (pool, cm) are tried first (smallest that fits); a piece longer than
+  // the bar is excluded and reported.
+  var waste = 0.5 + ded.extraWaste; // cm per cut
+  var items = [], tooLong = [];
+  pieces.forEach(function(p){
+    for (var i=0;i<p.count;i++){
+      var len = p.length / 10; // cm
+      var res = len + waste;
+      if (res > barLenCm + 1e-9) tooLong.push({ label:p.label, len:len });
+      else items.push({ label:p.label, len:len, res:res });
+    }
+  });
+  items.sort(function(a,b){ return b.res - a.res; });
+  var left = (pool || []).slice().sort(function(a,b){ return a-b; });
+  var bars = [];
+  var usedStored = 0;
+  items.forEach(function(it){
+    if (ded.useLeftovers){
+      for (var i=0;i<left.length;i++){
+        if (left[i] + 1e-9 >= it.res){
+          var rem = left[i] - it.res;
+          left.splice(i,1);
+          if (rem + 1e-9 >= ded.minLeftover) left.push(rem);
+          left.sort(function(a,b){ return a-b; });
+          usedStored++;
+          return;
+        }
+      }
+    }
+    var placed = false;
+    for (var b=0;b<bars.length;b++){
+      if (bars[b].left + 1e-9 >= it.res){
+        bars[b].items.push(it); bars[b].used += it.res; bars[b].left -= it.res; placed = true; break;
+      }
+    }
+    if (!placed) bars.push({ items:[it], used:it.res, left:barLenCm - it.res });
+  });
+  var usableLeft = 0;
+  bars.forEach(function(b){ if (b.left + 1e-9 >= ded.minLeftover) usableLeft += b.left; });
+  return { bars:bars, barCount:bars.length, usedStored:usedStored, usableLeft:usableLeft,
+    waste:items.length * waste, tooLong:tooLong, poolLeft:left };
+}
+function packSheets(pieces, sheetW, sheetH, ded){
+  // v42: simple shelf packing of infill pieces on a sheetW x sheetH cm sheet.
+  // Rotation allowed when ded.rotate is on; ded.sheetWaste is the gap between cuts.
+  var gap = ded.sheetWaste;
+  var items = [], unplaced = [];
+  pieces.forEach(function(p){
+    for (var i=0;i<p.count;i++){
+      var w = p.w / 10, h = p.h / 10;
+      var fits = (w <= sheetW + 1e-9 && h <= sheetH + 1e-9) || (ded.rotate && h <= sheetW + 1e-9 && w <= sheetH + 1e-9);
+      if (!fits) unplaced.push({ label:p.label, w:w, h:h });
+      else items.push({ label:p.label, w:w, h:h });
+    }
+  });
+  items.sort(function(a,b){ return Math.max(b.w,b.h) - Math.max(a.w,a.h); });
+  var sheets = 0, rowX = 0, rowH = 0, usedH = 0;
+  function orient(it, maxW, maxH){
+    if (it.w <= maxW + 1e-9 && it.h <= maxH + 1e-9) return [it.w, it.h];
+    if (ded.rotate && it.h <= maxW + 1e-9 && it.w <= maxH + 1e-9) return [it.h, it.w];
+    return null;
+  }
+  items.forEach(function(it){
+    if (sheets === 0){ sheets = 1; rowX = 0; rowH = 0; usedH = 0; }
+    var availW = sheetW - rowX - (rowX > 0 ? gap : 0);
+    var o = orient(it, availW, sheetH - usedH);
+    if (o){ if (rowX > 0) rowX += gap; rowX += o[0]; rowH = Math.max(rowH, o[1]); return; }
+    var newUsedH = usedH + rowH + ((usedH > 0 || rowH > 0) ? gap : 0);
+    var o2 = orient(it, sheetW, sheetH - newUsedH);
+    if (o2){ usedH = newUsedH; rowX = o2[0]; rowH = o2[1]; return; }
+    sheets++; usedH = 0; rowX = 0; rowH = 0;
+    var o3 = orient(it, sheetW, sheetH);
+    if (o3){ rowX = o3[0]; rowH = o3[1]; }
+  });
+  return { sheets: items.length ? sheets : 0, unplaced: unplaced };
+}
 function cutProject(data){
-  var perUnit = data.units.map(function(u){ return cutUnit(u, data.sheetType, data.handleStyle); });
-  var profiles = [], sheets = [];
+  var ded = dedSet();
+  var perUnit = data.units.map(function(u){ return cutUnit(u, data, ded); });
+  var sectors = { frame:[], doors:[], shelves:[], drawers:[], handles:[] };
+  var infill = [], glass = [];
   var hinges=0, handles=0, handleScrews=0, runners=0, legs=0, golaMm=0, baseUnits=0, shelfSupports=0, sinks=0, dishRacks=0, baseLinearMm=0;
   perUnit.forEach(function(c){
-    c.profiles.forEach(function(p){ addCut(profiles, p.label, p.length, p.count); });
-    c.sheets.forEach(function(s){ addSheet(sheets, s.label, s.w, s.h, s.count, s.material); });
+    ["frame","doors","shelves","drawers","handles"].forEach(function(k){
+      c.sectors[k].forEach(function(p){ addCut(sectors[k], p.label, p.length, p.count); });
+    });
+    c.infill.forEach(function(s){ addSheet(infill, s.label, s.w, s.h, s.count, s.material); });
+    c.glass.forEach(function(s){ addSheet(glass, s.label, s.w, s.h, s.count, s.material); });
     hinges += c.hinges; handles += c.handles; handleScrews += c.handleScrews || 0; runners += c.runners; legs += c.legs; shelfSupports += c.shelfSupports;
     if (c.hasSink) sinks += 1;
-    dishRacks += c.dishRack || 0;     golaMm += c.golaMm || 0;
+    dishRacks += c.dishRack || 0; golaMm += c.golaMm || 0;
     if (unitKind(c.unit) === "base"){ baseLinearMm += c.unit.width; baseUnits += 1; }
   });
+  var store = loadLeftovers();
+  var pool = store.slice();
+  var dist = {};
+  var order = [["frame", ded.barLen], ["doors", ded.barLen], ["shelves", ded.barLen], ["drawers", ded.barLen], ["handles", ded.handleBarLen]];
+  order.forEach(function(pair){
+    var d = distributeBars(sectors[pair[0]], pair[1], ded, pool);
+    dist[pair[0]] = d; pool = d.poolLeft;
+  });
+  var baseBars = 0, withBars = 0;
+  order.forEach(function(pair){
+    baseBars += distributeBars(sectors[pair[0]], pair[1], ded, []).barCount;
+    withBars += dist[pair[0]].barCount;
+  });
+  var savedBars = Math.max(0, baseBars - withBars);
+  var grandBars = dist.frame.barCount + dist.doors.barCount + dist.shelves.barCount + dist.drawers.barCount;
+  var handleBars = dist.handles.barCount;
+  var usableLeft = 0, totalWaste = 0;
+  order.forEach(function(pair){ usableLeft += dist[pair[0]].usableLeft; totalWaste += dist[pair[0]].waste; });
+  var tooLong = [];
+  order.forEach(function(pair){ dist[pair[0]].tooLong.forEach(function(t){ tooLong.push(t); }); });
+  var pack = packSheets(infill, ded.sheetW, ded.sheetH, ded);
+  var sheetArea = 0, glassArea = 0;
+  infill.forEach(function(s){ sheetArea += (s.w / 1000) * (s.h / 1000) * s.count; });
+  glass.forEach(function(s){ glassArea += (s.w / 1000) * (s.h / 1000) * s.count; });
+  var profiles = [];
+  order.forEach(function(pair){ sectors[pair[0]].forEach(function(p){ addCut(profiles, p.label, p.length, p.count); }); });
+  profiles.sort(function(a,b){ return b.length - a.length; });
+  var totalProfileMm = profiles.reduce(function(s,p){ return s + p.length * p.count; }, 0);
+  var sheets = infill.concat(glass);
   var wallLedM = 0, stoves = 0, baseRunByWall = { back:0, left:0, right:0 };
   data.units.forEach(function(u){
     var k = unitKind(u);
@@ -2017,17 +2157,12 @@ function cutProject(data){
   });
   var worktopSeams = 0, wallsWithBase = 0;
   ["back","left","right"].forEach(function(w){ var r = baseRunByWall[w] || 0; if (r > 0) wallsWithBase += 1; if (r > 3000) worktopSeams += Math.ceil(r / 3000) - 1; });
-  profiles.sort(function(a,b){ return b.length - a.length; });
-  var totalProfileMm = profiles.reduce(function(s,p){ return s + p.length * p.count; }, 0);
-  var sheetArea = 0, glassArea = 0;
-  sheets.forEach(function(s){
-    var area = (s.w / 1000) * (s.h / 1000) * s.count;
-    if (s.material === "glass") glassArea += area; else sheetArea += area;
-  });
-  return { perUnit:perUnit, profiles:profiles, sheets:sheets, totalProfileMm:totalProfileMm,
-    barsNeeded: totalProfileMm === 0 ? 0 : Math.ceil(totalProfileMm / BAR_LENGTH_MM),
-    sheetAreaM2:sheetArea, glassAreaM2:glassArea, hinges:hinges, handles:handles, runners:runners,
-    legs:legs, golaMm:golaMm, baseUnits:baseUnits, handleScrews:handleScrews, shelfSupports:shelfSupports, sinks:sinks, dishRacks:dishRacks, baseLinearMeters: baseLinearMm / 1000,
+  return { perUnit:perUnit, profiles:profiles, sheets:sheets, sectors:sectors, dist:dist,
+    totalProfileMm:totalProfileMm, barsNeeded:grandBars, grandBars:grandBars, handleBars:handleBars,
+    usableLeft:usableLeft, totalWaste:totalWaste, savedBars:savedBars, tooLong:tooLong,
+    sheetsNeeded:pack.sheets, sheetUnplaced:pack.unplaced, storedLeft:store, poolLeft:pool,
+    sheetAreaM2:sheetArea, glassAreaM2:glassArea, hinges:hinges, handles:handles, handleScrews:handleScrews, runners:runners,
+    legs:legs, golaMm:golaMm, baseUnits:baseUnits, shelfSupports:shelfSupports, sinks:sinks, dishRacks:dishRacks, baseLinearMeters: baseLinearMm / 1000,
     worktopAreaM2: baseLinearMm / 1000 * 0.6, worktopEdgeM: baseLinearMm / 1000 + 1.2 * wallsWithBase, worktopSeams: worktopSeams,
     worktopCutoutsSink: sinks, worktopCutoutsStove: stoves,
     backsplashAreaM2: baseLinearMm / 1000 * ((data.backsplashH || 60) / 100),
@@ -2086,23 +2221,40 @@ function downloadCsv(filename, rows){
 }
 function cutListCsv(data){
   var cut = cutProject(data);
-  var rows = [["جدول تقطيع القطاعات"], ["القطعة", "الطول (سم)", "العدد", "الإجمالي (سم)"]];
-  cut.profiles.forEach(function(p){ rows.push([p.label, cmNum(p.length), p.count, cmNum(p.length * p.count)]); });
-  rows.push(["إجمالي القطاعات (سم)", "", "", cmNum(cut.totalProfileMm)]);
-  rows.push(["عدد الأعواد (٦٠٠ سم)", "", "", cut.barsNeeded]);
+  var ded = dedSet();
+  var rows = [["جدول التقطيع — نظام التخصيم"], ["إعدادات: عود " + ded.barLen + " سم، عود مقابض " + ded.handleBarLen + " سم، وصلة " + ded.connector + " سم، هالك قص " + (0.5 + ded.extraWaste) + " سم، لوح حشو " + ded.sheetW + "×" + ded.sheetH + " سم"]];
+  var secNames = { frame:"العظم والفواصل", doors:"الضلف", shelves:"الأرفف", drawers:"الأدراج", handles:"المقابض" };
+  var secBars = { frame:ded.barLen, doors:ded.barLen, shelves:ded.barLen, drawers:ded.barLen, handles:ded.handleBarLen };
+  ["frame","doors","shelves","drawers","handles"].forEach(function(k){
+    rows.push([]);
+    rows.push(["قطاع: " + secNames[k] + " — " + cut.dist[k].barCount + " عود (" + secBars[k] + " سم)"]);
+    rows.push(["القطعة", "الطول (سم)", "العدد", "الإجمالي (سم)"]);
+    cut.sectors[k].forEach(function(p){ rows.push([p.label, cmNum(p.length), p.count, cmNum(p.length * p.count)]); });
+    cut.dist[k].bars.forEach(function(b, bi){
+      rows.push(["عود " + (bi + 1), barItemsText(b.items), "", "باقي " + (Math.round(b.left * 10) / 10) + " سم"]);
+    });
+    cut.dist[k].tooLong.forEach(function(t){ rows.push(["تحذير: قطعة أطول من العود", t.label, (Math.round(t.len * 10) / 10) + " سم", ""]); });
+  });
   rows.push([]);
-  rows.push(["جدول تقطيع الألواح والزجاج"], ["القطعة", "العرض (سم)", "الطول (سم)", "العدد", "الخامة"]);
+  rows.push(["الحشو والزجاج — ألواح مطلوبة: " + cut.sheetsNeeded + " (" + ded.sheetW + "×" + ded.sheetH + " سم)"]);
+  rows.push(["القطعة", "العرض (سم)", "الطول (سم)", "العدد", "الخامة"]);
   cut.sheets.forEach(function(s){ rows.push([s.label, cmNum(s.w), cmNum(s.h), s.count, s.material === "glass" ? "زجاج" : swatch(SHEET_TYPES, s.material).name]); });
+  cut.sheetUnplaced.forEach(function(t){ rows.push(["تحذير: قطعة أكبر من اللوح", t.label, (Math.round(t.w * 10) / 10) + "×" + (Math.round(t.h * 10) / 10) + " سم", "", ""]); });
+  rows.push([]);
+  rows.push(["التوتال"]);
+  rows.push(["إجمالي أعواد 600 سم", "", "", cut.grandBars]);
+  rows.push(["إجمالي أعواد 300 سم (مقابض)", "", "", cut.handleBars]);
+  rows.push(["إجمالي الباقي الصالح (سم)", "", "", Math.round(cut.usableLeft * 10) / 10]);
+  rows.push(["إجمالي هالك القص (سم)", "", "", Math.round(cut.totalWaste * 10) / 10]);
+  if (cut.savedBars > 0) rows.push(["وفّرت من الأعواد (بالبواقي المخزنة)", "", "", cut.savedBars]);
   rows.push([]);
   rows.push(["إكسسوارات"], ["البند", "العدد"]);
   var _li3 = legInfo(cut, state.prices, data.legStyle);
   rows.push(["مفصلات", cut.hinges],
     (data.handleStyle || "bar") === "gola" ? ["بروفايل جولا (م)", (cut.golaMm / 1000).toFixed(2)] : ["مقابض (" + handleStyleName(data.handleStyle) + ")", cut.handles],
-    ["مسامير مقابض", cut.handleScrews],
-    ["مجاري أدراج", cut.runners], [_li3.label, _li3.count], ["حوامل أرفف", cut.shelfSupports]);
+    ["مسامير مقابض", cut.handleScrews], ["مجاري أدراج", cut.runners], [_li3.label, _li3.count], ["حوامل أرفف", cut.shelfSupports]);
   return rows;
 }
-
 // ---------------- local storage (on this device only) ----------------
 var LS_PROJECTS = "alu3d.github.projects.v1";
 var LS_PRICES = "alu3d.github.prices.v1";
@@ -2128,6 +2280,7 @@ var state = {
   data: emptyProject(),
   selectedId: null,
   activeWall: "back",
+  dedSet: null,
   doorsOpen: false,
   dragMode: false,
   prices: (function(){ var p = lsGet(LS_PRICES, null); var out = {}; for (var k in DEFAULT_PRICES) out[k] = DEFAULT_PRICES[k]; if (p) for (var k2 in DEFAULT_PRICES) if (typeof p[k2] === "number") out[k2] = p[k2]; return out; })(),
@@ -3087,19 +3240,44 @@ function renderEditor(sel){
   var t1 = stepper({ label:"ضلف", get:function(){ var u = selectedUnit(); return u ? u.doors : 0; }, max:6, onCommit:function(v){ patchUnit(id, { doors: v }); } });
   var t2 = stepper({ label:"أدراج", get:function(){ var u = selectedUnit(); return u ? u.drawers : 0; }, max:8, onCommit:function(v){ patchUnit(id, { drawers: v }); } });
   var t3 = stepper({ label:"أرفف", get:function(){ var u = selectedUnit(); return u ? u.shelves : 0; }, max:8, onCommit:function(v){ patchUnit(id, { shelves: v }); } });
-  st.appendChild(t1); st.appendChild(t2); st.appendChild(t3);
-  syncers.push(t1, t2, t3);
+  var t4 = stepper({ label:"فواصل", get:function(){ var u = selectedUnit(); return u ? unitDividers(u) : 0; }, max:6, onCommit:function(v){ patchUnit(id, { dividers: v }); } });
+  st.appendChild(t1); st.appendChild(t2); st.appendChild(t3); st.appendChild(t4);
+  syncers.push(t1, t2, t3, t4);
   if (unitDiagonal(sel)) buildCornerPanel(sel); else { var cp = $("cornerPanel"); if (cp) cp.innerHTML = ""; }
 }
 
 // ---------------- render: cut + quote tabs ----------------
+function barItemsText(items){
+  var groups = {}, order = [];
+  items.forEach(function(it){
+    var k = it.label + "@" + it.len;
+    if (!groups[k]){ groups[k] = { label:it.label, len:it.len, n:0 }; order.push(k); }
+    groups[k].n++;
+  });
+  return order.map(function(k){ var g = groups[k]; return g.label + " " + (Math.round(g.len * 10) / 10) + (g.n > 1 ? "×" + g.n : ""); }).join(" + ");
+}
+function syncDedSetInputs(){
+  var ded = dedSet();
+  var map = [["dedBarLen","barLen"],["dedHandleBar","handleBarLen"],["dedConnector","connector"],["dedExtraConn","extraConnector"],["dedExtraDW","extraDrawerW"],["dedExtraDD","extraDrawerD"],["dedExtraWaste","extraWaste"],["dedMinLeft","minLeftover"],["dedSheetW","sheetW"],["dedSheetH","sheetH"],["dedSheetWaste","sheetWaste"],["dedGap","infillGap"],["dedFaces","doorFaces"]];
+  map.forEach(function(pair){
+    var el = $(pair[0]); if (!el) return;
+    if (document.activeElement !== el) el.value = ded[pair[1]];
+  });
+  var ul = $("dedUseLeft"); if (ul) ul.checked = !!ded.useLeftovers;
+  var rt = $("dedRotate"); if (rt) rt.checked = !!ded.rotate;
+}
 function renderCut(){
   var data = state.data;
+  syncDedSetInputs();
   var cut = cutProject(data);
+  var ded = dedSet();
   var stats = [
-    ["أعواد ٦٠٠ سم مطلوبة", String(cut.barsNeeded)],
-    ["إجمالي القطاعات", cm(cut.totalProfileMm) + " سم"],
-    ["مساحة الألواح", fmt2(cut.sheetAreaM2) + " م²"],
+    ["أعواد ٦٠٠ سم (الإجمالي)", String(cut.grandBars)],
+    ["أعواد ٣٠٠ سم (مقابض)", String(cut.handleBars)],
+    ["الباقي الصالح", (Math.round(cut.usableLeft * 10) / 10) + " سم"],
+    ["هالك القص", (Math.round(cut.totalWaste * 10) / 10) + " سم"],
+    ["ألواح الحشو المطلوبة", String(cut.sheetsNeeded)],
+    ["مساحة الحشو", fmt2(cut.sheetAreaM2) + " م²"],
     ["مساحة الزجاج", fmt2(cut.glassAreaM2) + " م²"],
     ["مساحة سطح العمل", fmt2(cut.worktopAreaM2) + " م²"],
     ["شريط حافة سطح العمل", fmt2(cut.worktopEdgeM) + " م"],
@@ -3109,33 +3287,72 @@ function renderCut(){
     ["LED تحت العلوي", fmt2(cut.ledUnderM) + " م"],
     ["LED تحت السوكل", fmt2(cut.ledToeM) + " م"]
   ];
-  $("cutStats").innerHTML = stats.map(function(s){
-    return "<div class='stat'><p class='sl'>" + s[0] + "</p><p class='sv tabnums'>" + s[1] + "</p></div>";
+  $("cutStats").innerHTML = stats.map(function(s2){
+    return "<div class='stat'><p class='sl'>" + s2[0] + "</p><p class='sv tabnums'>" + s2[1] + "</p></div>";
   }).join("");
   var empty = data.units.length === 0;
   $("cutEmpty").classList.toggle("hidden", !empty);
   $("cutBody").classList.toggle("hidden", empty);
+  var stored = cut.storedLeft;
+  var storedTxt = stored.length ? ("البواقي المخزنة: " + stored.length + " باقي — " + stored.map(function(l){ return Math.round(l * 10) / 10; }).join("، ") + " سم") : "مفيش بواقي مخزنة.";
+  if (cut.savedBars > 0) storedTxt += " — وفّرت " + cut.savedBars + " عود بالبواقي المخزنة.";
+  var ls = $("leftStatus"); if (ls) ls.textContent = storedTxt;
   if (empty) return;
-  $("profilesTitle").textContent = "تقطيع القطاعات (أعواد " + swatch(PROFILE_COLORS, data.profileColor).name + ")";
-  $("profilesBody").innerHTML = cut.profiles.map(function(p){
-    return "<tr><td>" + esc(p.label) + "</td><td class='tabnums'>" + cm(p.length) + "</td><td class='tabnums'>" + p.count + "</td><td class='tabnums'>" + cm(p.length * p.count) + "</td></tr>";
+  var secNames = { frame:"العظم والفواصل", doors:"الضلف", shelves:"الأرفف", drawers:"الأدراج", handles:"المقابض" };
+  var secBars = { frame:ded.barLen, doors:ded.barLen, shelves:ded.barLen, drawers:ded.barLen, handles:ded.handleBarLen };
+  var html = "";
+  ["frame","doors","shelves","drawers","handles"].forEach(function(k){
+    var d = cut.dist[k];
+    var barLen = secBars[k];
+    html += "<div class='card'><h2>" + secNames[k] + " — " + d.barCount + " عود (" + barLen + " سم)</h2>";
+    if (cut.sectors[k].length){
+      html += "<div class='tblwrap'><table><thead><tr><th>القطعة</th><th>الطول (سم)</th><th>العدد</th><th>الإجمالي (سم)</th></tr></thead><tbody>";
+      html += cut.sectors[k].map(function(p){
+        return "<tr><td>" + esc(p.label) + "</td><td class='tabnums'>" + cm(p.length) + "</td><td class='tabnums'>" + p.count + "</td><td class='tabnums'>" + cm(p.length * p.count) + "</td></tr>";
+      }).join("");
+      html += "</tbody></table></div>";
+    } else {
+      html += "<p class='small dim'>مفيش قطع في القطاع ده.</p>";
+    }
+    if (d.bars.length){
+      html += "<details open><summary>توزيع الأعواد</summary><ul class='perunit'>";
+      html += d.bars.map(function(b, bi){
+        return "<li><b>عود " + (bi + 1) + ":</b> " + esc(barItemsText(b.items)) + " — <span class='tabnums'>باقي " + (Math.round(b.left * 10) / 10) + " سم</span></li>";
+      }).join("");
+      html += "</ul></details>";
+    }
+    if (d.tooLong.length){
+      html += "<p class='small' style='color:#b91c1c'>⚠ قطع أطول من العود (" + barLen + " سم) ولم تُحسب: " + d.tooLong.map(function(t){ return esc(t.label) + " " + (Math.round(t.len * 10) / 10) + " سم"; }).join("، ") + "</p>";
+    }
+    html += "</div>";
+  });
+  html += "<div class='card'><h2>الحشو (ألواح " + ded.sheetW + "×" + ded.sheetH + " سم) — " + cut.sheetsNeeded + " لوح</h2>";
+  html += "<div class='tblwrap'><table><thead><tr><th>القطعة</th><th>المقاس (سم)</th><th>العدد</th><th>الخامة</th></tr></thead><tbody>";
+  html += cut.sheets.map(function(s2){
+    return "<tr><td>" + esc(s2.label) + "</td><td class='tabnums'>" + cm(s2.w) + " × " + cm(s2.h) + "</td><td class='tabnums'>" + s2.count + "</td><td>" + (s2.material === "glass" ? "زجاج" : esc(swatch(SHEET_TYPES, s2.material).name)) + "</td></tr>";
   }).join("");
-  $("sheetsBody").innerHTML = cut.sheets.map(function(s){
-    return "<tr><td>" + esc(s.label) + "</td><td class='tabnums'>" + cm(s.w) + " × " + cm(s.h) + "</td><td class='tabnums'>" + s.count + "</td><td>" +
-      (s.material === "glass" ? "زجاج" : esc(swatch(SHEET_TYPES, s.material).name)) + "</td></tr>";
-  }).join("");
+  html += "</tbody></table></div>";
+  if (cut.sheetUnplaced.length){
+    html += "<p class='small' style='color:#b91c1c'>⚠ قطع أكبر من اللوح ولم تُحسب: " + cut.sheetUnplaced.map(function(t){ return esc(t.label) + " " + (Math.round(t.w * 10) / 10) + "×" + (Math.round(t.h * 10) / 10) + " سم"; }).join("، ") + "</p>";
+  }
+  html += "</div>";
   var _li2 = legInfo(cut, state.prices, data.legStyle);
   var acc = [["مفصلات", cut.hinges],
     (data.handleStyle || "bar") === "gola" ? ["بروفايل جولا", (cut.golaMm / 1000).toFixed(2) + " م"] : ["مقابض (" + handleStyleName(data.handleStyle) + ")", cut.handles],
     ["مسامير مقابض", cut.handleScrews],
     ["مجاري أدراج", cut.runners], [_li2.label, _li2.count], ["حوامل أرفف", cut.shelfSupports], ["أحواض", cut.sinks]];
-  $("accList").innerHTML = acc.map(function(a){ return "<li>" + a[0] + ": <b class='tabnums'>" + a[1] + "</b></li>"; }).join("");
-  $("perUnit").innerHTML = cut.perUnit.map(function(c){
-    var pc = c.profiles.reduce(function(s,p){ return s + p.count; }, 0);
-    var sc = c.sheets.reduce(function(s,p){ return s + p.count; }, 0);
-    return "<li><b>" + esc(unitLabel(c.unit)) + "</b> — <span class='tabnums'>" + cm(c.unit.width) + "×" + cm(c.unit.height) + "×" + cm(c.unit.depth) +
-      " سم</span>: قطاعات " + pc + " قطعة، ألواح " + sc + " قطعة، مفصلات " + c.hinges + "، مقابض " + c.handles + "</li>";
+  html += "<div class='card'><h2>الإكسسوارات</h2><ul class='acc-list'>";
+  html += acc.map(function(a){ return "<li>" + a[0] + ": <b class='tabnums'>" + a[1] + "</b></li>"; }).join("");
+  html += "</ul><details><summary>التفصيل حسب كل وحدة</summary><ul class='perunit'>";
+  html += cut.perUnit.map(function(c){
+    var pc = 0, sc = 0;
+    ["frame","doors","shelves","drawers","handles"].forEach(function(k){ c.sectors[k].forEach(function(p){ pc += p.count; }); });
+    c.infill.forEach(function(s2){ sc += s2.count; });
+    c.glass.forEach(function(s2){ sc += s2.count; });
+    return "<li><b>" + esc(unitLabel(c.unit)) + "</b> — <span class='tabnums'>" + cm(c.unit.width) + "×" + cm(c.unit.height) + "×" + cm(c.unit.depth) + " سم</span>: قطاعات " + pc + " قطعة، حشو وزجاج " + sc + " قطعة، مفصلات " + c.hinges + "، مقابض " + c.handles + "</li>";
   }).join("");
+  html += "</ul></details></div>";
+  $("cutBody").innerHTML = html;
 }
 function renderQuote(){
   if (!$("quoteBody")) return; // v41: quote section removed
@@ -4817,11 +5034,11 @@ var GL3D = (function(){
     mount.appendChild(_dbg);
     // v39.5: text immediately, so the readout is visible even if the timer never fires;
     // the version in the text also proves which build is actually loaded.
-    _dbg.textContent = 'v41.1 debug — starting…';
+    _dbg.textContent = 'v42 debug — starting…';
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v41.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v42 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -5306,6 +5523,38 @@ function wire(){
   $("edDel").addEventListener("click", function(){ var u = selectedUnit(); if (u) removeUnit(u.id); });
   // cut + quote actions
   $("btnSketch").addEventListener("click", function(){ exportSketch(); });
+  // deduction settings (v42)
+  var dedInputs = [["dedBarLen","barLen"],["dedHandleBar","handleBarLen"],["dedConnector","connector"],["dedExtraConn","extraConnector"],["dedExtraDW","extraDrawerW"],["dedExtraDD","extraDrawerD"],["dedExtraWaste","extraWaste"],["dedMinLeft","minLeftover"],["dedSheetW","sheetW"],["dedSheetH","sheetH"],["dedSheetWaste","sheetWaste"],["dedGap","infillGap"],["dedFaces","doorFaces"]];
+  dedInputs.forEach(function(pair){
+    var el = $(pair[0]); if (!el) return;
+    el.addEventListener("change", function(){
+      var v = Number(el.value);
+      if (isFinite(v) && v >= 0){ state.dedSet[pair[1]] = v; saveDedSet(); afterChange(); }
+    });
+  });
+  [["dedUseLeft","useLeftovers"],["dedRotate","rotate"]].forEach(function(pair){
+    var el = $(pair[0]); if (!el) return;
+    el.addEventListener("change", function(){ state.dedSet[pair[1]] = !!el.checked; saveDedSet(); afterChange(); });
+  });
+  var _dr = $("btnDedReset"); if (_dr) _dr.addEventListener("click", function(){ state.dedSet = JSON.parse(JSON.stringify(DED_DEFAULTS)); saveDedSet(); afterChange(); setStatus("رجّعت إعدادات التخصيم للافتراضي", "ok"); });
+  var _ls2 = $("btnLeftSave"); if (_ls2) _ls2.addEventListener("click", function(){
+    var cut = cutProject(state.data);
+    var left = loadLeftovers();
+    var added = 0;
+    ["frame","doors","shelves","drawers","handles"].forEach(function(k){
+      cut.dist[k].bars.forEach(function(b){
+        if (b.left + 1e-9 >= dedSet().minLeftover){
+          var v = Math.round(b.left * 10) / 10;
+          var exists = left.some(function(x){ return Math.abs(x - v) < 0.01; });
+          if (!exists){ left.push(v); added++; }
+        }
+      });
+    });
+    saveLeftovers(left);
+    setStatus(added > 0 ? "اتحفظت " + added + " باقي في المخزن" : "مفيش بواقي جديدة للحفظ", "ok");
+    afterChange();
+  });
+  var _lc = $("btnLeftClear"); if (_lc) _lc.addEventListener("click", function(){ saveLeftovers([]); setStatus("اتمسح مخزن البواقي", "ok"); afterChange(); });
   $("btnPlanPdf").addEventListener("click", function(){ exportPlanPdf(); });
   $("btnCutCsv").addEventListener("click", function(){
     downloadCsv("cutlist-" + (state.projectName || "kitchen") + ".csv", cutListCsv(state.data));
@@ -5338,6 +5587,7 @@ function wire(){
 
 // ---------------- init ----------------
 (function init(){
+  state.dedSet = loadDedSet();
   window.addEventListener("error", function(ev){ try { window.__glDiag.lastErr = (ev && ev.message) || String(ev); } catch (e2) {} });
   function initStep(name, fn){ try { fn(); window.__glDiag.initStep = name + ":ok"; } catch (e) { try { window.__glDiag.initStep = name + ":ERR " + (e && e.message); window.__glDiag.initErr = name + ":" + (e && e.message); } catch (e2) {} } }
   initStep("buildStaticSections", buildStaticSections);
