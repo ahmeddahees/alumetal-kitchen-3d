@@ -4844,11 +4844,11 @@ var GL3D = (function(){
     mount.appendChild(_dbg);
     // v39.5: text immediately, so the readout is visible even if the timer never fires;
     // the version in the text also proves which build is actually loaded.
-    _dbg.textContent = 'v39.5 debug — starting…';
+    _dbg.textContent = 'v40 debug — starting…';
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v39.5 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v40 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
