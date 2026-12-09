@@ -4802,9 +4802,9 @@ var GL3D = (function(){
         if (p >= 1){ stopVideo360(); }
         else {
           var ang = p * Math.PI * 2 - Math.PI / 2;
-          var R = Math.max(rw, rd) * 1.35 + 0.6;
-          camera.position.set(rw / 2 + Math.cos(ang) * R, 2.3, rd / 2 + Math.sin(ang) * R);
-          camera.lookAt(rw / 2, 0.9, rd / 2);
+          var R = videoRec.R, camH = videoRec.camH, ty = videoRec.ty;
+          camera.position.set(rw / 2 + Math.cos(ang) * R, camH, rd / 2 + Math.sin(ang) * R);
+          camera.lookAt(rw / 2, ty, rd / 2);
           var sec = Math.ceil((videoRec.dur - (performance.now() - videoRec.startT)) / 1000);
           if (sec !== videoRec.lastSec){
             videoRec.lastSec = sec;
@@ -4911,7 +4911,17 @@ var GL3D = (function(){
     var savedFront = lastData ? !!lastData.showFrontWall : false;
     camera.up.set(0, 1, 0); camera.fov = 46; camera.updateProjectionMatrix(); // clean basis for the orbit, whatever view we came from
     if (lastData) lastData.showFrontWall = false; // hide the front wall so the orbit sees the kitchen from all sides
-    videoRec = { rec: rec, chunks: chunks, mime: mime, savedFront: savedFront, startT: performance.now(), dur: 12000, lastSec: -1 };
+    // v40: keep the user's own framing and show the full height incl. the top tier.
+    // The old fixed radius (fit) and fixed height/target (2.3m / 0.9m) cut the top tier off.
+    var maxTop = 0;
+    if (lastData && lastData.units) lastData.units.forEach(function(u){ maxTop = Math.max(maxTop, unitY(u) + u.height); });
+    var ty = Math.max(0.9, Math.min(1.5, (maxTop * S) / 2)); // look at the middle of the tallest unit
+    var rw0 = (lastData ? lastData.room.width : 3600) * S, rd0 = (lastData ? lastData.room.depth : 3000) * S;
+    var fitR = Math.max(rw0, rd0) * 1.35 + 0.6; // minimum radius that fits the room
+    var userDist = camera.position.distanceTo(controls.target); // the distance the user framed
+    var R = Math.max(userDist, fitR); // keep the user's distance, never closer than the fit minimum
+    var camH = Math.max(2.3, ty + 1.0); // high enough that the top tier stays in frame
+    videoRec = { rec: rec, chunks: chunks, mime: mime, savedFront: savedFront, startT: performance.now(), dur: 12000, lastSec: -1, R: R, ty: ty, camH: camH };
     rebuild(lastData || state.data, state.selectedId);
     controls.enabled = false;
     try { rec.start(250); } catch (e){ stopVideo360(); return false; }
