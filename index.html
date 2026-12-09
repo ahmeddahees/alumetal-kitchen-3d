@@ -4834,6 +4834,25 @@ var GL3D = (function(){
     } catch (e) { window.__glDiag.rebuildErr = "timer:" + (e && e.message); }
   }, 500);
   setTimeout(function(){ clearInterval(_glTimer); }, 20000);
+  // v39.4 diagnostic: ?debug=1 shows a live camera/state readout (DOM text, updated
+  // by timer not rAF) so a test can tell whether the camera really moved after a
+  // recording even when the WebGL canvas looks frozen. Not shown without debug=1.
+  if (location.search.indexOf('debug=1') >= 0){
+    var _dbg = document.createElement('div');
+    _dbg.id = 'glDebug';
+    _dbg.style.cssText = 'position:absolute;top:4px;left:4px;z-index:50;background:rgba(0,0,0,0.78);color:#7CFC00;font:11px/1.5 monospace;padding:4px 6px;border-radius:4px;direction:ltr;text-align:left;pointer-events:none;white-space:pre;';
+    mount.appendChild(_dbg);
+    setInterval(function(){
+      try {
+        var cp = camera.position, tg = controls.target;
+        _dbg.textContent = 'cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+          + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
+          + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
+          + ' | rec ' + (videoRec ? 'YES' : 'no')
+          + ' | loopErr ' + ((window.__glDiag && window.__glDiag.loopErr) || '-');
+      } catch (e) {}
+    }, 500);
+  }
   function exportImage(hiRes){
     var saved = null;
     try {
