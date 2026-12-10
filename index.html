@@ -3906,9 +3906,16 @@ function renderPlan(){
         // side door: inset parallelogram on the inner face
         var dIn = 15, yB = u.height*0.04, yT = u.height*0.96;
         s += '<polygon points="' + pt(P(innerX,yB,u.depth+dIn)) + ' ' + pt(P(innerX,yB,u.depth+aDm-dIn)) + ' ' + pt(P(innerX,yT,u.depth+aDm-dIn)) + ' ' + pt(P(innerX,yT,u.depth+dIn)) + '" fill="none" stroke="#333" stroke-width="1"/>';
-        // side-door handle: short bar along the diagonal near the free (back) edge
+        // side-door handle: short bar along the diagonal near the free (back) edge,
+        // sized like the front-door handle (v52.1: the old 16mm bar was ~1px at this
+        // scale and invisible — now it spans 35% of the door's diagonal width)
         var yH = topHandle ? u.height*0.07 : u.height*0.93;
-        var hp1 = P(innerX, yH, u.depth+dIn+4), hp2 = P(innerX, yH, u.depth+dIn+20);
+        var doorZ0 = u.depth + dIn, doorZ1 = u.depth + aDm - dIn;
+        var doorDiagLen = (doorZ1 - doorZ0) * sc2 * f * Math.SQRT2;
+        var hLen = Math.max(8, Math.min(22, doorDiagLen * 0.35));
+        var zC = doorZ0 + (doorZ1 - doorZ0) * 0.25;
+        var dz = hLen / (sc2 * f * Math.SQRT2);
+        var hp1 = P(innerX, yH, zC - dz / 2), hp2 = P(innerX, yH, zC + dz / 2);
         s += '<line x1="' + f1(hp1[0]) + '" y1="' + f1(hp1[1]) + '" x2="' + f1(hp2[0]) + '" y2="' + f1(hp2[1]) + '" stroke="#333" stroke-width="2.8"/>';
         // arm front face (white, closest to the viewer)
         s += poly([P(ax0,0,u.depth+aDm), P(ax1,0,u.depth+aDm), P(ax1,u.height,u.depth+aDm), P(ax0,u.height,u.depth+aDm)], '#fff');
@@ -3968,7 +3975,7 @@ function renderPlan(){
       }
       out += '<div class="unit-card"><h4>' + esc(unitLabel(u)) + ' — ' + esc(wallName(u.wall)) + '</h4>' +
         '<p>على بُعد ' + (u.offset / 10) + ' سم من بداية الحيطة</p>' + s +
-        '<p><b>العرض ' + (u.width / 10) + ' × الارتفاع ' + (u.height / 10) + ' × العمق ' + (u.depth / 10) + ' سم' + (cornerArm ? ' — ذراع الركن: عرض ' + (cornerArm.aWm / 10) + ' × طول ' + (cornerArm.aDm / 10) + ' سم' : '') + '</b></p></div>';
+        '<p><b>العرض ' + (u.width / 10) + ' × الارتفاع ' + (u.height / 10) + ' × العمق ' + (u.depth / 10) + ' سم' + (cornerArm ? ' — الذراع ' + (cornerArm.aWm / 10) + ' × ' + (cornerArm.aDm / 10) + ' سم' : '') + '</b></p></div>';
     });
     out += '</div>';
     return out;
@@ -5460,7 +5467,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v52 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v52.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
