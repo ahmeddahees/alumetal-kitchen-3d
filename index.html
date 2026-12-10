@@ -114,6 +114,9 @@ input[type="checkbox"]{width:20px;height:20px;min-height:20px;accent-color:var(-
 
 /* catalogue */
 .cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.cat-group-h{display:flex;align-items:center;gap:6px;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--border);color:var(--text);font-size:15px;font-weight:700;padding:10px 2px 6px;margin-top:8px;cursor:pointer}
+.cat-group-h .cat-arrow{color:var(--accent);font-size:13px;flex:0 0 auto}
+.cat-group-h:hover{color:var(--accent)}
 @media (min-width:640px){.cat-grid{grid-template-columns:repeat(3,1fr)}}
 @media (min-width:1024px){.cat-grid{grid-template-columns:repeat(4,1fr)}}
 .cat-btn{min-height:46px;text-align:start;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text);padding:7px 10px;display:flex;gap:8px;align-items:center}
@@ -2999,14 +3002,17 @@ function buildStaticSections(){
     (function(id){ b.addEventListener("click", function(){ state.data.wallColor = id; var p = $("wallColorPick"); if (p) p.value = id; afterChange(); }); })(wc.id);
     wsw.appendChild(b);
   });
-  // catalogue
+  // catalogue — collapsible groups (sandwich/accordion) to save space; first group open, the rest collapsed
   var cat = $("catalogue"); cat.innerHTML = "";
-  [["base","وحدات سفلية"],["wall","وحدات علوية"],["top","دور علوي — فوق العلوي"],["tall","وحدات طويلة"]].forEach(function(pair){
-    var h = document.createElement("h3");
-    h.className = "dim"; h.style.marginTop = "12px"; h.textContent = pair[1];
-    cat.appendChild(h);
+  [["base","وحدات سفلية"],["wall","وحدات علوية"],["top","دور علوي — فوق العلوي"],["tall","وحدات طويلة"]].forEach(function(pair, gi){
+    var items = UNIT_TYPES.filter(function(t){ return t.kind === pair[0]; });
+    var h = document.createElement("button");
+    h.type = "button"; h.className = "cat-group-h";
+    h.setAttribute("aria-expanded", gi === 0 ? "true" : "false");
+    h.innerHTML = "<span class='cat-arrow'>" + (gi === 0 ? "▾" : "▸") + "</span> " + esc(pair[1]) + " <span class='dim'>(" + items.length + ")</span>";
     var grid = document.createElement("div"); grid.className = "cat-grid";
-    UNIT_TYPES.filter(function(t){ return t.kind === pair[0]; }).forEach(function(t){
+    if (gi !== 0) grid.classList.add("hidden");
+    items.forEach(function(t){
       var b = document.createElement("button");
       b.type = "button"; b.className = "cat-btn";
       b.setAttribute("aria-label", "إضافة " + t.name);
@@ -3014,6 +3020,13 @@ function buildStaticSections(){
       b.addEventListener("click", function(){ addUnit(t.id); });
       grid.appendChild(b);
     });
+    h.addEventListener("click", function(){
+      var hidden = grid.classList.toggle("hidden");
+      var open = !hidden;
+      h.setAttribute("aria-expanded", open ? "true" : "false");
+      h.querySelector(".cat-arrow").textContent = open ? "▾" : "▸";
+    });
+    cat.appendChild(h);
     cat.appendChild(grid);
   });
   // appliances grid + list
@@ -3944,12 +3957,12 @@ var GL3D = (function(){
         pn.position.set(x, y, z); pn.rotation.set(rx || 0, ry || 0, 0);
         envScene.add(pn);
       }
-      envPanel(0xfff1da, 2, 0, 7, 0, Math.PI / 2, 0);       // warm ceiling (v31: was 5 — blew the whites out)
+      envPanel(0xffffff, 2, 0, 7, 0, Math.PI / 2, 0);       // neutral ceiling (v48.2.3: was warm 0xfff1da — whites read yellow/cream)
       envPanel(0xffffff, 1, 0, 2, -7, 0, 0);             // bright back wall (v31: was 2.2)
-      envPanel(0xf3ead9, 0.8, 7, 2, 0, 0, -Math.PI / 2);    // warm right wall (v31: was 1.6)
+      envPanel(0xe8ecef, 0.8, 7, 2, 0, 0, -Math.PI / 2);    // neutral right wall (v48.2.3: was warm 0xf3ead9)
       envPanel(0xdfe8ee, 0.6, -7, 2, 0, 0, Math.PI / 2);    // cool left wall (v31: was 1.4)
-      envPanel(0x8a7f70, 0.18, 0, -2, 0, -Math.PI / 2, 0);   // floor (v32: darker still — chrome needs dark areas to reflect)
-      envPanel(0x6b655a, 1, 0, 2, 7, 0, 0);                 // front wall behind the camera (v34: was near-black — chrome facing the camera reflected it and read flat dark grey)
+      envPanel(0x8a8a8a, 0.18, 0, -2, 0, -Math.PI / 2, 0);   // floor, neutral grey (v48.2.3: was warm 0x8a7f70)
+      envPanel(0x6b6b6b, 1, 0, 2, 7, 0, 0);                 // front wall behind the camera, neutral grey (v48.2.3: was warm 0x6b655a)
       envPanel(0xffffff, 3, -3.5, 2.5, 7, 0, 0, 2.5, 5);    // bright window strip on the front-left
       var pmrem = new THREE.PMREMGenerator(renderer);
       scene.environment = pmrem.fromScene(envScene, 0.04).texture;
@@ -3957,8 +3970,8 @@ var GL3D = (function(){
     } catch (e) { /* no envmap on this browser — the lights still carry the scene */ }
   })();
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x44403a, 0.55));
-  var key = new THREE.DirectionalLight(0xfff2df, 1.1);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 0.55)); // v48.2.3: neutral ground (was warm 0x44403a)
+  var key = new THREE.DirectionalLight(0xffffff, 1.1); // v48.2.3: neutral key light (was warm 0xfff2df)
   key.position.set(4, 6, 5);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -4361,11 +4374,11 @@ var GL3D = (function(){
     }
     var frontZ = D / 2;
     if (isWall || isTop){
-      var led = new THREE.Mesh(new THREE.BoxGeometry(W - 0.06, 0.025, 0.02), new THREE.MeshBasicMaterial({ color: 0xffb066 }));
+      var led = new THREE.Mesh(new THREE.BoxGeometry(W - 0.06, 0.025, 0.02), new THREE.MeshBasicMaterial({ color: 0xf5f7fa })); // v48.2.3: neutral white LED (was amber 0xffb066 — read as yellow in the kitchen)
       led.position.set(0, y0 - 0.022, frontZ - 0.005); grp.add(led);
     }
     if (isBase && data.toeKickLed){
-      var tk = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, 0.025, 0.02), new THREE.MeshBasicMaterial({ color: 0xffb066 }));
+      var tk = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, 0.025, 0.02), new THREE.MeshBasicMaterial({ color: 0xf5f7fa })); // v48.2.3: neutral white LED (was amber 0xffb066 — read as yellow in the kitchen)
       // sit just proud of the plinth front face (recessed under the body); on the body face when there are no legs
       var _rec = ((data.plinthRecess || 75) / 1000);
       var _tkz = (data.legStyle || "adjustable") === "none" ? frontZ + 0.011 : (Math.max(0.1, D - 2 * _rec) / 2) + 0.011;
@@ -4483,7 +4496,9 @@ var GL3D = (function(){
       inner.add(panelMesh);
       var hStyle = data.handleStyle || "bar"; // v48.2.1.1: full-width handle spans the door, upper at bottom edge / base at top edge
       var barLen = hStyle === "full" ? Math.max(0.1, doorW - 0.02) : (doorW >= 0.6 ? 0.16 : 0.128);
-      var handleY = (isWall || isTop) ? -doorH / 2 + 0.07 : isBase ? doorH / 2 - 0.07 : 0; // v48.2.1.1: full-width handle follows the standard rule — upper: bottom edge, base: top edge
+      var handleY = hStyle === "full"
+        ? ((isWall || isTop) ? -doorH / 2 + 0.0125 : isBase ? doorH / 2 - 0.0125 : 0) // v48.2.3: full-width handle sits flush at the very edge — upper: bottom edge, base: top edge (bar is 2.5 cm tall, so its outer edge is flush with the door edge)
+        : ((isWall || isTop) ? -doorH / 2 + 0.07 : isBase ? doorH / 2 - 0.07 : 0); // other styles keep the standard 7 cm rule
       // flap (lift-up) door: handle centered at the bottom edge, horizontal like a drawer pull
       var hx = (flap || hStyle === "full") ? 0 : hingeSide * -(doorW / 2 - 0.07);
       makeHandle(inner, hx, handleY, 0.03, barLen, !flap);
@@ -4917,9 +4932,9 @@ var GL3D = (function(){
     });
     // warm showroom lights (v30): a ceiling spot + a warm glow under the wall units,
     // like the under-cabinet light in the reference photo
-    var warmCeil = new THREE.PointLight(0xffe2b8, 0.25, 7, 1);
-    warmCeil.position.set(RW / 2, RH - 0.25, RD / 2);
-    room.add(warmCeil);
+    var ceilLight = new THREE.PointLight(0xffffff, 0.25, 7, 1); // v48.2.3: neutral ceiling light (was warm 0xffe2b8 — whites read yellow)
+    ceilLight.position.set(RW / 2, RH - 0.25, RD / 2);
+    room.add(ceilLight);
     var warmUnder = new THREE.PointLight(0xffc98a, 0.35, 3.5, 1);
     warmUnder.position.set(RW / 2, 1.35, 0.45);
     room.add(warmUnder);
@@ -5196,7 +5211,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v48.2.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v48.2.3 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
