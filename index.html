@@ -3852,16 +3852,95 @@ function renderPlan(){
     out += '<style>.unit-sheet{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}@media(max-width:700px){.unit-sheet{grid-template-columns:repeat(2,1fr)}}.unit-card{border:1.5px solid #333;background:#fff;padding:8px}.unit-card h4{margin:0 0 4px;font-size:12px;color:#222}.unit-card p{margin:2px 0 0;font-size:11px;color:#222}.unit-card svg{display:block;margin:0 auto}</style>';
     out += '<div class="unit-sheet">';
     list.forEach(function(u){
+      var W = 250, H = 210, mL = 8, mT = 26, mR = 46, mB = 28;
+      var s;
+      var cornerArm = null;
+      function f1(n){ return n.toFixed(1); }
+      if (u.corner2d && (u.doors || 0) === 2){
+        // v52: L-shaped two-door corner unit — the arm protrudes toward the viewer
+        // (down-left in cabinet projection) with BOTH doors (front door + side door on
+        // the arm's inner face) and the arm measurements, so the sketch matches the
+        // 3D view. The old bounding-box sketch showed only the front door and hid
+        // the arm entirely, so it did not resemble the 3D corner unit at all.
+        var f = 0.8;
+        var aWm = armW(u), aDm = armD(u);
+        var armRight = u.offset >= wallLength(data, u.wall) / 2;
+        cornerArm = { aWm: aWm, aDm: aDm };
+        H = 224; mB = 34;
+        var aw = W - mL - mR, ah = H - mT - mB;
+        var sc2 = Math.min(aw / (u.width + u.depth * f), ah / (u.height + (u.depth + aDm) * f));
+        var wPx = u.width * sc2, hPx = u.height * sc2, dOff = u.depth * sc2 * f, aOff = aDm * sc2 * f;
+        var px = mL + (aw - (wPx + dOff)) / 2, py = mT + dOff + (ah - (hPx + dOff + aOff)) / 2;
+        s = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" style="background:#fff">';
+        // projection: x in [0,W] mm (left->right), y in [0,H] mm (bottom->top),
+        // z in [0,D+armD] mm (0=wall, D=front face, D+armD=arm front, toward the viewer)
+        var P = function(x, y, z){ return [px + x*sc2 + (u.depth - z)*sc2*f, py + (u.height - y)*sc2 - (u.depth - z)*sc2*f]; };
+        var pt = function(p){ return f1(p[0]) + ',' + f1(p[1]); };
+        var poly = function(pts, fill){ return '<polygon points="' + pts.map(pt).join(' ') + '" fill="' + fill + '" stroke="#333" stroke-width="1.2"/>'; };
+        var ax0 = armRight ? (u.width - aWm) : 0, ax1 = armRight ? u.width : aWm;
+        var fx0 = armRight ? 0 : aWm, fx1 = armRight ? (u.width - aWm) : u.width;
+        var innerX = armRight ? (u.width - aWm) : aWm;
+        // main top face
+        s += poly([P(0,u.height,0), P(u.width,u.height,0), P(u.width,u.height,u.depth), P(0,u.height,u.depth)], '#dedede');
+        // main right side face
+        s += poly([P(u.width,0,0), P(u.width,0,u.depth), P(u.width,u.height,u.depth), P(u.width,u.height,0)], '#c8c8c8');
+        // main front face (white)
+        s += '<rect x="' + f1(px) + '" y="' + f1(py) + '" width="' + f1(wPx) + '" height="' + f1(hPx) + '" fill="#fff" stroke="#333" stroke-width="1.5"/>';
+        // front door (on the portion not covered by the arm): edge, handle, glass frame
+        var k = unitKind(u), topHandle = (k === "wall" || k === "top");
+        var fdX0 = px + fx0*sc2, fdX1 = px + fx1*sc2;
+        s += '<line x1="' + f1(px + innerX*sc2) + '" y1="' + f1(py) + '" x2="' + f1(px + innerX*sc2) + '" y2="' + f1(py + hPx) + '" stroke="#333" stroke-width="1"/>';
+        var hw = Math.max(8, Math.min(22, (fdX1-fdX0)*0.22));
+        var hy = topHandle ? py + hPx - Math.max(5, hPx*0.07) : py + Math.max(5, hPx*0.07);
+        s += '<rect x="' + f1((fdX0+fdX1)/2 - hw/2) + '" y="' + f1(hy-1.4) + '" width="' + f1(hw) + '" height="2.8" fill="#333"/>';
+        if (doorGlazed(u,0)){
+          var ins = Math.max(3, Math.min(8, (fdX1-fdX0)*0.05));
+          s += '<rect x="' + f1(fdX0+ins) + '" y="' + f1(py+ins) + '" width="' + f1((fdX1-fdX0)-2*ins) + '" height="' + f1(hPx-2*ins) + '" fill="none" stroke="#333" stroke-width="0.8"/>';
+        }
+        // arm top face
+        s += poly([P(ax0,u.height,u.depth), P(ax1,u.height,u.depth), P(ax1,u.height,u.depth+aDm), P(ax0,u.height,u.depth+aDm)], '#dedede');
+        // arm outer side face (only the right arm's outer face is visible from this angle)
+        if (armRight) s += poly([P(u.width,0,u.depth), P(u.width,0,u.depth+aDm), P(u.width,u.height,u.depth+aDm), P(u.width,u.height,u.depth)], '#c8c8c8');
+        // arm inner face (the side door lives here)
+        s += poly([P(innerX,0,u.depth), P(innerX,0,u.depth+aDm), P(innerX,u.height,u.depth+aDm), P(innerX,u.height,u.depth)], '#e8e8e8');
+        // side door: inset parallelogram on the inner face
+        var dIn = 15, yB = u.height*0.04, yT = u.height*0.96;
+        s += '<polygon points="' + pt(P(innerX,yB,u.depth+dIn)) + ' ' + pt(P(innerX,yB,u.depth+aDm-dIn)) + ' ' + pt(P(innerX,yT,u.depth+aDm-dIn)) + ' ' + pt(P(innerX,yT,u.depth+dIn)) + '" fill="none" stroke="#333" stroke-width="1"/>';
+        // side-door handle: short bar along the diagonal near the free (back) edge
+        var yH = topHandle ? u.height*0.07 : u.height*0.93;
+        var hp1 = P(innerX, yH, u.depth+dIn+4), hp2 = P(innerX, yH, u.depth+dIn+20);
+        s += '<line x1="' + f1(hp1[0]) + '" y1="' + f1(hp1[1]) + '" x2="' + f1(hp2[0]) + '" y2="' + f1(hp2[1]) + '" stroke="#333" stroke-width="2.8"/>';
+        // arm front face (white, closest to the viewer)
+        s += poly([P(ax0,0,u.depth+aDm), P(ax1,0,u.depth+aDm), P(ax1,u.height,u.depth+aDm), P(ax0,u.height,u.depth+aDm)], '#fff');
+        // dimensions: arm width below the arm front face, total width below that
+        var armFx0 = px + ax0*sc2 - aOff, armFx1 = px + ax1*sc2 - aOff;
+        s += dimHk(armFx0, armFx1, py + hPx + aOff + 8, (aWm/10) + "");
+        s += dimHk(px, px + wPx, py + hPx + aOff + 22, (u.width/10) + "");
+        s += dimVk(px + wPx + dOff + 10, py, py + hPx, (u.height/10) + "");
+        // main depth D: diagonal at the top-right (the bottom-right is where the arm is)
+        var dx1 = px + wPx + 9, dy1 = py - 9, dx2 = px + wPx + dOff + 9, dy2 = py - dOff - 9;
+        var mx = (dx1+dx2)/2, my = (dy1+dy2)/2;
+        s += '<line x1="' + f1(dx1) + '" y1="' + f1(dy1) + '" x2="' + f1(dx2) + '" y2="' + f1(dy2) + '" stroke="#333" stroke-width="1"/>';
+        s += '<line x1="' + f1(dx1-3) + '" y1="' + f1(dy1+3) + '" x2="' + f1(dx1+3) + '" y2="' + f1(dy1-3) + '" stroke="#333" stroke-width="1"/>';
+        s += '<line x1="' + f1(dx2-3) + '" y1="' + f1(dy2+3) + '" x2="' + f1(dx2+3) + '" y2="' + f1(dy2-3) + '" stroke="#333" stroke-width="1"/>';
+        s += '<text x="' + f1(mx) + '" y="' + f1(my - 6) + '" text-anchor="middle" font-size="10" fill="#333" font-weight="bold">' + (u.depth/10) + '</text>';
+        // arm depth: diagonal dimension along the inner face bottom edge, offset straight down
+        var ax1d = px + innerX*sc2, ay1d = py + hPx + 10, ax2d = px + innerX*sc2 - aOff, ay2d = py + hPx + aOff + 10;
+        var amx = (ax1d+ax2d)/2, amy = (ay1d+ay2d)/2;
+        s += '<line x1="' + f1(ax1d) + '" y1="' + f1(ay1d) + '" x2="' + f1(ax2d) + '" y2="' + f1(ay2d) + '" stroke="#333" stroke-width="1"/>';
+        s += '<line x1="' + f1(ax1d-3) + '" y1="' + f1(ay1d-3) + '" x2="' + f1(ax1d+3) + '" y2="' + f1(ay1d+3) + '" stroke="#333" stroke-width="1"/>';
+        s += '<line x1="' + f1(ax2d-3) + '" y1="' + f1(ay2d-3) + '" x2="' + f1(ax2d+3) + '" y2="' + f1(ay2d+3) + '" stroke="#333" stroke-width="1"/>';
+        s += '<text x="' + f1(amx) + '" y="' + f1(amy + 12) + '" text-anchor="middle" font-size="10" fill="#333" font-weight="bold">' + (aDm/10) + '</text>';
+        s += '</svg>';
+      } else {
       // v51.2: deeper, darker isometric — depth factor 0.5 -> 0.8 and darker top/side faces
       // so the depth reads clearly even on tall narrow units (the corner unit's thin
       // light-grey faces were nearly invisible on white)
-      var W = 250, H = 210, mL = 8, mT = 26, mR = 46, mB = 28;
       var aw = W - mL - mR, ah = H - mT - mB;
       var sc2 = Math.min(aw / (u.width + u.depth * 0.8), ah / (u.height + u.depth * 0.8));
       var wPx = u.width * sc2, hPx = u.height * sc2, dOff = u.depth * sc2 * 0.8;
       var px = mL + (aw - (wPx + dOff)) / 2, py = mT + dOff + (ah - (hPx + dOff)) / 2;
-      var s = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" style="background:#fff">';
-      function f1(n){ return n.toFixed(1); }
+      s = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" style="background:#fff">';
       if (dOff >= 3){
         // top face (parallelogram above the front face)
         s += '<polygon points="' + f1(px) + ',' + f1(py) + ' ' + f1(px + wPx) + ',' + f1(py) + ' ' + f1(px + wPx + dOff) + ',' + f1(py - dOff) + ' ' + f1(px + dOff) + ',' + f1(py - dOff) + '" fill="#dedede" stroke="#333" stroke-width="1.2"/>';
@@ -3886,9 +3965,10 @@ function renderPlan(){
         s += '<text x="' + f1(mx) + '" y="' + f1(my + 13) + '" text-anchor="middle" font-size="10" fill="#333" font-weight="bold">' + (u.depth / 10) + '</text>';
       }
       s += '</svg>';
+      }
       out += '<div class="unit-card"><h4>' + esc(unitLabel(u)) + ' — ' + esc(wallName(u.wall)) + '</h4>' +
         '<p>على بُعد ' + (u.offset / 10) + ' سم من بداية الحيطة</p>' + s +
-        '<p><b>العرض ' + (u.width / 10) + ' × الارتفاع ' + (u.height / 10) + ' × العمق ' + (u.depth / 10) + ' سم</b></p></div>';
+        '<p><b>العرض ' + (u.width / 10) + ' × الارتفاع ' + (u.height / 10) + ' × العمق ' + (u.depth / 10) + ' سم' + (cornerArm ? ' — ذراع الركن: عرض ' + (cornerArm.aWm / 10) + ' × طول ' + (cornerArm.aDm / 10) + ' سم' : '') + '</b></p></div>';
     });
     out += '</div>';
     return out;
@@ -5380,7 +5460,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v51.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v52 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
