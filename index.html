@@ -1738,7 +1738,9 @@ var UNIT_TYPES = [
   { id:"tall-fridge", name:"طويلة ثلاجة", kind:"tall", defW:700, defH:2100, defD:650, doors:1, drawers:0, shelves:2, doorStyle:"solid" },
   { id:"tall-pantry", name:"طويلة مخزن بأدراج", kind:"tall", defW:800, defH:2100, defD:560, doors:2, drawers:2, shelves:3, doorStyle:"solid" },
   { id:"base-corner-l", name:"ركن L سفلي", kind:"base", defW:900, defH:860, defD:560, doors:1, drawers:0, shelves:1, doorStyle:"solid", cornerL:true },
+  { id:"base-corner-2d", name:"ركنية ببابين سفلية", kind:"base", defW:900, defH:860, defD:560, doors:2, drawers:0, shelves:1, doorStyle:"solid", cornerL:true, corner2d:true },
   { id:"wall-corner-l", name:"ركن L علوي", kind:"wall", defW:900, defH:720, defD:320, doors:1, drawers:0, shelves:2, doorStyle:"solid", cornerL:true },
+  { id:"wall-corner-2d", name:"ركنية ببابين علوية", kind:"wall", defW:900, defH:720, defD:320, doors:2, drawers:0, shelves:2, doorStyle:"solid", cornerL:true, corner2d:true },
   { id:"fixed-base", name:"ثابت سفلي (جنب بوتاجاز)", kind:"base", defW:150, defH:860, defD:560, doors:0, drawers:0, shelves:0, doorStyle:"solid" },
   { id:"fixed-wall", name:"ثابت علوي", kind:"wall", defW:150, defH:720, defD:320, doors:0, drawers:0, shelves:0, doorStyle:"solid" },
   { id:"fixed-tall", name:"ثابت طويل", kind:"tall", defW:150, defH:2100, defD:560, doors:0, drawers:0, shelves:0, doorStyle:"solid" },
@@ -1746,6 +1748,7 @@ var UNIT_TYPES = [
   { id:"top-2d", name:"دور علوي ضلفتين زجاج", kind:"top", defW:800, defH:600, defD:320, doors:2, drawers:0, shelves:1, doorStyle:"glass" },
   { id:"top-3d", name:"دور علوي 3 ضلف", kind:"top", defW:1200, defH:600, defD:320, doors:3, drawers:0, shelves:1, doorStyle:"solid" },
   { id:"top-corner", name:"دور علوي ركن", kind:"top", defW:600, defH:600, defD:320, doors:1, drawers:0, shelves:1, doorStyle:"solid", cornerL:true },
+  { id:"top-corner-2d", name:"ركنية ببابين دور علوي", kind:"top", defW:900, defH:600, defD:320, doors:2, drawers:0, shelves:1, doorStyle:"solid", cornerL:true, corner2d:true },
   { id:"top-open", name:"دور علوي أرفف مفتوحة", kind:"top", defW:600, defH:600, defD:320, doors:0, drawers:0, shelves:2, doorStyle:"solid" },
   { id:"wall-dishrack", name:"علوية مطبقية", kind:"wall", defW:800, defH:720, defD:320, doors:2, drawers:0, shelves:1, doorStyle:"glass", dishRack:true },
   { id:"wall-diag", name:"ركن زاوية مائل (علوي)", kind:"wall", defW:700, defH:720, defD:600, doors:1, drawers:0, shelves:2, doorStyle:"glass", diagonal:true },
@@ -1929,7 +1932,7 @@ function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, prof
 var uidCounter = 0;
 function newUid(){ uidCounter += 1; return "u" + Date.now().toString(36) + "-" + uidCounter; }
 function makeUnit(t, wall, offset){
-  return { id:newUid(), type:t.id, wall:wall, offset:offset, width:t.defW, height:t.defH, depth:t.defD, cornerL:!!t.cornerL,
+  return { id:newUid(), type:t.id, wall:wall, offset:offset, width:t.defW, height:t.defH, depth:t.defD, cornerL:!!t.cornerL, corner2d:!!t.corner2d,
     doors:t.doors, drawers:t.drawers, shelves:t.shelves, dividers: Math.max(0, (t.doors || 0) - 1), doorStyle:t.doorStyle, doorMats:null, glassOpacity:52, glassColor:"#7fb0c4", doorRailW:45, sheetOverride:null, y:mountYFor(t.kind) };
 }
 function makeCustomUnit(spec, wall, offset){
@@ -2026,14 +2029,26 @@ function cutUnit(u, data, ded){
   var handleCount = isGola ? 0 : doorCount * rows + drawerHandles;
   var handleScrews = isGola ? 0 : handleCount * (hStyle === "knob" ? 1 : 2);
   if (doorCount > 0){
-    // door frame: 2 width + 2 height per door, at the typed size
-    addCut(doors, "عرض — ضلفة", doorW, doorCount * rows * 2);
-    addCut(doors, "ارتفاع — ضلفة", doorH, doorCount * rows * 2);
-    var glazedDoors = 0; for (var gi = 0; gi < doorCount; gi++) if (doorGlazed(u, gi)) glazedDoors++;
-    var glazed = glazedDoors * rows; // v48.2.1: per-door material
-    var solid = doorCount * rows - glazed;
-    if (solid > 0) addSheet(infill, "ضلفة — حشو", doorW - gap, doorH - gap, solid * ded.doorFaces, sheet);
-    if (glazed > 0) addSheet(glass, "زجاج ضلفة", doorW - gap, doorH - gap, glazed, "glass");
+    if (u.corner2d && doorCount === 2){
+      // v49: two doors on perpendicular faces at their real widths — front door (W-D) and side door (D)
+      var dwF = W - D, dwS = D;
+      addCut(doors, "عرض — ضلفة أمامية", dwF, rows * 2);
+      addCut(doors, "عرض — ضلفة جانبية", dwS, rows * 2);
+      addCut(doors, "ارتفاع — ضلفة", doorH, doorCount * rows * 2);
+      [[dwF, doorGlazed(u, 0)], [dwS, doorGlazed(u, 1)]].forEach(function(pr){
+        if (pr[1]) addSheet(glass, "زجاج ضلفة", pr[0] - gap, doorH - gap, rows, "glass");
+        else addSheet(infill, "ضلفة — حشو", pr[0] - gap, doorH - gap, rows * ded.doorFaces, sheet);
+      });
+    } else {
+      // door frame: 2 width + 2 height per door, at the typed size
+      addCut(doors, "عرض — ضلفة", doorW, doorCount * rows * 2);
+      addCut(doors, "ارتفاع — ضلفة", doorH, doorCount * rows * 2);
+      var glazedDoors = 0; for (var gi = 0; gi < doorCount; gi++) if (doorGlazed(u, gi)) glazedDoors++;
+      var glazed = glazedDoors * rows; // v48.2.1: per-door material
+      var solid = doorCount * rows - glazed;
+      if (solid > 0) addSheet(infill, "ضلفة — حشو", doorW - gap, doorH - gap, solid * ded.doorFaces, sheet);
+      if (glazed > 0) addSheet(glass, "زجاج ضلفة", doorW - gap, doorH - gap, glazed, "glass");
+    }
   }
   if (u.shelves > 0){
     addCut(shelves, "عرض — رف (شطف 45°)", W - conn2, u.shelves * 2);
@@ -3541,7 +3556,7 @@ function renderPlan(){
   // door/drawer split lines + handle bars + glass frame inside a unit front rect (px coords)
   function unitFrontParts(px, py, wPx, hPx, u){
     var out = "", i, j;
-    var doors = u.doors || 0, drawers = u.drawers || 0;
+    var doors = (u.corner2d && (u.doors || 0) === 2) ? 1 : (u.doors || 0), drawers = u.drawers || 0; // v49: 2-door corner unit shows only its front door on the front elevation (the side door is on the other wall)
     if (doors >= 2){ for (i = 1; i < doors; i++){ var lx = px + wPx * i / doors; out += '<line x1="' + lx.toFixed(1) + '" y1="' + py.toFixed(1) + '" x2="' + lx.toFixed(1) + '" y2="' + (py + hPx).toFixed(1) + '" stroke="#333" stroke-width="1"/>'; } }
     if (drawers >= 1){ for (j = 1; j < drawers; j++){ var ly = py + hPx * j / drawers; out += '<line x1="' + px.toFixed(1) + '" y1="' + ly.toFixed(1) + '" x2="' + (px + wPx).toFixed(1) + '" y2="' + ly.toFixed(1) + '" stroke="#333" stroke-width="1"/>'; } }
     var k = unitKind(u), topHandle = (k === "wall" || k === "top");
@@ -4469,11 +4484,13 @@ var GL3D = (function(){
       h.castShadow = true;
       parent.add(h);
     }
-    function makeDoor(doorW, doorH, cx, cy, hingeSide, glazed, idx){
+    function makeDoor(doorW, doorH, cx, cy, hingeSide, glazed, idx, opts){
       var flap = unitFlap(u);
+      var _z = (opts && opts.z != null) ? opts.z : frontZ; // v49: the side door of the 2-door corner unit lives on a rotated holder at z=0
+      var _parent = (opts && opts.parent) || grp;
       var pivot = new THREE.Group();
-      if (flap){ pivot.position.set(cx, cy + doorH / 2, frontZ + 0.012); }
-      else { pivot.position.set(cx + hingeSide * (doorW / 2), cy, frontZ + 0.012); }
+      if (flap){ pivot.position.set(cx, cy + doorH / 2, _z + 0.012); }
+      else { pivot.position.set(cx + hingeSide * (doorW / 2), cy, _z + 0.012); }
       var inner = new THREE.Group();
       if (flap){ inner.position.y = -doorH / 2; }
       else { inner.position.x = -hingeSide * (doorW / 2); }
@@ -4503,17 +4520,32 @@ var GL3D = (function(){
       var hx = (flap || hStyle === "full") ? 0 : hingeSide * -(doorW / 2 - 0.07);
       makeHandle(inner, hx, handleY, 0.03, barLen, !flap);
       pivot.userData.part = { unitId: u.id, kind: "door", idx: idx };
-      grp.add(pivot);
+      _parent.add(pivot);
       // dir is chosen so the door swings OUT of the unit, toward the room.
       doors.push({ group: pivot, dir: hingeSide === -1 ? -1 : 1, flap: flap, unitId: u.id, idx: idx, amt: partOpenTarget(u.id, "door", idx) });
     }
     if (u.doors > 0 && doorZoneH > 0.1){
-      var doorW = (W - 0.03) / u.doors;
-      for (var di = 0; di < u.doors; di++){
-        var cx = -W / 2 + 0.015 + doorW * (di + 0.5);
-        var hingeSide = u.doors === 1 ? -1 : di < u.doors / 2 ? -1 : 1;
-        var glazed = doorGlazed(u, di); // v48.2.1: per-door material
-        makeDoor(doorW - 0.006, doorZoneH, cx, doorZoneY, hingeSide, glazed, di);
+      if (u.corner2d && u.doors === 2){
+        // v49: corner unit with two doors — one on the front face, one on the arm's inner face (perpendicular, like the reference photo). The arm sits toward the nearest wall end, same rule as the cornerL arm block below.
+        var _armD = D; // arm depth = unit depth
+        var _armRight = u.offset >= wallLength(data, u.wall) / 2;
+        var _frontW = W - _armD - 0.03; // visible front portion (the arm covers the rest)
+        var _frontCx = _armRight ? -_armD / 2 : _armD / 2;
+        makeDoor(_frontW - 0.006, doorZoneH, _frontCx, doorZoneY, _armRight ? -1 : 1, doorGlazed(u, 0), 0);
+        var _innerX = _armRight ? (W / 2 - _armD) : (-W / 2 + _armD);
+        var _holder = new THREE.Group();
+        _holder.position.set(_innerX, 0, D / 2 + _armD / 2);
+        _holder.rotation.y = _armRight ? -Math.PI / 2 : Math.PI / 2; // door faces the room, away from the corner wall
+        grp.add(_holder);
+        makeDoor(_armD - 0.03 - 0.006, doorZoneH, 0, doorZoneY, _armRight ? -1 : 1, doorGlazed(u, 1), 1, { parent: _holder, z: 0 });
+      } else {
+        var doorW = (W - 0.03) / u.doors;
+        for (var di = 0; di < u.doors; di++){
+          var cx = -W / 2 + 0.015 + doorW * (di + 0.5);
+          var hingeSide = u.doors === 1 ? -1 : di < u.doors / 2 ? -1 : 1;
+          var glazed = doorGlazed(u, di); // v48.2.1: per-door material
+          makeDoor(doorW - 0.006, doorZoneH, cx, doorZoneY, hingeSide, glazed, di);
+        }
       }
     }
     if (hasDrawers){
@@ -5211,7 +5243,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v48.2.4 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v49 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
