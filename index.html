@@ -4262,8 +4262,12 @@ var GL3D = (function(){
     var chromeMat = mat("#e6ebf0", 0.8, 0.25); // v30: a real envmap exists now, so true chrome reads bright (metalness 1 with no envmap renders near-black)
     chromeMat.envMapIntensity = 1.2; // v33: let the dark front wall + bright window strip actually show on the chrome
     var handleMat = mat(data.handleColor || "#e6ebf0", 0.8, 0.25); handleMat.envMapIntensity = 1.2; // v48.2.1: handle color (project setting; chromeMat stays for faucet/legs/sink)
-    var glassMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(u.glassColor || "#7fb0c4"), metalness: 0, roughness: 0.08,
-      transparent: true, opacity: (u.glassOpacity != null ? u.glassOpacity : 52) / 100, depthWrite: false, envMapIntensity: 2.2, clearcoat: 1, clearcoatRoughness: 0.12 }); // v48.2.1: per-unit glass color + opacity (default #7fb0c4 / 52%)
+    var _gc = new THREE.Color(u.glassColor || "#7fb0c4");
+    var _gl = 0.2126 * _gc.r + 0.7152 * _gc.g + 0.0722 * _gc.b; // luminance 0..1 (black ~0.09, default light blue ~0.66)
+    var _env = _gl >= 0.5 ? 2.2 : 0.1 + 4.2 * _gl; // v48.2.2: dark glass gets far less env reflection so black glass reads black, not light grey
+    var _cc = _gl >= 0.5 ? 1 : 0.1 + 1.8 * _gl; // v48.2.2: same for the clearcoat sheen
+    var glassMat = new THREE.MeshPhysicalMaterial({ color: _gc, metalness: 0, roughness: 0.08,
+      transparent: true, opacity: (u.glassOpacity != null ? u.glassOpacity : 52) / 100, depthWrite: false, envMapIntensity: _env, clearcoat: _cc, clearcoatRoughness: 0.12 }); // v48.2.2: per-unit glass color + opacity (default #7fb0c4 / 52%); env/clearcoat scale with color luminance
     var W = u.width * S, H = u.height * S, D = u.depth * S;
     var isBase = kind === "base", isWall = kind === "wall", isTop = kind === "top";
     var legH = isBase ? ((data.legStyle || "adjustable") === "none" ? 0 : ((data.legHeight || 100) / 1000)) : 0;
@@ -5192,7 +5196,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v48.2.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v48.2.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
