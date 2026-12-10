@@ -3849,7 +3849,7 @@ function renderPlan(){
     });
     var out = '<h3 class="dim" style="margin-top:20px">ورقة الوحدات — رسمة كل وحدة بمقاساتها وأعماقها (رسم 3D)</h3>';
     if (!list.length){ return out + '<p class="dim">مفيش وحدات لسه — ضيف وحدة من المكتبة.</p>'; }
-    out += '<style>.unit-sheet{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}@media(max-width:700px){.unit-sheet{grid-template-columns:repeat(2,1fr)}}.unit-card{border:1.5px solid #333;background:#fff;padding:8px}.unit-card h4{margin:0 0 4px;font-size:12px}.unit-card p{margin:2px 0 0;font-size:11px}.unit-card svg{display:block;margin:0 auto}</style>';
+    out += '<style>.unit-sheet{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}@media(max-width:700px){.unit-sheet{grid-template-columns:repeat(2,1fr)}}.unit-card{border:1.5px solid #333;background:#fff;padding:8px}.unit-card h4{margin:0 0 4px;font-size:12px;color:#222}.unit-card p{margin:2px 0 0;font-size:11px;color:#222}.unit-card svg{display:block;margin:0 auto}</style>';
     out += '<div class="unit-sheet">';
     list.forEach(function(u){
       // v51: isometric sketch — the front face plus a 45° depth offset (cabinet projection,
@@ -5379,7 +5379,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v51 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v51.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
