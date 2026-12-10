@@ -1901,6 +1901,9 @@ function vOverlap(a, b){ var ay = unitY(a), by = unitY(b); return ay < by + b.he
 // diagonal-corner sides (mm, per the corner diagram: أ=depth, ب=bottom, ج=width, د=left)
 function cornerB(u){ var c = u.corner || {}; return (c.b != null ? c.b : Math.max(0, u.width - Math.min(u.width, u.depth) * 0.8)); }
 function cornerD(u){ var c = u.corner || {}; return (c.d != null ? c.d : Math.max(0, u.depth - Math.min(u.width, u.depth) * 0.8)); }
+// v49.1: L-corner arm sides (mm) — the arm's width along the wall and how far it juts toward the room; default = unit depth (v49 behaviour). Each side is sized separately so the arm can be shortened clear of the stove.
+function armW(u){ return (u.armW != null ? u.armW : u.depth); }
+function armD(u){ return (u.armD != null ? u.armD : u.depth); }
 function cornerAngle(u){ var c = u.corner || {}; return (c.angle != null ? c.angle : 90); }
 // diagonal (cut) side length in cm, by the law of cosines with the wall angle
 function cornerDiagCm(u){ var ax = (u.width - cornerB(u)) / 10, az = (u.depth - cornerD(u)) / 10; var th = cornerAngle(u) * Math.PI / 180; return Math.sqrt(Math.max(0, ax * ax + az * az - 2 * ax * az * Math.cos(th))); }
@@ -1933,6 +1936,7 @@ var uidCounter = 0;
 function newUid(){ uidCounter += 1; return "u" + Date.now().toString(36) + "-" + uidCounter; }
 function makeUnit(t, wall, offset){
   return { id:newUid(), type:t.id, wall:wall, offset:offset, width:t.defW, height:t.defH, depth:t.defD, cornerL:!!t.cornerL, corner2d:!!t.corner2d,
+    armW: t.cornerL ? t.defD : null, armD: t.cornerL ? t.defD : null, // v49.1: L-corner arm sides, each sized separately
     doors:t.doors, drawers:t.drawers, shelves:t.shelves, dividers: Math.max(0, (t.doors || 0) - 1), doorStyle:t.doorStyle, doorMats:null, glassOpacity:52, glassColor:"#7fb0c4", doorRailW:45, sheetOverride:null, y:mountYFor(t.kind) };
 }
 function makeCustomUnit(spec, wall, offset){
@@ -2030,8 +2034,8 @@ function cutUnit(u, data, ded){
   var handleScrews = isGola ? 0 : handleCount * (hStyle === "knob" ? 1 : 2);
   if (doorCount > 0){
     if (u.corner2d && doorCount === 2){
-      // v49: two doors on perpendicular faces at their real widths — front door (W-D) and side door (D)
-      var dwF = W - D, dwS = D;
+      // v49: two doors on perpendicular faces at their real widths — front door (W-armW) and side door (armD); v49.1: each arm side sized separately
+      var dwF = Math.max(50, W - armW(u)), dwS = Math.max(50, armD(u));
       addCut(doors, "عرض — ضلفة أمامية", dwF, rows * 2);
       addCut(doors, "عرض — ضلفة جانبية", dwS, rows * 2);
       addCut(doors, "ارتفاع — ضلفة", doorH, doorCount * rows * 2);
@@ -3328,6 +3332,11 @@ function renderEditor(sel){
   dims.appendChild(cmField({ label:"العرض (سم)", getMm:function(){ var u = selectedUnit(); return u ? u.width : 0; }, minMm:150, maxMm:3000, stepCm:1, onCommitMm:function(v){ patchUnit(id, { width: v }); } }));
   dims.appendChild(cmField({ label:"الارتفاع (سم)", getMm:function(){ var u = selectedUnit(); return u ? u.height : 0; }, minMm:200, maxMm:3000, stepCm:1, onCommitMm:function(v){ patchUnit(id, { height: v }); } }));
   dims.appendChild(cmField({ label:"العمق (سم)", getMm:function(){ var u = selectedUnit(); return u ? u.depth : 0; }, minMm:200, maxMm:1200, stepCm:1, onCommitMm:function(v){ patchUnit(id, { depth: v }); } }));
+  if (sel.cornerL){
+    // v49.1: L-corner arm sides, each sized separately (same idea as the diagonal corner's per-side fields) — shorten the arm to clear the stove
+    dims.appendChild(cmField({ label:"عرض ذراع الركن (سم)", getMm:function(){ var u = selectedUnit(); return u ? armW(u) : 0; }, minMm:100, maxMm:1000, stepCm:1, onCommitMm:function(v){ patchUnit(id, { armW: v }); } }));
+    dims.appendChild(cmField({ label:"طول ذراع الركن (سم)", getMm:function(){ var u = selectedUnit(); return u ? armD(u) : 0; }, minMm:100, maxMm:1000, stepCm:1, onCommitMm:function(v){ patchUnit(id, { armD: v }); } }));
+  }
   dims.appendChild(cmField({ label:"سمك إطار الضلفة (سم)", getMm:function(){ var u = selectedUnit(); return u ? (u.doorRailW || 45) : 45; }, minMm:5, maxMm:100, stepCm:0.5, onCommitMm:function(v){ patchUnit(id, { doorRailW: v }); } }));
   for (var i=0;i<dims.children.length;i++) syncers.push(dims.children[i]);
   var off = $("edOffsetWrap"); off.innerHTML = "";
@@ -4527,17 +4536,17 @@ var GL3D = (function(){
     if (u.doors > 0 && doorZoneH > 0.1){
       if (u.corner2d && u.doors === 2){
         // v49: corner unit with two doors — one on the front face, one on the arm's inner face (perpendicular, like the reference photo). The arm sits toward the nearest wall end, same rule as the cornerL arm block below.
-        var _armD = D; // arm depth = unit depth
+        var _armW = armW(u) * S, _armD = armD(u) * S; // v49.1: each arm side sized separately (m)
         var _armRight = u.offset >= wallLength(data, u.wall) / 2;
-        var _frontW = W - _armD - 0.03; // visible front portion (the arm covers the rest)
-        var _frontCx = _armRight ? -_armD / 2 : _armD / 2;
+        var _frontW = Math.max(0.05, W - _armW - 0.03); // visible front portion (the arm covers the rest)
+        var _frontCx = _armRight ? -_armW / 2 : _armW / 2;
         makeDoor(_frontW - 0.006, doorZoneH, _frontCx, doorZoneY, _armRight ? -1 : 1, doorGlazed(u, 0), 0);
-        var _innerX = _armRight ? (W / 2 - _armD) : (-W / 2 + _armD);
+        var _innerX = _armRight ? (W / 2 - _armW) : (-W / 2 + _armW);
         var _holder = new THREE.Group();
         _holder.position.set(_innerX, 0, D / 2 + _armD / 2);
         _holder.rotation.y = _armRight ? -Math.PI / 2 : Math.PI / 2; // door faces the room, away from the corner wall
         grp.add(_holder);
-        makeDoor(_armD - 0.03 - 0.006, doorZoneH, 0, doorZoneY, _armRight ? -1 : 1, doorGlazed(u, 1), 1, { parent: _holder, z: 0 });
+        makeDoor(Math.max(0.05, _armD - 0.03) - 0.006, doorZoneH, 0, doorZoneY, _armRight ? -1 : 1, doorGlazed(u, 1), 1, { parent: _holder, z: 0 });
       } else {
         var doorW = (W - 0.03) / u.doors;
         for (var di = 0; di < u.doors; di++){
@@ -4643,9 +4652,10 @@ var GL3D = (function(){
       }
     }
     if (u.cornerL){
-      var armD = D, armX = (u.offset < wallLength(data, u.wall) / 2) ? (-W / 2 + armD / 2) : (W / 2 - armD / 2);
-      box(armD, bodyH, armD, sheetMat, armX, yc, D / 2 + armD / 2);
-      box(armD, post, post, profileMat, armX, y0 + bodyH - post / 2, D + armD / 2);
+      var armWm = armW(u) * S, armDm = armD(u) * S; // v49.1: each arm side sized separately (m); defaults = unit depth
+      var armX = (u.offset < wallLength(data, u.wall) / 2) ? (-W / 2 + armWm / 2) : (W / 2 - armWm / 2);
+      box(armWm, bodyH, armDm, sheetMat, armX, yc, D / 2 + armDm / 2);
+      box(armWm, post, post, profileMat, armX, y0 + bodyH - post / 2, D / 2 + armDm);
     }
     // notch (khal'): dark recess at the back corner + split back panel is handled below by rebuilding panels
     var notch = getNotch(u), hasNotch = notch.w > 0 && notch.d > 0;
@@ -5243,13 +5253,14 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v49 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v49.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
           + ' | loopErr ' + ((window.__glDiag && window.__glDiag.loopErr) || '-')
           + '\ninit ' + ((window.__glDiag && window.__glDiag.initStep) || '-')
-          + ' | initErr ' + ((window.__glDiag && window.__glDiag.initErr) || '-');
+          + ' | initErr ' + ((window.__glDiag && window.__glDiag.initErr) || '-')
+          + '\ndoors ' + doors.length + ' | ' + doors.map(function(d){ return 'd' + d.idx + ':' + d.amt.toFixed(2) + '/' + (d.group.rotation.y || 0).toFixed(2); }).join(' ');
       } catch (e) {}
     }, 500);
   }
