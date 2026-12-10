@@ -1930,6 +1930,11 @@ function doorMatsOf(u){ // effective per-door materials, derived from doorStyle 
   for (var i = 0; i < (u.doors || 0); i++) out.push(doorGlazed(u, i) ? "glass" : "fibre");
   return out;
 }
+function doorMode(u, di){ // v50: per-door opening direction — explicit u.doorModes[di], else flap -> "up", else auto hinge by position
+  if (Array.isArray(u.doorModes) && u.doorModes[di]) return u.doorModes[di];
+  if (unitFlap(u)) return "up";
+  return null; // auto: hinge left/right by door position (handled in makeDoor)
+}
 
 function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", handleStyle:"bar", handleColor:"#e6ebf0", legStyle:"adjustable", legHeight:100, plinthRecess:75, backsplashMat:"ceramic", backsplashH:60, toeKickLed:false, wallColor:"#cfc6b4", showFrontWall:false, wallTexts:[], units:[], columns:[], appliances:[], openings:[], notes:"" }; }
 var uidCounter = 0;
@@ -1937,11 +1942,11 @@ function newUid(){ uidCounter += 1; return "u" + Date.now().toString(36) + "-" +
 function makeUnit(t, wall, offset){
   return { id:newUid(), type:t.id, wall:wall, offset:offset, width:t.defW, height:t.defH, depth:t.defD, cornerL:!!t.cornerL, corner2d:!!t.corner2d,
     armW: t.cornerL ? t.defD : null, armD: t.cornerL ? t.defD : null, // v49.1: L-corner arm sides, each sized separately
-    doors:t.doors, drawers:t.drawers, shelves:t.shelves, dividers: Math.max(0, (t.doors || 0) - 1), doorStyle:t.doorStyle, doorMats:null, glassOpacity:52, glassColor:"#7fb0c4", doorRailW:45, sheetOverride:null, y:mountYFor(t.kind) };
+    doors:t.doors, drawers:t.drawers, shelves:t.shelves, dividers: Math.max(0, (t.doors || 0) - 1), doorStyle:t.doorStyle, doorMats:null, doorModes:null, glassOpacity:52, glassColor:"#7fb0c4", doorRailW:45, sheetOverride:null, y:mountYFor(t.kind) };
 }
 function makeCustomUnit(spec, wall, offset){
   return { id:newUid(), type:"custom", wall:wall, offset:offset, width:spec.width, height:spec.height, depth:spec.depth,
-    doors:spec.doors, drawers:spec.drawers, shelves:spec.shelves, dividers: Math.max(0, (spec.doors || 0) - 1), doorStyle:spec.doorStyle, doorMats:null, glassOpacity:52, glassColor:"#7fb0c4", doorRailW:45, sheetOverride:null, y:mountYFor(spec.kind),
+    doors:spec.doors, drawers:spec.drawers, shelves:spec.shelves, dividers: Math.max(0, (spec.doors || 0) - 1), doorStyle:spec.doorStyle, doorMats:null, doorModes:null, glassOpacity:52, glassColor:"#7fb0c4", doorRailW:45, sheetOverride:null, y:mountYFor(spec.kind),
     customName:(spec.name||"").trim() || "وحدة مخصصة", customKind:spec.kind,
     sink: spec.kind==="base" ? !!spec.sink : false, stove: spec.kind==="base" ? !!spec.stove : false,
     notch:{w:0,d:0,side:'left'}, fixed:{w:0,side:'right'}, dishRack:false, diagonal:false };
@@ -2521,6 +2526,43 @@ function firstFreeOffset(data, wall, y0, h0, width, excludeId){
   if (len - cur >= width) return cur;
   return -1;
 }
+// v50: largest free gap on a wall in a vertical band — for auto-fit: when a unit
+// does not fit anywhere at full width, it is added shrunk to this gap instead
+function largestFreeGap(data, wall, y0, h0){
+  var len = wallLength(data, wall), ivs = [];
+  data.units.forEach(function(u){
+    if (u.wall !== wall) return;
+    var uy = unitY(u);
+    if (!(y0 < uy + u.height && uy < y0 + h0)) return;
+    ivs.push([u.offset, u.offset + u.width]);
+  });
+  (data.columns || []).forEach(function(c){
+    if (c.wall !== wall) return;
+    ivs.push([c.offset, c.offset + c.width]);
+  });
+  (data.openings || []).forEach(function(o){
+    if (o.wall !== wall) return;
+    var oy = openingY0(o);
+    if (!(y0 < oy + openingH(o) && oy < y0 + h0)) return;
+    ivs.push([o.offset, o.offset + o.width]);
+  });
+  (data.appliances || []).forEach(function(a){
+    if (a.wall !== wall) return;
+    var t = applianceType(a.type), ay = applianceMountY(a);
+    if (!(y0 < ay + t.h && ay < y0 + h0)) return;
+    ivs.push([a.offset, a.offset + t.w]);
+  });
+  ivs.sort(function(a, b){ return a[0] - b[0]; });
+  var cur = 0, best = null;
+  for (var i = 0; i < ivs.length; i++){
+    var gap = ivs[i][0] - cur;
+    if (gap > 0 && (!best || gap > best.width)) best = { off: cur, width: gap };
+    cur = Math.max(cur, ivs[i][1]);
+  }
+  var tail = len - cur;
+  if (tail > 0 && (!best || tail > best.width)) best = { off: cur, width: tail };
+  return best;
+}
 function overlapsAt(data, wall, off, width, y0, h0, excludeId){
   var hit = false;
   data.units.forEach(function(u){
@@ -2650,6 +2692,7 @@ function addUnit(typeId){
   var wall = state.activeWall, len = wallLength(state.data, wall);
   var unit = makeUnit(t, wall, 0);
   var y0 = unitY(unit);
+  var shrunkTo = 0; // v50: auto-fit — width (mm) the unit was shrunk to (0 = not shrunk)
   if (unitDiagonal(unit)){
     unit.offset = Math.max(0, len - unit.width);
     if (overlapsAt(state.data, wall, unit.offset, unit.width, y0, unit.height)){
@@ -2679,14 +2722,31 @@ function addUnit(typeId){
       if (off + unit.width > len) off = firstFreeOffset(state.data, wall, y0, unit.height, unit.width);
     }
     if (off < 0){
-      toast("مفيش مكان فاضي على الحيطة دي للوحدة دي — كبّر الحيطة أو احذف وحدة");
-      return;
+      // v50: auto-fit — no gap fits the full width: shrink the unit to the largest
+      // remaining gap on this wall instead of refusing (a 90cm corner on a wall
+      // with 60cm left still adds, sized to the 60cm)
+      var gap = largestFreeGap(state.data, wall, y0, unit.height);
+      if (gap && gap.width >= 200){
+        shrunkTo = gap.width;
+        unit.width = gap.width;
+        if (unit.cornerL || unit.corner2d){
+          // keep the arm inside the new width, with at least 15cm of front door
+          var _aW = Math.min(armW(unit), unit.width - 150);
+          unit.armW = _aW < 100 ? 100 : _aW;
+          unit.armD = Math.min(armD(unit), unit.depth);
+        }
+        off = gap.off;
+      } else {
+        toast("مفيش مكان فاضي على الحيطة دي للوحدة دي — كبّر الحيطة أو احذف وحدة");
+        return;
+      }
     }
     unit.offset = off;
   }
   state.data.units.push(unit);
   state.selectedId = unit.id;
   afterChange();
+  if (shrunkTo > 0) toast("الوحدة اتضافت بمقاس الباقي من الحيطة: " + (shrunkTo / 10) + " سم");
 }
 function addAppliance(typeId){
   var t = applianceType(typeId), wall = state.activeWall;
@@ -3372,6 +3432,32 @@ function renderEditor(sel){
       row.appendChild(b);
     });
     dm.appendChild(row);
+    // v50: per-door opening direction — one select per door
+    var h2 = document.createElement("h3"); h2.className = "dim"; h2.textContent = "اتجاه فتح كل ضلفة";
+    dm.appendChild(h2);
+    var row2 = document.createElement("div"); row2.className = "swatch-row";
+    var modeOpts = [["", "تلقائي"], ["left", "مفصلة شمال"], ["right", "مفصلة يمين"], ["up", "قلاب فوق"], ["down", "قلاب لتحت"], ["slide", "سحاب لبرا (جراج)"]];
+    for (var di2 = 0; di2 < (u.doors || 0); di2++){
+      (function(idx){
+        var lab = document.createElement("label"); lab.className = "dim"; lab.textContent = "ضلفة " + (idx + 1) + " ";
+        var sel = document.createElement("select");
+        modeOpts.forEach(function(m){
+          var op = document.createElement("option"); op.value = m[0]; op.textContent = m[1]; sel.appendChild(op);
+        });
+        var curMode = Array.isArray(u.doorModes) ? u.doorModes[idx] : null;
+        sel.value = curMode || "";
+        sel.addEventListener("change", function(){
+          var u2 = selectedUnit(); if (!u2) return;
+          var arr = Array.isArray(u2.doorModes) ? u2.doorModes.slice() : [];
+          while (arr.length < (u2.doors || 0)) arr.push(null);
+          arr[idx] = sel.value || null;
+          patchUnit(u2.id, { doorModes: arr });
+        });
+        lab.appendChild(sel);
+        row2.appendChild(lab);
+      })(di2);
+    }
+    dm.appendChild(row2);
     var hasGlass = mats.indexOf("glass") >= 0;
     var gw = $("edGlassWrap"); if (gw) gw.style.display = hasGlass ? "" : "none";
     if (hasGlass){
@@ -4018,6 +4104,13 @@ var GL3D = (function(){
     var u = findUnit(unitId);
     return (u && u.openParts && u.openParts[(kind === "door" ? "d" : "w") + idx]) ? 1 : 0;
   }
+  // v50: apply a door's rotation/position from its opening mode and open amount
+  function applyDoorRot(d){
+    if (d.mode === "slide"){ d.group.position.z = d.baseZ + d.amt * 0.3; d.group.rotation.y = 0; d.group.rotation.x = 0; }
+    else if (d.mode === "down"){ d.group.rotation.x = d.amt * 1.5; d.group.rotation.y = 0; }
+    else if (d.flap){ d.group.rotation.x = -d.amt * 1.5; d.group.rotation.y = 0; }
+    else { d.group.rotation.y = d.amt * d.dir * 1.85; d.group.rotation.x = 0; }
+  }
   var dragMode = false, drag = null, lastData = null;
   var texCache = { url: null, tex: null, loading: false };
   var wallTexCache = { url: null, tex: null, loading: false };
@@ -4494,15 +4587,25 @@ var GL3D = (function(){
       parent.add(h);
     }
     function makeDoor(doorW, doorH, cx, cy, hingeSide, glazed, idx, opts){
-      var flap = unitFlap(u);
       var _z = (opts && opts.z != null) ? opts.z : frontZ; // v49: the side door of the 2-door corner unit lives on a rotated holder at z=0
       var _parent = (opts && opts.parent) || grp;
+      // v50: per-door opening direction — explicit mode wins, else flap -> "up", else hinge by side
+      var mode = (opts && opts.mode) || doorMode(u, idx);
+      var hs = hingeSide;
+      if (mode === "left") hs = -1;
+      else if (mode === "right") hs = 1;
+      if (!mode) mode = unitFlap(u) ? "up" : (hs === -1 ? "left" : "right");
+      var slide = (mode === "slide"), down = (mode === "down"), up = (mode === "up");
       var pivot = new THREE.Group();
-      if (flap){ pivot.position.set(cx, cy + doorH / 2, _z + 0.012); }
-      else { pivot.position.set(cx + hingeSide * (doorW / 2), cy, _z + 0.012); }
+      if (slide){ pivot.position.set(cx, cy, _z + 0.012); } // centre; slides straight out (+z)
+      else if (down){ pivot.position.set(cx, cy - doorH / 2, _z + 0.012); } // bottom-edge hinge (flap down)
+      else if (up){ pivot.position.set(cx, cy + doorH / 2, _z + 0.012); } // top-edge hinge (flap up)
+      else { pivot.position.set(cx + hs * (doorW / 2), cy, _z + 0.012); }
       var inner = new THREE.Group();
-      if (flap){ inner.position.y = -doorH / 2; }
-      else { inner.position.x = -hingeSide * (doorW / 2); }
+      if (slide){ /* centred on the pivot */ }
+      else if (down){ inner.position.y = doorH / 2; }
+      else if (up){ inner.position.y = -doorH / 2; }
+      else { inner.position.x = -hs * (doorW / 2); }
       pivot.add(inner);
       var rail = Math.min((u.doorRailW || 45) / 1000, doorW * 0.45, doorH * 0.45); // v48.2.1: door frame (rail) width, per unit
       function mk(w, h, x, y){
@@ -4522,16 +4625,21 @@ var GL3D = (function(){
       inner.add(panelMesh);
       var hStyle = data.handleStyle || "bar"; // v48.2.1.1: full-width handle spans the door, upper at bottom edge / base at top edge
       var barLen = hStyle === "full" ? Math.max(0.1, doorW - 0.02) : (doorW >= 0.6 ? 0.16 : 0.128);
-      var handleY = hStyle === "full"
+      // v50: handle follows the opening mode — up: bottom edge, down: top edge, slide: centred, left/right: unit-kind rule
+      var handleY;
+      if (slide) handleY = 0;
+      else if (down) handleY = hStyle === "full" ? doorH / 2 - 0.0125 : doorH / 2 - 0.07;
+      else if (up) handleY = hStyle === "full" ? -doorH / 2 + 0.0125 : -doorH / 2 + 0.07;
+      else handleY = hStyle === "full"
         ? ((isWall || isTop) ? -doorH / 2 + 0.0125 : isBase ? doorH / 2 - 0.0125 : 0) // v48.2.3: full-width handle sits flush at the very edge — upper: bottom edge, base: top edge (bar is 2.5 cm tall, so its outer edge is flush with the door edge)
         : ((isWall || isTop) ? -doorH / 2 + 0.07 : isBase ? doorH / 2 - 0.07 : 0); // other styles keep the standard 7 cm rule
-      // flap (lift-up) door: handle centered at the bottom edge, horizontal like a drawer pull
-      var hx = (flap || hStyle === "full") ? 0 : hingeSide * -(doorW / 2 - 0.07);
-      makeHandle(inner, hx, handleY, 0.03, barLen, !flap);
+      // up/down/slide: horizontal bar centred like a drawer pull; left/right: vertical bar near the free edge
+      var hx = (up || down || slide || hStyle === "full") ? 0 : hs * -(doorW / 2 - 0.07);
+      makeHandle(inner, hx, handleY, 0.03, barLen, !(up || down || slide));
       pivot.userData.part = { unitId: u.id, kind: "door", idx: idx };
       _parent.add(pivot);
       // dir is chosen so the door swings OUT of the unit, toward the room.
-      doors.push({ group: pivot, dir: hingeSide === -1 ? -1 : 1, flap: flap, unitId: u.id, idx: idx, amt: partOpenTarget(u.id, "door", idx) });
+      doors.push({ group: pivot, dir: hs === -1 ? -1 : 1, flap: up, mode: mode, baseZ: _z + 0.012, unitId: u.id, idx: idx, amt: partOpenTarget(u.id, "door", idx) });
     }
     if (u.doors > 0 && doorZoneH > 0.1){
       if (u.corner2d && u.doors === 2){
@@ -5198,7 +5306,7 @@ var GL3D = (function(){
           if (dchip){ dchip.classList.remove("hidden"); dchip.textContent = unitLabel(du) + " — مغناطيس ماسك في حيطة " + wallAr(dt.wall) + " — " + (Math.round(drag.offset) / 10) + " سم من بداية الحيطة"; }
         }
       }
-      doors.forEach(function(d){ var t = partOpenTarget(d.unitId, "door", d.idx); d.amt += (t - d.amt) * 0.12; if (d.flap) d.group.rotation.x = -d.amt * 1.5; else d.group.rotation.y = d.amt * d.dir * 1.85; });
+      doors.forEach(function(d){ var t = partOpenTarget(d.unitId, "door", d.idx); d.amt += (t - d.amt) * 0.12; applyDoorRot(d); });
       drawers.forEach(function(dr){ var t2 = partOpenTarget(dr.unitId, "drawer", dr.idx); dr.amt += (t2 - dr.amt) * 0.12; dr.group.position.z = dr.baseZ + dr.amt * 0.3; });
       if (videoRec){
         // 360° video: one full orbit around the room, then stop and download
@@ -5253,7 +5361,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v49.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v50 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -5269,12 +5377,10 @@ var GL3D = (function(){
     try {
       if (hiRes && lastData){
         saved = { w: mount.clientWidth, h: mount.clientHeight, aspect: camera.aspect,
-          bg: scene.background, doorsOpen: state.doorsOpen };
+          bg: scene.background };
         scene.background = new THREE.Color("#f2efe9");
-        // keep the current camera view exactly as the user framed it (no forced perspective)
-        state.doorsOpen = true;
-        doors.forEach(function(d){ d.amt = 1; if (d.flap) d.group.rotation.x = -1.5; else d.group.rotation.y = d.dir * 1.85; });
-        drawers.forEach(function(dr){ dr.amt = 1; dr.group.position.z = dr.baseZ + 0.3; });
+        // v50: the 4K export no longer forces doors/drawers open — it captures the
+        // kitchen exactly as it is (Ahmed: saving 4K kept opening the doors)
         renderer.setSize(3840, 2160, false);
         camera.aspect = 3840 / 2160; camera.updateProjectionMatrix();
       }
@@ -5283,13 +5389,7 @@ var GL3D = (function(){
       var a = document.createElement("a"); a.href = url; a.download = hiRes ? "kitchen-3d-4k.png" : "kitchen-3d.png";
       document.body.appendChild(a); a.click(); a.remove();
       if (saved){
-        state.doorsOpen = saved.doorsOpen;
         scene.background = saved.bg;
-        // v49.2: snap doors/drawers back to their real open state at once — the export forced
-        // every door open (amt=1); without this the live view lerps them shut and the user
-        // sees all doors swing open then closed
-        doors.forEach(function(d){ d.amt = partOpenTarget(d.unitId, "door", d.idx); if (d.flap) d.group.rotation.x = -d.amt * 1.5; else d.group.rotation.y = d.amt * d.dir * 1.85; });
-        drawers.forEach(function(dr){ dr.amt = partOpenTarget(dr.unitId, "drawer", dr.idx); dr.group.position.z = dr.baseZ + dr.amt * 0.3; });
         resize();
         renderer.render(scene, camera);
         // v32: a 4K render can leave the live canvas black on some browsers until the next
@@ -5298,7 +5398,7 @@ var GL3D = (function(){
       }
       return true;
     } catch (e) {
-      if (saved){ try { renderer.setSize(saved.w, saved.h, false); camera.aspect = saved.aspect; camera.updateProjectionMatrix(); scene.background = saved.bg; state.doorsOpen = saved.doorsOpen; doors.forEach(function(d){ d.amt = partOpenTarget(d.unitId, "door", d.idx); if (d.flap) d.group.rotation.x = -d.amt * 1.5; else d.group.rotation.y = d.amt * d.dir * 1.85; }); drawers.forEach(function(dr){ dr.amt = partOpenTarget(dr.unitId, "drawer", dr.idx); dr.group.position.z = dr.baseZ + dr.amt * 0.3; }); renderer.render(scene, camera); setTimeout(function(){ try { resize(); renderer.render(scene, camera); } catch (e2) {} }, 150); } catch (e2) {} }
+      if (saved){ try { renderer.setSize(saved.w, saved.h, false); camera.aspect = saved.aspect; camera.updateProjectionMatrix(); scene.background = saved.bg; renderer.render(scene, camera); setTimeout(function(){ try { resize(); renderer.render(scene, camera); } catch (e2) {} }, 150); } catch (e2) {} }
       return false;
     }
   }
@@ -5632,7 +5732,7 @@ function wire(){
   $("btnExport4k").addEventListener("click", function(){
     setStatus("بجهّز صورة 4K… ثواني", "");
     setTimeout(function(){
-      if (window.GL3D && GL3D.exportImage(true)) setStatus("اتحفظت صورة 4K (3840×2160) على جهازك — من نفس المنظور الحالي، والضلف مفتوحة، وخلفية فاتحة زي صور العرض", "ok");
+      if (window.GL3D && GL3D.exportImage(true)) setStatus("اتحفظت صورة 4K (3840×2160) على جهازك — من نفس المنظور الحالي، والضلف زي ما هي، وخلفية فاتحة زي صور العرض", "ok");
       else setStatus("تعذّر تصدير صورة 4K — جرّب تاني بعد ما يظهر الـ 3D", "err");
     }, 60);
   });
