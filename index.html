@@ -54,6 +54,11 @@ header{z-index:20;background:var(--surface);border-bottom:1px solid var(--border
 nav.tabs{position:sticky;top:0;z-index:20;display:flex;gap:4px;max-width:1152px;margin:0 auto;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--border)}
 nav.tabs button{flex:1;min-height:42px;border:0;border-radius:9px;font-size:14px;font-weight:700;background:var(--bg);color:var(--dim)}
 nav.tabs button[aria-pressed="true"]{background:var(--ink);color:var(--ink-text)}
+/* v54: client view — a clean read-only presentation for the client */
+#clientBanner{display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;background:#1faa55;color:#fff;font-weight:700;border-radius:0 0 12px 12px}
+#clientBanner .btn{background:#fff;color:#14532d;border:0}
+body.client-mode #clientBanner{display:flex}
+body.client-mode .bar,body.client-mode .names,body.client-mode #catCard,body.client-mode #appCard,body.client-mode #editor,body.client-mode #floatPanel,body.client-mode #btnToolsToggle,body.client-mode #btnClient{display:none !important}
 
 /* generic controls */
 .btn{min-height:42px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:6px 14px;font-size:14px}
@@ -192,6 +197,9 @@ main{padding-bottom:40px}
       <select id="projSelect" class="proj" aria-label="فتح مشروع محفوظ على هذا الجهاز"></select>
       <button type="button" class="btn" id="btnNew">جديد</button>
       <button type="button" class="btn primary" id="btnSave">حفظ المشروع</button>
+      <button type="button" class="btn" id="btnUndo" title="تراجع عن آخر خطوة (Ctrl+Z)">↩ تراجع</button>
+      <button type="button" class="btn" id="btnRedo" title="إعادة الخطوة (Ctrl+Shift+Z)">↪ إعادة</button>
+      <button type="button" class="btn" id="btnClient" title="عرض نظيف للعميل من غير أزرار التعديل — ورابط مشاركة يفتحه من جهازه">👁 عرض العميل</button>
       <button type="button" class="btn" id="btnExportFile" title="يحفظ المشروع كملف على جهازك تقدر تبعته واتساب لأي حد يفتحه من المصمم ويكمل عليه">⬇ تصدير ملف</button>
       <button type="button" class="btn" id="btnImportFile" title="يفتح ملف مشروع مبعوت لك من المصمم">⬆ استيراد ملف</button>
       <input type="file" id="fileImport" accept=".json,application/json" class="hidden">
@@ -207,6 +215,13 @@ main{padding-bottom:40px}
     <p class="status" id="statusMsg" role="status"></p>
   </div>
 </header>
+
+<div id="clientBanner" role="status">
+  <span>👁 عرض العميل — للعرض فقط</span>
+  <span id="clientBannerName" style="font-weight:400"></span>
+  <button type="button" class="btn" id="btnCopyClientLink">🔗 نسخ رابط العميل</button>
+  <button type="button" class="btn" id="btnExitClient">رجوع للتعديل</button>
+</div>
 
 <nav class="tabs" aria-label="أقسام المصمم">
   <button type="button" data-tab="design" aria-pressed="true">التصميم 3D</button>
@@ -256,6 +271,9 @@ main{padding-bottom:40px}
       <h2>مقاسات الغرفة</h2>
       <p class="small dim" style="margin-top:2px">اكتب المقاس الجديد ودوس بره الحقل أو إنتر — الغرفة بتتظبط في الـ 3D فورًا، ولو صغّرتها أي وحدة خارجة بره الحائط بترجع لجوه تلقائيًا. كل المقاسات بالسنتيمتر.</p>
       <div class="chiprow" id="roomPresets" role="group" aria-label="مقاسات غرفة جاهزة"></div>
+      <h3 class="dim" style="margin-top:16px">مطابخ جاهزة</h3>
+      <p class="small dim" style="margin-top:2px">اختار شكل مطبخ جاهز — هيستبدل المشروع الحالي كله (الغرفة والوحدات) بمطبخ جاهز تقدر تعدل عليه بعد كده.</p>
+      <div class="chiprow" id="kitchenPresets" role="group" aria-label="مطابخ جاهزة"></div>
       <div class="grid3" style="margin-top:10px" id="roomFields"></div>
       <h3 class="dim" style="margin-top:16px">الحائط اللي بتضيف عليه</h3>
       <div class="seg" id="wallSeg" role="group" aria-label="اختيار الحائط"></div>
@@ -1726,7 +1744,7 @@ var UNIT_TYPES = [
   { id:"wall-open", name:"علوية أرفف مفتوحة", kind:"wall", defW:600, defH:720, defD:320, doors:0, drawers:0, shelves:3, doorStyle:"solid" },
   { id:"wall-hood", name:"علوية شفاط قصيرة", kind:"wall", defW:900, defH:450, defD:320, doors:2, drawers:0, shelves:1, doorStyle:"solid" },
   { id:"tall-store", name:"طويلة مخزن", kind:"tall", defW:600, defH:2100, defD:560, doors:2, drawers:0, shelves:4, doorStyle:"solid" },
-  { id:"tall-oven", name:"طويلة فرن وميكروويف", kind:"tall", defW:600, defH:2100, defD:560, doors:1, drawers:1, shelves:1, doorStyle:"solid" },
+  { id:"tall-oven", name:"طويلة فرن وميكروويف", kind:"tall", defW:600, defH:2100, defD:560, doors:0, drawers:0, shelves:1, doorStyle:"solid", ovenMw:true },
   { id:"base-3d", name:"سفلية 3 ضلف", kind:"base", defW:1200, defH:860, defD:560, doors:3, drawers:0, shelves:1, doorStyle:"solid" },
   { id:"base-drawers4", name:"سفلية أدراج 4", kind:"base", defW:450, defH:860, defD:560, doors:0, drawers:4, shelves:0, doorStyle:"solid" },
   { id:"base-dish", name:"وحدة غسالة أطباق", kind:"base", defW:600, defH:860, defD:560, doors:1, drawers:0, shelves:0, doorStyle:"solid" },
@@ -1760,7 +1778,7 @@ var UNIT_TYPES = [
   { id:"wall-glasses", name:"علوية كاسات زجاج", kind:"wall", defW:600, defH:720, defD:320, doors:2, drawers:0, shelves:3, doorStyle:"glass" },
   { id:"wall-hood-600", name:"علوية شفاط 600", kind:"wall", defW:600, defH:450, defD:320, doors:0, drawers:0, shelves:0, doorStyle:"solid" },
   { id:"wall-open-corner", name:"علوية ركن مفتوح", kind:"wall", defW:600, defH:720, defD:320, doors:0, drawers:0, shelves:3, doorStyle:"solid", cornerL:true },
-  { id:"tall-oven", name:"طويلة فرن مدمج", kind:"tall", defW:600, defH:2100, defD:600, doors:2, drawers:0, shelves:1, doorStyle:"solid", oven:true },
+  { id:"tall-oven-builtin", name:"طويلة فرن مدمج", kind:"tall", defW:600, defH:2100, defD:600, doors:2, drawers:0, shelves:1, doorStyle:"solid", oven:true },
   { id:"tall-laundry", name:"طويلة غسالة ومجفف", kind:"tall", defW:700, defH:2100, defD:650, doors:2, drawers:0, shelves:1, doorStyle:"solid", washing:true },
   { id:"top-dishrack", name:"دور علوي مطبقية", kind:"top", defW:800, defH:600, defD:320, doors:2, drawers:0, shelves:1, doorStyle:"glass", dishRack:true },
   { id:"base-blind-corner", name:"ركن أعمى (كروازيل)", kind:"base", defW:900, defH:860, defD:560, doors:1, drawers:0, shelves:2, doorStyle:"solid", blind:true },
@@ -1769,6 +1787,7 @@ var UNIT_TYPES = [
   { id:"base-spice", name:"سفلية توابل (ضيقة)", kind:"base", defW:200, defH:860, defD:560, doors:0, drawers:1, shelves:0, doorStyle:"solid", spice:true },
   { id:"tall-fridge-double", name:"طويلة ثلاجة دبل", kind:"tall", defW:900, defH:2100, defD:650, doors:2, drawers:0, shelves:2, doorStyle:"solid" },
   { id:"base-pandrawers", name:"سفلية أدراج عميقة (أواني)", kind:"base", defW:600, defH:860, defD:560, doors:0, drawers:2, shelves:0, doorStyle:"solid" },
+  { id:"base-baluhat", name:"بالوهات (أدراج بصل)", kind:"base", defW:600, defH:860, defD:560, doors:0, drawers:3, shelves:0, doorStyle:"solid", baluhat:true },
   { id:"base-sink-double", name:"وحدة حوض مزدوج", kind:"base", defW:1200, defH:860, defD:560, doors:2, drawers:0, shelves:0, doorStyle:"solid", sink:true },
   { id:"wall-flap", name:"علوية باب قلاب", kind:"wall", defW:600, defH:720, defD:320, doors:1, drawers:0, shelves:2, doorStyle:"solid", flap:true }
 ];
@@ -1781,6 +1800,8 @@ function unitDishRack(u){ return u.dishRack != null ? !!u.dishRack : !!unitType(
 function unitFlap(u){ return u.flap != null ? !!u.flap : !!unitType(u.type).flap; }
 function unitDiagonal(u){ return u.diagonal != null ? !!u.diagonal : !!unitType(u.type).diagonal; }
 function unitOven(u){ return u.oven != null ? !!u.oven : !!unitType(u.type).oven; }
+function unitOvenMw(u){ return u.ovenMw != null ? !!u.ovenMw : !!unitType(u.type).ovenMw; }
+function unitBaluhat(u){ return u.baluhat != null ? !!u.baluhat : !!unitType(u.type).baluhat; }
 function unitWashing(u){ return u.washing != null ? !!u.washing : !!unitType(u.type).washing; }
 function getNotch(u){ var n = u.notch || {}; return { w: Math.max(0, n.w || 0), d: Math.max(0, n.d || 0), side: n.side === "right" ? "right" : "left" }; }
 function getFixed(u){ var f = u.fixed || {}; return { w: Math.max(0, f.w || 0), side: f.side === "left" ? "left" : "right" }; }
@@ -1855,17 +1876,18 @@ function unitThumb(w, h, d, doors, drawers, style, extra){
   if (extra === "stove"){ out += '<circle cx="' + (x + bw / 3) + '" cy="' + (y + 6) + '" r="3" fill="none" stroke="#333" stroke-width="0.8"/><circle cx="' + (x + 2 * bw / 3) + '" cy="' + (y + 6) + '" r="3" fill="none" stroke="#333" stroke-width="0.8"/>'; }
   if (extra === "dishrack"){ for (i = 0; i < 4; i++){ var px = x + 6 + i * Math.round((bw - 12) / 3); out += '<line x1="' + px + '" y1="' + (y + 6) + '" x2="' + px + '" y2="' + (y + bh - 6) + '" stroke="#333" stroke-width="0.8"/>'; } }
   if (extra === "oven"){ out += '<rect x="' + (x + 5) + '" y="' + (y + Math.round(bh / 3)) + '" width="' + (bw - 10) + '" height="' + Math.round(bh / 2) + '" fill="#222" stroke="#333" stroke-width="0.8"/>'; }
+  if (extra === "ovenMw"){ out += '<rect x="' + (x + 4) + '" y="' + (y + Math.round(bh * 0.30)) + '" width="' + (bw - 8) + '" height="' + Math.round(bh * 0.55) + '" fill="#222" stroke="#333" stroke-width="0.8"/>'; out += '<rect x="' + (x + 4) + '" y="' + (y + Math.round(bh * 0.10)) + '" width="' + (bw - 8) + '" height="' + Math.round(bh * 0.36) + '" fill="#222" stroke="#333" stroke-width="0.8"/>'; }
   if (extra === "washing"){ out += '<circle cx="' + (x + bw / 2) + '" cy="' + (y + Math.round(bh / 2)) + '" r="' + Math.round(bh / 3) + '" fill="none" stroke="#333" stroke-width="1.2"/>'; }
   if (extra === "cornerL"){ out += '<rect x="' + (x + bw - 6) + '" y="' + (y + bh - 8) + '" width="10" height="8" fill="' + fill + '" stroke="#333" stroke-width="1"/>'; }
   return out + '</svg>';
 }
 function thumbForType(t){
-  var extra = t.sink ? "sink" : t.stove ? "stove" : t.dishRack ? "dishrack" : t.oven ? "oven" : t.washing ? "washing" : t.cornerL ? "cornerL" : "";
+  var extra = t.sink ? "sink" : t.stove ? "stove" : t.dishRack ? "dishrack" : t.ovenMw ? "ovenMw" : t.oven ? "oven" : t.washing ? "washing" : t.cornerL ? "cornerL" : "";
   return unitThumb(t.defW, t.defH, t.defD, t.doors, t.drawers, t.doorStyle, extra);
 }
 function thumbForUnit(u){
   var t = unitType(u.type);
-  var extra = unitSink(u) ? "sink" : unitStove(u) ? "stove" : unitDishRack(u) ? "dishrack" : unitOven(u) ? "oven" : unitWashing(u) ? "washing" : u.cornerL ? "cornerL" : "";
+  var extra = unitSink(u) ? "sink" : unitStove(u) ? "stove" : unitDishRack(u) ? "dishrack" : unitOvenMw(u) ? "ovenMw" : unitOven(u) ? "oven" : unitWashing(u) ? "washing" : u.cornerL ? "cornerL" : "";
   return unitThumb(u.width, u.height, u.depth, u.doors, u.drawers, u.doorStyle, extra);
 }
 function wallName(id){ for (var i=0;i<WALLS.length;i++) if (WALLS[i].id===id) return WALLS[i].name; return id; }
@@ -1873,6 +1895,39 @@ var ROOM_PRESETS = [
   { name:"٣٠٠ × ٢٥٠ سم", width:3000, depth:2500 }, { name:"٣٦٠ × ٣٠٠ سم", width:3600, depth:3000 },
   { name:"٤٠٠ × ٣٠٠ سم", width:4000, depth:3000 }, { name:"٤٥٠ × ٣٥٠ سم", width:4500, depth:3500 },
   { name:"٥٠٠ × ٤٠٠ سم", width:5000, depth:4000 }
+];
+// v54: ready-made kitchens — each is a room size plus a list of units {type, wall, offset(mm)}.
+// The corner units use their default arm (560mm), so the side-wall units of the L and U
+// presets start at offset 1120mm to clear the arm (560 depth + 560 arm).
+var KITCHEN_PRESETS = [
+  { id:"single", name:"خط واحد", room:{ width:4000, depth:3000 }, units:[
+    { type:"base-sink", wall:"back", offset:0 }, { type:"base-stove", wall:"back", offset:900 },
+    { type:"base-2d", wall:"back", offset:1800 }, { type:"base-drawers", wall:"back", offset:2600 },
+    { type:"tall-fridge", wall:"back", offset:3200 },
+    { type:"wall-glass", wall:"back", offset:0 }, { type:"wall-hood", wall:"back", offset:900 },
+    { type:"wall-2d", wall:"back", offset:1800 }, { type:"wall-1d", wall:"back", offset:2600 }
+  ]},
+  { id:"lshape", name:"حرف L", room:{ width:3600, depth:3000 }, units:[
+    { type:"base-corner-2d", wall:"back", offset:0 }, { type:"base-sink", wall:"back", offset:900 },
+    { type:"base-stove", wall:"back", offset:1800 }, { type:"base-2d", wall:"back", offset:2700 },
+    { type:"wall-corner-2d", wall:"back", offset:0 }, { type:"wall-glass", wall:"back", offset:900 },
+    { type:"wall-hood", wall:"back", offset:1800 }, { type:"wall-2d", wall:"back", offset:2700 },
+    { type:"base-2d", wall:"left", offset:1120 }, { type:"base-1d", wall:"left", offset:1920 },
+    { type:"tall-store", wall:"left", offset:2370 },
+    { type:"wall-1d", wall:"left", offset:1120 }, { type:"wall-1d", wall:"left", offset:1920 }
+  ]},
+  { id:"ushape", name:"حرف U", room:{ width:3600, depth:3000 }, units:[
+    { type:"base-corner-2d", wall:"back", offset:0 }, { type:"base-sink", wall:"back", offset:900 },
+    { type:"base-stove", wall:"back", offset:1800 }, { type:"base-corner-2d", wall:"back", offset:2700 },
+    { type:"wall-corner-2d", wall:"back", offset:0 }, { type:"wall-glass", wall:"back", offset:900 },
+    { type:"wall-hood", wall:"back", offset:1800 }, { type:"wall-corner-2d", wall:"back", offset:2700 },
+    { type:"base-2d", wall:"left", offset:1120 }, { type:"base-1d", wall:"left", offset:1920 },
+    { type:"tall-store", wall:"left", offset:2370 },
+    { type:"wall-1d", wall:"left", offset:1120 }, { type:"wall-1d", wall:"left", offset:1920 },
+    { type:"base-2d", wall:"right", offset:1120 }, { type:"base-1d", wall:"right", offset:1920 },
+    { type:"tall-store", wall:"right", offset:2370 },
+    { type:"wall-2d", wall:"right", offset:1120 }, { type:"wall-1d", wall:"right", offset:1920 }
+  ]}
 ];
 var KIND_DEFAULTS = { base:{height:860,depth:560}, wall:{height:720,depth:320}, tall:{height:2100,depth:560}, top:{height:600,depth:320} };
 var APPLIANCES = [
@@ -2687,6 +2742,26 @@ function setRoom(patch){
   state.data.room = room;
   afterChange();
 }
+// v54: ready-made kitchen — replaces the whole current project (room + units) with
+// a preset layout the user can then edit. Confirms first when the project is not empty.
+function applyKitchenPreset(presetId){
+  var p = null;
+  for (var i = 0; i < KITCHEN_PRESETS.length; i++) if (KITCHEN_PRESETS[i].id === presetId){ p = KITCHEN_PRESETS[i]; break; }
+  if (!p) return;
+  if ((state.data.units || []).length && !confirm("هيستبدل المشروع الحالي كله بمطبخ «" + p.name + "» الجاهز — متأكد؟")) return;
+  var d = emptyProject();
+  d.room.width = p.room.width; d.room.depth = p.room.depth;
+  d.units = p.units.map(function(s){
+    var t = unitType(s.type);
+    return makeUnit(t, s.wall, s.offset);
+  });
+  state.data = d;
+  state.selectedId = null;
+  state.activeWall = "back";
+  saveDraft();
+  afterChange();
+  setStatus("اتطبق مطبخ «" + p.name + "» الجاهز — عدّل عليه زي ما تحب", "ok");
+}
 function addUnit(typeId){
   var t = unitType(typeId);
   var wall = state.activeWall, len = wallLength(state.data, wall);
@@ -2931,6 +3006,7 @@ function loadProjectById(id){
   $("inpClient").value = state.clientName;
   $("inpNotes").value = state.data.notes;
   setStatus("");
+  resetUndo();
   afterChange();
   if (_fixed > 0) toast("فكّيت تداخل " + _fixed + " وحدة — اتنقلت لمكان فاضي على الحيطة");
   renderProjectBar();
@@ -2940,6 +3016,7 @@ function newProject(){
   state.data = emptyProject(); state.selectedId = null; state.confirmDelete = false;
   $("inpName").value = ""; $("inpClient").value = ""; $("inpNotes").value = "";
   setStatus("");
+  resetUndo();
   afterChange();
   renderProjectBar();
 }
@@ -3061,6 +3138,16 @@ function buildStaticSections(){
     b.addEventListener("click", function(){ setRoom({ width: p.width, depth: p.depth }); });
     rp.appendChild(b);
   });
+  // v54: ready-made kitchens
+  var kp = $("kitchenPresets");
+  if (kp){ kp.innerHTML = "";
+    KITCHEN_PRESETS.forEach(function(p){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "chip"; b.textContent = p.name + " (" + p.room.width / 10 + "×" + p.room.depth / 10 + " سم)";
+      b.addEventListener("click", function(){ applyKitchenPreset(p.id); });
+      kp.appendChild(b);
+    });
+  }
   // room fields
   var rf = $("roomFields"); rf.innerHTML = ""; rebuildSyncersRoom(rf);
   // wall segment
@@ -3675,6 +3762,19 @@ function renderPlan(){
         out += '<rect x="' + gx.toFixed(1) + '" y="' + (py + inset).toFixed(1) + '" width="' + gw.toFixed(1) + '" height="' + (hPx - 2 * inset).toFixed(1) + '" fill="none" stroke="#333" stroke-width="0.8"/>';
       }
     }
+    if (unitOvenMw(u)){ // v54: oven + microwave tower — dark oven and microwave panels on the front (positions match the 3D: oven lower, microwave upper)
+      out += '<rect x="' + (px + wPx * 0.03).toFixed(1) + '" y="' + (py + hPx * 0.305).toFixed(1) + '" width="' + (wPx * 0.94).toFixed(1) + '" height="' + (hPx * 0.55).toFixed(1) + '" fill="#222" stroke="#333" stroke-width="1"/>';
+      out += '<rect x="' + (px + wPx * 0.03).toFixed(1) + '" y="' + (py + hPx * 0.10).toFixed(1) + '" width="' + (wPx * 0.94).toFixed(1) + '" height="' + (hPx * 0.36).toFixed(1) + '" fill="#222" stroke="#333" stroke-width="1"/>';
+      out += handleBar(px + wPx / 2, py + hPx * 0.32, Math.min(22, wPx * 0.5));
+    }
+    if (unitBaluhat(u)){ // v54: بالوهات — ventilation slots on each drawer front
+      for (var bi = 0; bi < drawers; bi++){
+        var bcy = py + hPx * (bi + 0.5) / drawers;
+        for (var bs = 0; bs < 3; bs++){
+          out += '<line x1="' + (px + wPx * 0.2).toFixed(1) + '" y1="' + (bcy - 4 + bs * 4).toFixed(1) + '" x2="' + (px + wPx * 0.8).toFixed(1) + '" y2="' + (bcy - 4 + bs * 4).toFixed(1) + '" stroke="#333" stroke-width="1"/>';
+        }
+      }
+    }
     return out;
   }
   function wallItems(wall){
@@ -4144,6 +4244,100 @@ function exportSketch(){
 }
 
 // ---------------- master render ----------------
+// v54: undo / redo — a snapshot stack of the project data. afterChange records the
+// state after every change (deduplicated by JSON); undo pops the current state and
+// restores the previous one, redo re-applies a popped state. The `undoing` flag keeps
+// the re-render from recording itself as a new change.
+var undoStack = [], redoStack = [], undoing = false, lastUndoJson = "";
+function pushUndoSnapshot(){
+  if (undoing) return;
+  var j = JSON.stringify(state.data);
+  if (j === lastUndoJson) return;
+  undoStack.push(j);
+  if (undoStack.length > 50) undoStack.shift();
+  redoStack = [];
+  lastUndoJson = j;
+  updateUndoButtons();
+}
+function resetUndo(){
+  undoStack = []; redoStack = []; lastUndoJson = "";
+  pushUndoSnapshot();
+}
+function restoreUndoState(json){
+  try { state.data = JSON.parse(json); } catch (e){ return; }
+  lastUndoJson = json;
+  if (state.selectedId && !selectedUnit()) state.selectedId = null;
+  undoing = true;
+  afterChange();
+  undoing = false;
+  updateUndoButtons();
+}
+function undo(){
+  if (undoStack.length < 2){ toast("مفيش حاجة ترجعها"); return; }
+  redoStack.push(undoStack.pop());
+  restoreUndoState(undoStack[undoStack.length - 1]);
+  setStatus("رجّعت آخر خطوة", "ok");
+}
+function redo(){
+  if (!redoStack.length){ toast("مفيش حاجة تعيدها"); return; }
+  var j = redoStack.pop();
+  undoStack.push(j);
+  restoreUndoState(j);
+  setStatus("أعدت الخطوة", "ok");
+}
+function updateUndoButtons(){
+  var ub = $("btnUndo"), rb = $("btnRedo");
+  if (ub) ub.disabled = undoStack.length < 2;
+  if (rb) rb.disabled = !redoStack.length;
+}
+// v54: client view — a clean read-only presentation. Toggling adds body.client-mode,
+// which hides the editing UI via CSS; the share link encodes the project (name + data)
+// as base64 JSON in the URL hash, so the client opens the same design on their device.
+function enterClientView(){
+  document.body.classList.add("client-mode");
+  var nm = $("clientBannerName");
+  if (nm) nm.textContent = (state.projectName || "مطبخ") + (state.clientName ? " — " + state.clientName : "");
+  setTab("design");
+  setStatus("دي نسخة العرض للعميل — دوس «نسخ رابط العميل» وابعتها له", "ok");
+}
+function exitClientView(){
+  document.body.classList.remove("client-mode");
+  setStatus("", "");
+}
+function toggleClientView(){
+  if (document.body.classList.contains("client-mode")) exitClientView();
+  else enterClientView();
+}
+function clientShareUrl(){
+  var payload = { app:"alumetal-kitchen-3d", format:1, name: state.projectName || "", clientName: state.clientName || "", data: state.data };
+  var json = JSON.stringify(payload);
+  var b64 = btoa(unescape(encodeURIComponent(json)));
+  return location.origin + location.pathname + "#client=" + b64;
+}
+function copyClientLink(){
+  var url = clientShareUrl();
+  function done(){ setStatus("اتنسخ رابط العميل — ابعته له واتساب وهيفتح التصميم على طول", "ok"); }
+  if (navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(url).then(done, function(){ prompt("انسخ رابط العميل:", url); }); }
+  else { prompt("انسخ رابط العميل:", url); }
+}
+function loadClientFromHash(){
+  var h = location.hash || "";
+  if (h.indexOf("#client=") !== 0) return false;
+  try {
+    var payload = JSON.parse(decodeURIComponent(escape(atob(h.slice(8)))));
+    if (!payload || !payload.data) return false;
+    state.data = payload.data;
+    state.projectName = payload.name || "";
+    state.clientName = payload.clientName || "";
+    state.projectId = null;
+    state.selectedId = null;
+    var inp = $("inpName"); if (inp) inp.value = state.projectName;
+    var inc = $("inpClient"); if (inc) inc.value = state.clientName;
+    saveDraft();
+    enterClientView();
+    return true;
+  } catch (e){ return false; }
+}
 function afterChange(rerender3d){
   if (rerender3d !== false && window.GL3D) GL3D.rebuild(state.data, state.selectedId);
   saveDraft();
@@ -4151,6 +4345,7 @@ function afterChange(rerender3d){
   renderCut();
   renderQuote();
   renderPlan();
+  pushUndoSnapshot();
 }
 function setTab(tab){
   state.tab = tab;
@@ -4817,6 +5012,14 @@ var GL3D = (function(){
         front.position.set(0, cy2, 0);
         front.castShadow = true;
         dg.add(front);
+        if (unitBaluhat(u)){
+          // v54: بالوهات (onion drawers) — horizontal ventilation slots on each drawer front so air circulates around the onions
+          for (var si = 0; si < 3; si++){
+            var slot = new THREE.Mesh(new THREE.BoxGeometry(W * 0.6, 0.008, 0.004), darkMat);
+            slot.position.set(0, cy2 - each * 0.22 + si * each * 0.22, 0.011);
+            dg.add(slot);
+          }
+        }
         var frame = new THREE.Mesh(new THREE.BoxGeometry(W - 0.03, 0.02, 0.006), profileMat);
         frame.position.set(0, cy2 + each / 2 - 0.014, 0.008);
         dg.add(frame);
@@ -4856,7 +5059,7 @@ var GL3D = (function(){
       var strip = new THREE.Mesh(new THREE.BoxGeometry(W - 0.04, 0.07, 0.008), darkMat);
       strip.position.set(0, y0 + bodyH - 0.06, frontZ + 0.016); grp.add(strip);
     }
-    if (u.type === "tall-oven"){
+    if (unitOvenMw(u)){
       var oven = new THREE.Mesh(new THREE.BoxGeometry(W - 0.06, 0.55, 0.02), mat("#14161a", 0.4, 0.25));
       oven.position.set(0, y0 + bodyH * 0.42, frontZ + 0.012); grp.add(oven);
       var micro = new THREE.Mesh(new THREE.BoxGeometry(W - 0.06, 0.36, 0.02), mat("#14161a", 0.4, 0.25));
@@ -5499,7 +5702,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v53.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v54 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -5749,6 +5952,15 @@ function wire(){
   });
   $("btnNew").addEventListener("click", newProject);
   $("btnSave").addEventListener("click", saveProject);
+  $("btnUndo").addEventListener("click", undo);
+  $("btnRedo").addEventListener("click", redo);
+  $("btnClient").addEventListener("click", toggleClientView);
+  $("btnCopyClientLink").addEventListener("click", copyClientLink);
+  $("btnExitClient").addEventListener("click", exitClientView);
+  document.addEventListener("keydown", function(e){
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === "z" || e.key === "Z")){ e.preventDefault(); undo(); }
+    else if ((e.ctrlKey || e.metaKey) && (e.key === "y" || e.key === "Y" || (e.shiftKey && (e.key === "z" || e.key === "Z")))){ e.preventDefault(); redo(); }
+  });
   $("btnExportFile").addEventListener("click", exportProjectFile);
   $("btnImportFile").addEventListener("click", function(){ $("fileImport").click(); });
   $("fileImport").addEventListener("change", function(){
@@ -6089,6 +6301,8 @@ function wire(){
   }
   var _fixedInit = repairOverlaps(state.data);
   try { afterChange(); } catch (e) { try { window.__glDiag.initErr = "afterChange:" + (e && e.message); } catch (e2) {} }
+  // v54: a client share link (#client=...) overrides the restored project and opens read-only
+  try { if (loadClientFromHash()){ resetUndo(); afterChange(); } } catch (e) {}
   if (_fixedInit > 0) toast("فكّيت تداخل " + _fixedInit + " وحدة — اتنقلت لمكان فاضي على الحيطة");
   try { renderProjectBar(); } catch (e) { try { window.__glDiag.initErr += " renderProjectBar:" + (e && e.message); } catch (e2) {} }
   setTab("design");
