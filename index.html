@@ -4331,11 +4331,11 @@ var GL3D = (function(){
         box(W - _ax, 0.04, D, topMat, -_sgn * _ax / 2, y0 + bodyH + 0.02, 0, true);
         box(_ax, 0.04, D - _az, topMat, _sgn * (W / 2 - _ax / 2), y0 + bodyH + 0.02, -_az / 2, true);
       }
-      // interior glass shelves + warm LED along the diagonal
+      // interior glass shelves + neutral LED along the diagonal (v48.2.4: was warm 0xffd9a0)
       [0.35, 0.68].forEach(function(f){
         box(W - _ax - 0.06, 0.012, D - 0.06, glassMat, -_sgn * _ax / 2, y0 + bodyH * f, 0, false);
       });
-      var _led = new THREE.Mesh(new THREE.BoxGeometry(_diag - 0.08, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
+      var _led = new THREE.Mesh(new THREE.BoxGeometry(_diag - 0.08, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: 0xf5f7fa }));
       _led.position.set(_sgn * (W / 2 - _ax / 2), y0 + bodyH - 0.03, D / 2 - _az / 2); _led.rotation.y = _rot; grp.add(_led);
       // angled door across the cut corner
       var _dmat = (u.doorStyle === "glass") ? glassMat : doorMat;
@@ -4395,10 +4395,10 @@ var GL3D = (function(){
         box(W - 0.05, 0.014, D - 0.05, sheetMat, 0, y0 + (bodyH * i) / (u.shelves + 1), 0, false);
       }
     }
-    // v34: warm lit interior behind glass doors, like the reference photo's glowing glass cabinets
+    // v34: neutral lit interior behind glass doors, like the reference photo's glowing glass cabinets (v48.2.4: was warm 0xffc98a)
     if ((isWall || isTop) && (u.doorStyle === "glass" || u.doorStyle === "mixed")){
       var glow = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.06, bodyH - 0.06),
-        new THREE.MeshBasicMaterial({ color: 0xffc98a }));
+        new THREE.MeshBasicMaterial({ color: 0xf5f7fa }));
       glow.position.set(0, yc, -D / 2 + 0.02);
       grp.add(glow);
     }
@@ -4671,7 +4671,7 @@ var GL3D = (function(){
     } else if (t.id === "hood-app" || t.id === "hood-900"){
       bx(W * 0.4, H * 0.62, D * 0.55, steel, 0, H * 0.69, -D * 0.1);
       bx(W, H * 0.16, D, steel, 0, H * 0.08, 0);
-      bx(W * 0.8, 0.01, D * 0.8, new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), 0, H * 0.01, 0);
+      bx(W * 0.8, 0.01, D * 0.8, new THREE.MeshBasicMaterial({ color: 0xf5f7fa }), 0, H * 0.01, 0); // v48.2.4: neutral hood light (was warm 0xffd9a0)
     } else if (t.id === "dishwasher-app"){
       bx(W, H, D, white, 0, H / 2, 0);
       bx(W, H * 0.1, 0.015, dark, 0, H * 0.94, D / 2 + 0.005);
@@ -4935,9 +4935,9 @@ var GL3D = (function(){
     var ceilLight = new THREE.PointLight(0xffffff, 0.25, 7, 1); // v48.2.3: neutral ceiling light (was warm 0xffe2b8 — whites read yellow)
     ceilLight.position.set(RW / 2, RH - 0.25, RD / 2);
     room.add(ceilLight);
-    var warmUnder = new THREE.PointLight(0xffc98a, 0.35, 3.5, 1);
-    warmUnder.position.set(RW / 2, 1.35, 0.45);
-    room.add(warmUnder);
+    var underLight = new THREE.PointLight(0xffffff, 0.35, 3.5, 1); // v48.2.4: neutral under-unit light (was warm 0xffc98a — the warm light Ahmed asked to remove)
+    underLight.position.set(RW / 2, 1.35, 0.45);
+    room.add(underLight);
     scene.add(room);
     // units
     data.units.forEach(function(u){
@@ -5211,7 +5211,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v48.2.3 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v48.2.4 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
