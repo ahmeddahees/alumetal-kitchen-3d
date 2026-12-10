@@ -3847,17 +3847,26 @@ function renderPlan(){
     var list = (data.units || []).slice().sort(function(a, b){
       var d = (order[a.wall] || 0) - (order[b.wall] || 0); return d !== 0 ? d : a.offset - b.offset;
     });
-    var out = '<h3 class="dim" style="margin-top:20px">ورقة الوحدات — رسمة كل وحدة بمقاساتها</h3>';
+    var out = '<h3 class="dim" style="margin-top:20px">ورقة الوحدات — رسمة كل وحدة بمقاساتها وأعماقها (رسم 3D)</h3>';
     if (!list.length){ return out + '<p class="dim">مفيش وحدات لسه — ضيف وحدة من المكتبة.</p>'; }
     out += '<style>.unit-sheet{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}@media(max-width:700px){.unit-sheet{grid-template-columns:repeat(2,1fr)}}.unit-card{border:1.5px solid #333;background:#fff;padding:8px}.unit-card h4{margin:0 0 4px;font-size:12px}.unit-card p{margin:2px 0 0;font-size:11px}.unit-card svg{display:block;margin:0 auto}</style>';
     out += '<div class="unit-sheet">';
     list.forEach(function(u){
-      var W = 230, H = 190, mL = 8, mT = 20, mR = 36, mB = 26;
+      // v51: isometric sketch — the front face plus a 45° depth offset (cabinet projection,
+      // depth drawn at half scale) so the depth of each carcass reads from the front
+      var W = 250, H = 210, mL = 8, mT = 26, mR = 46, mB = 28;
       var aw = W - mL - mR, ah = H - mT - mB;
-      var sc2 = Math.min(aw / u.width, ah / u.height);
-      var wPx = u.width * sc2, hPx = u.height * sc2;
-      var px = mL + (aw - wPx) / 2, py = mT + (ah - hPx) / 2;
+      var sc2 = Math.min(aw / (u.width + u.depth * 0.5), ah / (u.height + u.depth * 0.5));
+      var wPx = u.width * sc2, hPx = u.height * sc2, dOff = u.depth * sc2 * 0.5;
+      var px = mL + (aw - (wPx + dOff)) / 2, py = mT + dOff + (ah - (hPx + dOff)) / 2;
       var s = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" style="background:#fff">';
+      function f1(n){ return n.toFixed(1); }
+      if (dOff >= 3){
+        // top face (parallelogram above the front face)
+        s += '<polygon points="' + f1(px) + ',' + f1(py) + ' ' + f1(px + wPx) + ',' + f1(py) + ' ' + f1(px + wPx + dOff) + ',' + f1(py - dOff) + ' ' + f1(px + dOff) + ',' + f1(py - dOff) + '" fill="#f4f4f4" stroke="#333" stroke-width="1.2"/>';
+        // right side face (parallelogram to the right of the front face)
+        s += '<polygon points="' + f1(px + wPx) + ',' + f1(py) + ' ' + f1(px + wPx + dOff) + ',' + f1(py - dOff) + ' ' + f1(px + wPx + dOff) + ',' + f1(py + hPx - dOff) + ' ' + f1(px + wPx) + ',' + f1(py + hPx) + '" fill="#ececec" stroke="#333" stroke-width="1.2"/>';
+      }
       s += '<rect x="' + px.toFixed(1) + '" y="' + py.toFixed(1) + '" width="' + wPx.toFixed(1) + '" height="' + hPx.toFixed(1) + '" fill="#fff" stroke="#333" stroke-width="1.5"/>';
       s += unitFrontParts(px, py, wPx, hPx, u);
       if (unitSink(u)){
@@ -3865,7 +3874,16 @@ function renderPlan(){
         s += '<path d="M ' + fx.toFixed(1) + ' ' + py.toFixed(1) + ' L ' + fx.toFixed(1) + ' ' + (py - 12).toFixed(1) + ' L ' + (fx + 9).toFixed(1) + ' ' + (py - 12).toFixed(1) + ' L ' + (fx + 9).toFixed(1) + ' ' + (py - 8).toFixed(1) + '" stroke="#333" stroke-width="1.5" fill="none"/>';
       }
       s += dimHk(px, px + wPx, py + hPx + 16, (u.width / 10) + "");
-      s += dimVk(px + wPx + 10, py, py + hPx, (u.height / 10) + "");
+      s += dimVk(px + wPx + dOff + 10, py, py + hPx, (u.height / 10) + "");
+      if (dOff >= 8){
+        // diagonal depth dimension, parallel to the lower-right depth edge
+        var dx1 = px + wPx + 9, dy1 = py + hPx + 9, dx2 = px + wPx + dOff + 9, dy2 = py + hPx - dOff + 9;
+        var mx = (dx1 + dx2) / 2, my = (dy1 + dy2) / 2;
+        s += '<line x1="' + f1(dx1) + '" y1="' + f1(dy1) + '" x2="' + f1(dx2) + '" y2="' + f1(dy2) + '" stroke="#333" stroke-width="1"/>';
+        s += '<line x1="' + f1(dx1 - 3) + '" y1="' + f1(dy1 - 3) + '" x2="' + f1(dx1 + 3) + '" y2="' + f1(dy1 + 3) + '" stroke="#333" stroke-width="1"/>';
+        s += '<line x1="' + f1(dx2 - 3) + '" y1="' + f1(dy2 - 3) + '" x2="' + f1(dx2 + 3) + '" y2="' + f1(dy2 + 3) + '" stroke="#333" stroke-width="1"/>';
+        s += '<text x="' + f1(mx) + '" y="' + f1(my + 13) + '" text-anchor="middle" font-size="10" fill="#333" font-weight="bold">' + (u.depth / 10) + '</text>';
+      }
       s += '</svg>';
       out += '<div class="unit-card"><h4>' + esc(unitLabel(u)) + ' — ' + esc(wallName(u.wall)) + '</h4>' +
         '<p>على بُعد ' + (u.offset / 10) + ' سم من بداية الحيطة</p>' + s +
@@ -5361,7 +5379,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v50 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v51 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
