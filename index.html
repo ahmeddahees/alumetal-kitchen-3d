@@ -4001,8 +4001,19 @@ function renderPlan(){
     out += '</div>';
     return out;
   }
+  // v53.1: skip the elevation of a wall that has nothing on it (no units, no
+  // appliances, no openings) — an empty wall only added a big blank rectangle
+  // with a heading to the sketch and the PDF
+  function wallHasItems(wall){
+    if (wallItems(wall).length) return true;
+    if (getAppliances(data).some(function(a){ return a.wall === wall; })) return true;
+    if ((data.openings || []).some(function(o){ return o.wall === wall; })) return true;
+    return false;
+  }
   el.innerHTML = "<h3 class='dim'>مسقط أفقي (من أعلى)</h3>" + svg +
-    elevation("back", "واجهة حيطة الظهر") + elevation("left", "واجهة الحيطة الشمال") + elevation("right", "واجهة الحيطة اليمين") + unitSheet();
+    (wallHasItems("back") ? elevation("back", "واجهة حيطة الظهر") : "") +
+    (wallHasItems("left") ? elevation("left", "واجهة الحيطة الشمال") : "") +
+    (wallHasItems("right") ? elevation("right", "واجهة الحيطة اليمين") : "") + unitSheet();
 }
 function exportPlanPdf(){
   var el = $("planBody"); if (!el || !el.innerHTML){ setStatus("المخطط لسه فاضي", "err"); return; }
@@ -5488,7 +5499,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v53 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v53.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
