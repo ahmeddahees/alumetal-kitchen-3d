@@ -4546,7 +4546,7 @@ var GL3D = (function(){
         _holder.position.set(_innerX, 0, D / 2 + _armD / 2);
         _holder.rotation.y = _armRight ? -Math.PI / 2 : Math.PI / 2; // door faces the room, away from the corner wall
         grp.add(_holder);
-        makeDoor(Math.max(0.05, _armD - 0.03) - 0.006, doorZoneH, 0, doorZoneY, _armRight ? -1 : 1, doorGlazed(u, 1), 1, { parent: _holder, z: 0 });
+        makeDoor(Math.max(0.05, _armD - 0.03) - 0.006, doorZoneH, 0, doorZoneY, _armRight ? 1 : -1, doorGlazed(u, 1), 1, { parent: _holder, z: 0 }); // v49.2: side door hinged at the FRONT end of the arm (not the back) so it swings out into the room and is clearly visible/tappable; the back hinge put the open panel inside the unit footprint
       } else {
         var doorW = (W - 0.03) / u.doors;
         for (var di = 0; di < u.doors; di++){
@@ -5253,7 +5253,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v49.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v49.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -5285,6 +5285,11 @@ var GL3D = (function(){
       if (saved){
         state.doorsOpen = saved.doorsOpen;
         scene.background = saved.bg;
+        // v49.2: snap doors/drawers back to their real open state at once — the export forced
+        // every door open (amt=1); without this the live view lerps them shut and the user
+        // sees all doors swing open then closed
+        doors.forEach(function(d){ d.amt = partOpenTarget(d.unitId, "door", d.idx); if (d.flap) d.group.rotation.x = -d.amt * 1.5; else d.group.rotation.y = d.amt * d.dir * 1.85; });
+        drawers.forEach(function(dr){ dr.amt = partOpenTarget(dr.unitId, "drawer", dr.idx); dr.group.position.z = dr.baseZ + dr.amt * 0.3; });
         resize();
         renderer.render(scene, camera);
         // v32: a 4K render can leave the live canvas black on some browsers until the next
@@ -5293,7 +5298,7 @@ var GL3D = (function(){
       }
       return true;
     } catch (e) {
-      if (saved){ try { renderer.setSize(saved.w, saved.h, false); camera.aspect = saved.aspect; camera.updateProjectionMatrix(); scene.background = saved.bg; state.doorsOpen = saved.doorsOpen; renderer.render(scene, camera); setTimeout(function(){ try { resize(); renderer.render(scene, camera); } catch (e2) {} }, 150); } catch (e2) {} }
+      if (saved){ try { renderer.setSize(saved.w, saved.h, false); camera.aspect = saved.aspect; camera.updateProjectionMatrix(); scene.background = saved.bg; state.doorsOpen = saved.doorsOpen; doors.forEach(function(d){ d.amt = partOpenTarget(d.unitId, "door", d.idx); if (d.flap) d.group.rotation.x = -d.amt * 1.5; else d.group.rotation.y = d.amt * d.dir * 1.85; }); drawers.forEach(function(dr){ dr.amt = partOpenTarget(dr.unitId, "drawer", dr.idx); dr.group.position.z = dr.baseZ + dr.amt * 0.3; }); renderer.render(scene, camera); setTimeout(function(){ try { resize(); renderer.render(scene, camera); } catch (e2) {} }, 150); } catch (e2) {} }
       return false;
     }
   }
