@@ -60,6 +60,15 @@ nav.tabs button[aria-pressed="true"]{background:var(--ink);color:var(--ink-text)
 body.client-mode #clientBanner{display:flex}
 body.client-mode .bar,body.client-mode .names,body.client-mode #vtools,body.client-mode #floatPanel,body.client-mode #btnClient{display:none !important}
 body.client-mode #tab-design .card,body.client-mode #tab-design > p.tiny.dim{display:none !important}
+/* v59: client view shows ONLY the 3D box — no tabs, no status, no footer.
+   Ahmed's own preview keeps the green banner (copy link / back to editing);
+   a client opening the share link (body.client-locked) gets no banner and
+   no way into the editor, the cut list or the plan. */
+body.client-mode nav.tabs,body.client-mode .status,body.client-mode footer,body.client-mode #appUpdateBanner{display:none !important}
+body.client-locked #clientBanner{display:none !important}
+body.client-mode main.wrap{max-width:none;padding:0}
+body.client-mode .viewport{margin-top:0;height:calc(100dvh - 62px);border:0;border-radius:0}
+body.client-locked .viewport{height:100dvh}
 /* v55: 2D designer — interactive top view */
 #plan2d svg{max-width:100%;height:auto;background:#fff;border:2px solid #333;touch-action:none}
 #plan2d .d2d-unit{cursor:grab}
@@ -2596,6 +2605,7 @@ function selectedUnit(){
   return null;
 }
 function saveDraft(){
+  if (document.body && document.body.classList.contains("client-locked")) return; // v59: a client link never writes an editable draft
   lsSet(LS_DRAFT, { projectId: state.projectId, projectName: state.projectName, clientName: state.clientName, data: state.data });
 }
 
@@ -5807,16 +5817,22 @@ function updateUndoButtons(){
 // v54: client view — a clean read-only presentation. Toggling adds body.client-mode,
 // which hides the editing UI via CSS; the share link encodes the project (name + data)
 // as base64 JSON in the URL hash, so the client opens the same design on their device.
-function enterClientView(){
+function enterClientView(locked){
   document.body.classList.add("client-mode");
+  // v59: locked = the client opened the share link — 3D box only, no banner,
+  // no exit, no tabs. Unlocked = Ahmed previewing, banner stays for copy/back.
+  document.body.classList.toggle("client-locked", !!locked);
   var nm = $("clientBannerName");
   if (nm) nm.textContent = (state.projectName || "مطبخ") + (state.clientName ? " — " + state.clientName : "");
+  state.selectedId = null;
   setTab("design");
-  setStatus("دي نسخة العرض للعميل — دوس «نسخ رابط العميل» وابعتها له", "ok");
+  if (window.GL3D){ GL3D.rebuild(state.data, null); GL3D.resize(); }
 }
 function exitClientView(){
   document.body.classList.remove("client-mode");
+  document.body.classList.remove("client-locked");
   setStatus("", "");
+  if (window.GL3D) GL3D.resize();
 }
 function toggleClientView(){
   if (document.body.classList.contains("client-mode")) exitClientView();
@@ -5847,8 +5863,9 @@ function loadClientFromHash(){
     state.selectedId = null;
     var inp = $("inpName"); if (inp) inp.value = state.projectName;
     var inc = $("inpClient"); if (inc) inc.value = state.clientName;
-    saveDraft();
-    enterClientView();
+    // v59: do NOT saveDraft here — the client's device keeps no editable copy,
+    // and Ahmed opening his own link does not overwrite his working draft.
+    enterClientView(true); // v59: locked — the client sees the 3D box only
     return true;
   } catch (e){ return false; }
 }
@@ -5863,6 +5880,7 @@ function afterChange(rerender3d){
   pushUndoSnapshot();
 }
 function setTab(tab){
+  if (document.body.classList.contains("client-mode")) tab = "design"; // v59: client view is the 3D box only
   state.tab = tab;
   var btns = document.querySelectorAll("nav.tabs button");
   btns.forEach(function(b){ b.setAttribute("aria-pressed", b.getAttribute("data-tab") === tab ? "true" : "false"); });
@@ -7163,6 +7181,7 @@ var GL3D = (function(){
     downX = e.clientX; downY = e.clientY;
     if (videoRec) return;
     if (!dragMode || !lastData) return;
+    if (document.body.classList.contains("client-mode")) return; // v59: no dragging in client view
     var id = pickUnit(e);
     if (!id) return;
     var u = findUnit(id); if (!u) return;
@@ -7210,6 +7229,7 @@ var GL3D = (function(){
     }
     if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
     if (videoRec) return;
+    if (document.body.classList.contains("client-mode")) return; // v59: client only watches — no selecting, no opening doors
     var part = pickPart(e);
     var id = part ? part.unitId : pickUnit(e);
     if (part && state.selectedId === id){ togglePart(part); return; } // second tap on the selected unit: open/close just that door/drawer
@@ -7294,7 +7314,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v58.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v59 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -7550,6 +7570,7 @@ function wire(){
   $("btnCopyClientLink").addEventListener("click", copyClientLink);
   $("btnExitClient").addEventListener("click", exitClientView);
   document.addEventListener("keydown", function(e){
+    if (document.body.classList.contains("client-mode")) return; // v59: no undo/redo shortcuts in client view
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === "z" || e.key === "Z")){ e.preventDefault(); undo(); }
     else if ((e.ctrlKey || e.metaKey) && (e.key === "y" || e.key === "Y" || (e.shiftKey && (e.key === "z" || e.key === "Z")))){ e.preventDefault(); redo(); }
   });
