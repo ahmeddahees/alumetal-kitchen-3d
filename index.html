@@ -4293,9 +4293,8 @@ function renderPlan2D(){
       else if (wall === "left") gr = { x: 0, y: g.off, w: gapDepth, h: g.width };
       else gr = { x: RW - gapDepth, y: RD - g.off - g.width, w: gapDepth, h: g.width };
       s += '<rect x="' + (ox + gr.x * sc).toFixed(1) + '" y="' + (oy + gr.y * sc).toFixed(1) + '" width="' + (gr.w * sc).toFixed(1) + '" height="' + (gr.h * sc).toFixed(1) + '" fill="#e6f4e6" fill-opacity="0.7" stroke="#2e7d32" stroke-width="1.5" stroke-dasharray="5,3"/>';
-      if (g.width >= 300){
-        s += '<text x="' + (ox + (gr.x + gr.w / 2) * sc).toFixed(1) + '" y="' + (oy + (gr.y + gr.h / 2) * sc + 4).toFixed(1) + '" text-anchor="middle" font-size="10" fill="#2e7d32" font-weight="bold" pointer-events="none">فاضي ' + (g.width / 10) + ' سم</text>';
-      }
+      // v55.4: every gap gets its size — full "فاضي X سم" when wide, just "X سم" when narrow
+      s += '<text x="' + (ox + (gr.x + gr.w / 2) * sc).toFixed(1) + '" y="' + (oy + (gr.y + gr.h / 2) * sc + 4).toFixed(1) + '" text-anchor="middle" font-size="10" fill="#2e7d32" font-weight="bold" pointer-events="none">' + (g.width >= 300 ? 'فاضي ' + (g.width / 10) + ' سم' : (g.width / 10) + ' سم') + '</text>';
     });
   });
   var remainTxt = 'المتبقي (' + (gapKind === "base" ? "سفلية" : gapKind === "wall" ? "علوية" : gapKind === "top" ? "دور علوي" : "طويلة") + '): حيطة الظهر ' + (gapTotals.back / 10) + ' سم • الحيطة الشمال ' + (gapTotals.left / 10) + ' سم • الحيطة اليمين ' + (gapTotals.right / 10) + ' سم';
@@ -4414,9 +4413,8 @@ function d2dRenderElev(){
       var gx = ox + g.off * sc, gy = oy + (RH - band[1] - band[2]) * sc;
       var gw = g.width * sc, gh = band[2] * sc;
       s += '<rect x="' + gx.toFixed(1) + '" y="' + gy.toFixed(1) + '" width="' + gw.toFixed(1) + '" height="' + gh.toFixed(1) + '" fill="#e6f4e6" fill-opacity="0.6" stroke="#2e7d32" stroke-width="1.5" stroke-dasharray="5,3"/>';
-      if (g.width >= 300){
-        s += '<text x="' + (gx + gw / 2).toFixed(1) + '" y="' + (gy + gh / 2 + 4).toFixed(1) + '" text-anchor="middle" font-size="10" fill="#2e7d32" font-weight="bold" pointer-events="none">فاضي ' + (g.width / 10) + ' سم</text>';
-      }
+      // v55.4: every gap gets its size — full "فاضي X سم" when wide, just "X سم" when narrow
+      s += '<text x="' + (gx + gw / 2).toFixed(1) + '" y="' + (gy + gh / 2 + 4).toFixed(1) + '" text-anchor="middle" font-size="10" fill="#2e7d32" font-weight="bold" pointer-events="none">' + (g.width >= 300 ? 'فاضي ' + (g.width / 10) + ' سم' : (g.width / 10) + ' سم') + '</text>';
     });
   });
   s += '<text x="' + (ox + PW / 2) + '" y="' + (oy + PH + 26) + '" text-anchor="middle" font-size="12">دوس على وحدة عشان تعدّلها — اسحبها يمين/شمال عشان تحرّكها على الحيطة — اسحب المربع البرتقالي اللي فوق عشان تغيّر ارتفاعها — دوس على حيطة فاضية عشان تضيف وحدة</text>';
@@ -4564,7 +4562,7 @@ function d2dRenderDraw(){
     s += '<circle cx="' + (ox + p[0] * sc).toFixed(1) + '" cy="' + (oy + p[1] * sc).toFixed(1) + '" r="5" fill="#e85d26" stroke="#fff" stroke-width="1.5"/>';
     s += '<text x="' + (ox + p[0] * sc + 8).toFixed(1) + '" y="' + (oy + p[1] * sc - 6).toFixed(1) + '" font-size="10" fill="#e85d26" font-weight="bold">' + (idx + 1) + '</text>';
   });
-  s += '<text x="' + (ox + PW / 2) + '" y="' + (oy + PH + 26) + '" text-anchor="middle" font-size="12">' + (d2dDraw.done ? 'دوس على أي ضلع عشان تعلّمه ضلفة (البرتقالي = ضلفة) — وبعدين حدد الارتفاع والنوع ودوس «إنشاء الوحدة»' : 'دوس على الشبكة عشان تحط نقاط الشكل — الشكل بيتقفل تلقائيًا لما تدوس على أول نقطة تاني، أو دوس «إغلاق الشكل»') + '</text>';
+  s += '<text x="' + (ox + PW / 2) + '" y="' + (oy + PH + 26) + '" text-anchor="middle" font-size="12">' + (d2dDraw.done ? 'دوس على أي ضلع عشان تعلّمه ضلفة (البرتقالي = ضلفة) — وبعدين حدد الارتفاع والنوع ودوس «إنشاء الوحدة»' : 'دوس على الشبكة عشان تحط نقاط الشكل — واسحب أي نقطة عشان تحرّكها (بخطوة 1 سم) والمقاس بيتحدث على الخط وانت ساحب — الشكل بيتقفل تلقائيًا لما تدوس على أول نقطة تاني، أو دوس «إغلاق الشكل»') + '</text>';
   s += '</svg>';
   var h = '<h3 class="dim">🎨 ارسم وحدة مخصصة — من فوق</h3>' +
     '<p class="small dim" style="margin-top:2px">ارسم شكل الوحدة من فوق على الشبكة (كل مربع 50 سم)، وعلّم الأضلاع اللي هي ضلف، والوحدة هتتبني في الـ 3D بمقاساتها.</p>' + s +
@@ -4581,6 +4579,9 @@ function d2dRenderDraw(){
   var svg = $("d2dSvg");
   if (svg){
     svg.addEventListener("pointerdown", d2dDrawPointerDown);
+    svg.addEventListener("pointermove", d2dDrawPointerMove);
+    svg.addEventListener("pointerup", d2dDrawPointerUp);
+    svg.addEventListener("pointercancel", d2dDrawPointerUp);
   }
   var cb = $("d2dCloseShape");
   if (cb) cb.addEventListener("click", d2dDrawClose);
@@ -4593,6 +4594,7 @@ function d2dRenderDraw(){
   var kk = $("d2dDrawKind");
   if (kk) kk.addEventListener("change", function(){ d2dDraw.kind = kk.value; });
 }
+var d2dDrawDrag = null; // v55.4: dragging a drawn point — {idx, moved, sx, sy}
 function d2dDrawPointerDown(evt){
   if (!d2dDraw) return;
   evt.preventDefault();
@@ -4613,19 +4615,52 @@ function d2dDrawPointerDown(evt){
     }
     return;
   }
-  // add a point, snapped to 5 cm (50 mm)
+  // v55.4: grab an existing point to drag it (within 8 cm), or drop a new one.
+  // A plain click on the first point (3+ points) still closes the shape — the
+  // close happens on pointerup, so dragging the first point still works.
+  var pts2 = d2dDraw.pts, gi = -1, gd = 1e9;
+  for (var j = 0; j < pts2.length; j++){
+    var dd2 = Math.hypot(rm.x - pts2[j][0], rm.y - pts2[j][1]);
+    if (dd2 < gd){ gd = dd2; gi = j; }
+  }
+  if (gi >= 0 && gd < 80){
+    d2dDrawDrag = { idx: gi, moved: false, sx: rm.x, sy: rm.y };
+    return;
+  }
+  // new point: drop it now (5 cm snap), then the user can drag it finer
   var px = Math.max(0, Math.min(state.data.room.width, Math.round(rm.x / 50) * 50));
   var py = Math.max(0, Math.min(state.data.room.depth, Math.round(rm.y / 50) * 50));
-  // clicking near the first point closes the shape
-  if (d2dDraw.pts.length >= 3){
-    var f = d2dDraw.pts[0];
-    if (Math.hypot(px - f[0], py - f[1]) < 80){ d2dDrawClose(); return; }
-  }
   // avoid duplicate consecutive points
   var last = d2dDraw.pts[d2dDraw.pts.length - 1];
   if (last && last[0] === px && last[1] === py) return;
   d2dDraw.pts.push([px, py]);
+  d2dDrawDrag = { idx: d2dDraw.pts.length - 1, moved: false, sx: rm.x, sy: rm.y };
   renderPlan2D();
+}
+function d2dDrawPointerMove(evt){
+  if (!d2dDraw || !d2dDrawDrag) return;
+  var rm = d2dSvgToRoom(evt); if (!rm) return;
+  var dr = d2dDrawDrag;
+  if (!dr.moved && Math.hypot(rm.x - dr.sx, rm.y - dr.sy) < 100) return; // not a drag yet
+  dr.moved = true;
+  var p = d2dDraw.pts[dr.idx];
+  if (!p) return;
+  // 1 cm snap while dragging, so the user can fine-tune by a centimetre and
+  // watch the edge lengths update live on the lines
+  p[0] = Math.max(0, Math.min(state.data.room.width, Math.round(rm.x / 10) * 10));
+  p[1] = Math.max(0, Math.min(state.data.room.depth, Math.round(rm.y / 10) * 10));
+  renderPlan2D();
+}
+function d2dDrawPointerUp(evt){
+  if (!d2dDraw || !d2dDrawDrag) return;
+  var dr = d2dDrawDrag;
+  d2dDrawDrag = null;
+  if (dr.moved) return; // it was a drag — the point already sits where released
+  // a plain click on the first point (3+ points) closes the shape
+  if (dr.idx === 0 && d2dDraw.pts.length >= 3){
+    d2dDrawClose();
+  }
+  // a plain click on any other point, without dragging, does nothing
 }
 function d2dFindUnit(id){
   for (var i = 0; i < state.data.units.length; i++) if (state.data.units[i].id === id) return state.data.units[i];
@@ -6528,7 +6563,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v55.3 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v55.4 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
