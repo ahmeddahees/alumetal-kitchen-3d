@@ -299,7 +299,7 @@ main{padding-bottom:40px}
     <!-- columns -->
     <div class="card">
       <h2>أعمدة مبنية في الحيطة</h2>
-      <p class="small dim" style="margin-top:2px">لو في عمود خرسانة أو مباني بارز من الحيطة، ضيفه هنا بمقاسه ومكانه — الوحدات مش هتتداخل معاه في السحب ولا في الإضافة، وهيظهر في الـ 3D وفي الكروكي.</p>
+      <p class="small dim" style="margin-top:2px">لو في عمود خرسانة أو مباني بارز من الحيطة، ضيفه هنا بمقاسه ومكانه — هيظهر في الـ 3D وفي الكروكي، وأي وحدة تتحط في ركنه هتاخد خلع العمود تلقائيًا بمقاسه وتلف حواليه (ولو بعدت عنه الخلع يتشال لوحده). العمود اللي في الكورنر ضيفه على كل حيطة بمقاسه.</p>
       <div class="grid3" style="margin-top:10px">
         <label class="flabel"><span>الحيطة</span><select id="colWall"><option value="back">حيطة الظهر</option><option value="left">الحيطة الشمال</option><option value="right">الحيطة اليمين</option></select></label>
         <label class="flabel"><span>البُعد من بداية الحيطة (سم)</span><input type="number" id="colOffset" value="100" min="0" step="5"></label>
@@ -456,7 +456,8 @@ main{padding-bottom:40px}
         <label class="flabel"><span>عتامة الزجاج (%) — 0 شفاف، 100 معتم</span><input type="number" id="edGlassOpacity" min="0" max="100" step="5"></label>
       </div>
       <h3 class="dim" style="margin-top:14px">خلع للعمود وثابت ملاصق</h3>
-      <p class="tiny dim">الخلع: فراغ في ظهر الوحدة يلف حوالين عمود مبني — اكتب عرضه وعمقه بالسم واختار جهته، ولو صفر يبقى مفيش خلع. الثابت: لوح ثابت لازق في جنب الوحدة، مثلًا قصاد البوتاجاز عشان يسد الفراغ ويحمي من الحرارة — اكتب عرضه بالسم واختار جهته، ولو صفر يبقى مفيش ثابت.</p>
+      <p class="tiny dim">الخلع: فراغ في ظهر الوحدة يلف حوالين عمود مبني. لو الوحدة في ركن عمود مضاف في كارت «أعمدة مبنية في الحيطة» هتاخد خلع العمود تلقائيًا بمقاسه، ولو بعدت عنه هيتشال لوحده — أو دوس زرار «تفريغ العمود» تطبقه بنفسك. وتقدر كمان تكتب عرضه وعمقه بالسم واختار جهته يدويًا، ولو صفر يبقى مفيش خلع. الثابت: لوح ثابت لازق في جنب الوحدة، مثلًا قصاد البوتاجاز عشان يسد الفراغ ويحمي من الحرارة — اكتب عرضه بالسم واختار جهته، ولو صفر يبقى مفيش ثابت.</p>
+      <div class="btnrow" style="margin-top:8px"><button type="button" class="btn" id="btnColumnNotch">🧱 تفريغ العمود تلقائيًا</button><span class="tiny dim" id="columnNotchHint"></span></div>
       <div class="grid3" style="margin-top:8px">
         <label class="flabel"><span>الخلع — العرض (سم)</span><input type="number" id="edNotchW" min="0" max="100" step="1"></label>
         <label class="flabel"><span>الخلع — العمق (سم)</span><input type="number" id="edNotchD" min="0" max="60" step="1"></label>
@@ -2519,7 +2520,7 @@ function patchUnit(id, patch){
     var probe = {}; for (var k in target) probe[k] = target[k];
     for (var k2 in patch) probe[k2] = patch[k2];
     if (unitDiagonal(probe)) probe.offset = Math.max(0, wallLength(state.data, probe.wall) - probe.width);
-    if (overlapsAt(state.data, probe.wall, probe.offset, probe.width, unitY(probe), probe.height, id)){
+    if (overlapsAt(state.data, probe.wall, probe.offset, probe.width, unitY(probe), probe.height, id, notchDepthOf(probe))){
       toast("المكان ده مش فاضي — الوحدة هتتداخل مع وحدة أو عمود أو باب/شباك");
       afterChange();
       return;
@@ -2539,6 +2540,14 @@ function patchUnit(id, patch){
     }
     return out;
   });
+  // v56: automatic column notch follows the unit's geometry; a manual notch
+  // edit takes over from the automatic one
+  var patched = null;
+  state.data.units.forEach(function(x){ if (x.id === id) patched = x; });
+  if (patched){
+    if (patch.notch != null) patched.notchAuto = false;
+    else if (patch.offset != null || patch.wall != null || patch.width != null || patch.depth != null) syncColumnNotch(patched);
+  }
   afterChange();
 }
 function patchCorner(id, cpatch){
@@ -2647,7 +2656,7 @@ function d2dLayerDepth(kind){
   if (kind === "wall" || kind === "top") return 320;
   return 560;
 }
-function overlapsAt(data, wall, off, width, y0, h0, excludeId){
+function overlapsAt(data, wall, off, width, y0, h0, excludeId, notchDepth){
   var hit = false;
   data.units.forEach(function(u){
     if (u.wall !== wall) return;
@@ -2655,9 +2664,13 @@ function overlapsAt(data, wall, off, width, y0, h0, excludeId){
     var uy = unitY(u);
     if (y0 < uy + u.height && uy < y0 + h0 && off < u.offset + u.width && off + width > u.offset) hit = true;
   });
+  // v56: resting over a column is allowed when it forms a back-corner notch
+  // (notchDepth = the unit's depth, 0 for units that cannot notch)
+  var colHit = false;
   (data.columns || []).forEach(function(c){
-    if (c.wall === wall && off < c.offset + c.width && off + width > c.offset) hit = true;
+    if (c.wall === wall && off < c.offset + c.width && off + width > c.offset) colHit = true;
   });
+  if (colHit && !(notchDepth && columnNotchFor(data, wall, off, width, notchDepth))) hit = true;
   (data.openings || []).forEach(function(o){
     if (o.wall !== wall) return;
     var oy = openingY0(o);
@@ -2827,7 +2840,7 @@ function addUnit(typeId){
         var cu = cands[ci], cy = unitY(cu) + cu.height;
         if (cy + unit.height > state.data.room.height + 500) continue;
         if (cu.offset + unit.width > len) continue;
-        if (!overlapsAt(state.data, wall, cu.offset, unit.width, cy, unit.height)){
+        if (!overlapsAt(state.data, wall, cu.offset, unit.width, cy, unit.height, null, notchDepthOf(unit))){
           off = cu.offset; unit.y = cy; break;
         }
       }
@@ -2859,6 +2872,7 @@ function addUnit(typeId){
     unit.offset = off;
   }
   state.data.units.push(unit);
+  syncColumnNotch(unit); // v56: landed in a column's corner — take its notch
   state.selectedId = unit.id;
   afterChange();
   if (shrunkTo > 0) toast("الوحدة اتضافت بمقاس الباقي من الحيطة: " + (shrunkTo / 10) + " سم");
@@ -2916,16 +2930,76 @@ function removeUnit(id){
 function addColumn(wall, offset, width, depth){
   var cols = state.data.columns || (state.data.columns = []);
   var c = { id:newUid(), wall:wall, offset:Math.max(0, Math.round(offset)), width:Math.max(100, Math.round(width)), depth:Math.max(50, Math.round(depth)) };
-  cols.push(c); afterChange();
+  cols.push(c);
+  // v56: units already sitting in the column's corner take its notch at once
+  var notched = 0;
+  state.data.units.forEach(function(u){
+    if (u.wall !== wall) return;
+    var before = getNotch(u);
+    if (syncColumnNotch(u) && (before.w === 0 || before.d === 0)) notched++;
+  });
+  afterChange();
+  return notched;
 }
 function removeColumn(id){
+  var gone = null;
+  (state.data.columns || []).forEach(function(c){ if (c.id === id) gone = c; });
   state.data.columns = (state.data.columns || []).filter(function(c){ return c.id !== id; });
+  // v56: auto notches for the removed column clear themselves
+  if (gone) state.data.units.forEach(function(u){ if (u.wall === gone.wall) syncColumnNotch(u); });
   afterChange();
 }
 function columnAt(wall, offset, width){
   var cols = state.data.columns || [];
   for (var i=0;i<cols.length;i++){ var c=cols[i]; if (c.wall===wall && offset < c.offset+c.width && offset+width > c.offset) return c; }
   return null;
+}
+// v56: automatic column notch — a unit resting over a built column can wrap it
+// with a back-corner notch when the column meets the unit exactly at one edge
+// and does not poke through the front. Returns {w,d,side} (mm) or null.
+// side uses the editor/3D meaning (the unit's left/right as seen from the
+// front): on the back wall the offset-start edge is the unit's left, on the
+// side walls it is the unit's right.
+function columnNotchFor(data, wall, off, width, depth){
+  var found = null;
+  var cols = data.columns || [];
+  for (var i = 0; i < cols.length; i++){
+    var c = cols[i];
+    if (c.wall !== wall) continue;
+    var lo = Math.max(off, c.offset), hi = Math.min(off + width, c.offset + c.width);
+    if (hi <= lo) continue;
+    if (found) return null; // two columns hit the unit — one notch cannot wrap both
+    if (c.depth >= depth) return null; // column pokes through the unit front
+    var atStart = lo === off, atEnd = hi === off + width;
+    if (atStart === atEnd) return null; // column hits the middle, or covers the whole unit
+    found = { w: hi - lo, d: c.depth, side: (wall === "back") === atStart ? "left" : "right" };
+  }
+  return found;
+}
+function notchEligible(u){
+  return !!u && !u.cornerL && !u.corner2d && !unitDiagonal(u) && !(u.footprint && u.footprint.length >= 3);
+}
+function notchDepthOf(u){ return notchEligible(u) ? u.depth : 0; }
+// v56: keep a unit's auto notch in sync with the column at its edge. Applies
+// or refreshes the notch when the unit rests over a column, clears it when
+// the unit moves away. A different manual notch is never clobbered.
+// Returns true when the notch changed.
+function syncColumnNotch(u){
+  if (!notchEligible(u)) return false;
+  var cn = columnNotchFor(state.data, u.wall, u.offset, u.width, u.depth);
+  var cur = getNotch(u);
+  if (cn){
+    var same = cur.w === cn.w && cur.d === cn.d && cur.side === cn.side;
+    if (same){ if (!u.notchAuto){ u.notchAuto = true; return true; } return false; }
+    if (u.notchAuto || (cur.w === 0 && cur.d === 0)){
+      u.notch = cn; u.notchAuto = true; return true;
+    }
+    return false;
+  }
+  if (u.notchAuto && (cur.w > 0 || cur.d > 0)){
+    u.notch = { w: 0, d: 0, side: cur.side }; u.notchAuto = false; return true;
+  }
+  return false;
 }
 
 // ---------------- doors & windows (openings) ----------------
@@ -2979,13 +3053,14 @@ function duplicateUnit(u){
   var copy = {}; for (var k in u) copy[k] = u[k];
   copy.id = newUid();
   var tryOff = Math.min(u.offset + u.width, Math.max(0, wallLength(state.data, u.wall) - u.width));
-  if (overlapsAt(state.data, u.wall, tryOff, copy.width, unitY(copy), copy.height)){
+  if (overlapsAt(state.data, u.wall, tryOff, copy.width, unitY(copy), copy.height, null, notchDepthOf(copy))){
     var free = firstFreeOffset(state.data, u.wall, unitY(copy), copy.height, copy.width);
     if (free < 0){ toast("مفيش مكان فاضي لنسخة الوحدة على الحيطة دي — كبّر الحيطة أو احذف وحدة"); return; }
     tryOff = free;
   }
   copy.offset = tryOff;
   state.data.units.push(copy);
+  syncColumnNotch(copy); // v56: the copy's notch follows its own position
   state.selectedId = copy.id;
   afterChange();
 }
@@ -3512,6 +3587,33 @@ function renderEditor(sel){
     }
     $("edNotchW").onchange = commitNF; $("edNotchD").onchange = commitNF; $("edNotchSide").onchange = commitNF;
     $("edFixedW").onchange = commitNF; $("edFixedSide").onchange = commitNF;
+    // v56: manual column-notch button — applies the column's exact notch
+    var cnBtn = $("btnColumnNotch"), cnHint = $("columnNotchHint");
+    if (cnBtn){
+      var cn = notchEligible(sel) ? columnNotchFor(state.data, sel.wall, sel.offset, sel.width, sel.depth) : null;
+      var cnApplied = cn && n.w === cn.w && n.d === cn.d && n.side === cn.side;
+      if (cnApplied){
+        cnBtn.disabled = true;
+        cnBtn.textContent = "🧱 العمود مفرّغ من الوحدة ✓";
+        if (cnHint) cnHint.textContent = "الخلع متظبط على مقاس العمود (" + (cn.w / 10) + "×" + (cn.d / 10) + " سم)";
+      } else if (cn){
+        cnBtn.disabled = false;
+        cnBtn.textContent = "🧱 تفريغ العمود (" + (cn.w / 10) + "×" + (cn.d / 10) + " سم)";
+        if (cnHint) cnHint.textContent = "في عمود في ركن الوحدة دي";
+      } else {
+        cnBtn.disabled = true;
+        cnBtn.textContent = "🧱 تفريغ العمود تلقائيًا";
+        if (cnHint) cnHint.textContent = notchEligible(sel) ? "مفيش عمود في ركن الوحدة دي" : "مش متاح للركنيات والوحدات المرسومة";
+      }
+      cnBtn.onclick = function(){
+        var u2 = selectedUnit(); if (!u2) return;
+        var cn2 = columnNotchFor(state.data, u2.wall, u2.offset, u2.width, u2.depth);
+        if (!cn2) return;
+        u2.notch = cn2; u2.notchAuto = true;
+        afterChange();
+        setStatus("اتفرّغ العمود من الوحدة — خلع " + (cn2.w / 10) + "×" + (cn2.d / 10) + " سم", "ok");
+      };
+    }
   })();
   // rebuild dim fields + steppers for this unit
   var dims = $("edDims"); dims.innerHTML = "";
@@ -4669,8 +4771,9 @@ function d2dElevPointerMove(evt){
     var len = wallLength(state.data, d2dDrag.wall);
     var no = Math.max(0, Math.min(len - u.width, Math.round((rm.offset - d2dDrag.grab) / 10) * 10));
     if (no !== u.offset){
-      if (!overlapsAt(state.data, d2dDrag.wall, no, u.width, unitY(u), u.height, u.id)){
+      if (!overlapsAt(state.data, d2dDrag.wall, no, u.width, unitY(u), u.height, u.id, notchDepthOf(u))){
         u.offset = no; d2dDrag.moved = true;
+        syncColumnNotch(u); // v56: notch follows the column live while dragging
         renderPlan2D();
       }
     }
@@ -4918,8 +5021,9 @@ function d2dPointerMove(evt){
     var len = wallLength(state.data, d2dDrag.wall);
     var no = Math.max(0, Math.min(len - u.width, Math.round((axis - d2dDrag.grab) / 10) * 10));
     if (no !== u.offset){
-      if (!overlapsAt(state.data, d2dDrag.wall, no, u.width, unitY(u), u.height, u.id)){
+      if (!overlapsAt(state.data, d2dDrag.wall, no, u.width, unitY(u), u.height, u.id, notchDepthOf(u))){
         u.offset = no; d2dDrag.moved = true;
+        syncColumnNotch(u); // v56: notch follows the column live while dragging
         renderPlan2D();
       }
     }
@@ -4928,8 +5032,9 @@ function d2dPointerMove(evt){
     var nw = Math.max(150, Math.min(len2 - d2dDrag.offset, Math.round((axis - d2dDrag.offset) / 10) * 10));
     if (nw !== u.width){
       var test = { wall: d2dDrag.wall, offset: d2dDrag.offset, width: nw };
-      if (!overlapsAt(state.data, d2dDrag.wall, test.offset, test.width, unitY(u), u.height, u.id)){
+      if (!overlapsAt(state.data, d2dDrag.wall, test.offset, test.width, unitY(u), u.height, u.id, notchDepthOf(u))){
         u.width = nw; d2dDrag.moved = true;
+        syncColumnNotch(u);
         renderPlan2D();
       }
     }
@@ -4977,7 +5082,7 @@ function d2dAddUnit(typeId, wall, offset){
   var unit = makeUnit(t, wall, offset);
   var y0 = unitY(unit);
   var off = offset;
-  if (overlapsAt(state.data, wall, off, unit.width, y0, unit.height) || off + unit.width > len){
+  if (overlapsAt(state.data, wall, off, unit.width, y0, unit.height, null, notchDepthOf(unit)) || off + unit.width > len){
     // v50 auto-fit: shrink to the largest free gap, like the normal add
     var gap = largestFreeGap(state.data, wall, y0, unit.height);
     if (!gap || gap.width < 200){ toast("مفيش مكان فاضي هنا — اختار مكان تاني على الحيطة"); return; }
@@ -4987,11 +5092,12 @@ function d2dAddUnit(typeId, wall, offset){
     toast("الوحدة اتضافت بمقاس الباقي من الحيطة: " + (gap.width / 10) + " سم");
   }
   state.data.units.push(unit);
+  var colNotched = syncColumnNotch(unit); // v56: added in a column's corner — take its notch
   d2dAdd = null;
   d2dSelId = unit.id; state.selectedId = unit.id;
   afterChange();
   renderPlan2D();
-  setStatus("اتضافت: " + t.name + " على " + wallName(wall), "ok");
+  setStatus("اتضافت: " + t.name + " على " + wallName(wall) + (colNotched ? " — وخدت خلع العمود تلقائيًا" : ""), "ok");
 }
 function d2dRenderProps(){
   var host = $("d2dProps"); if (!host) return;
@@ -5008,8 +5114,11 @@ function d2dRenderProps(){
   h += fld("عدد الضلف", u.doors || 0, 0, 4, 1, "doors");
   h += fld("عدد الأدراج", u.drawers || 0, 0, 5, 1, "drawers");
   h += fld("الفواصل", unitDividers(u), 0, 6, 1, "dividers");
+  var cn2d = notchEligible(u) ? columnNotchFor(state.data, u.wall, u.offset, u.width, u.depth) : null;
+  var cn2dApplied = cn2d && getNotch(u).w === cn2d.w && getNotch(u).d === cn2d.d && getNotch(u).side === cn2d.side;
   h += '</div><div class="btnrow" style="margin-top:8px">' +
     ((u.cornerL || u.corner2d) ? '' : '<button type="button" class="btn" id="d2dEditShape">✏️ تعديل الشكل بالنقاط</button>') +
+    (cn2d ? '<button type="button" class="btn" id="d2dColumnNotch"' + (cn2dApplied ? ' disabled' : '') + '>' + (cn2dApplied ? '🧱 العمود مفرّغ ✓' : '🧱 تفريغ العمود (' + (cn2d.w / 10) + '×' + (cn2d.d / 10) + ' سم)') + '</button>' : '') +
     '<button type="button" class="btn danger-o" id="d2dDel">حذف الوحدة</button></div></div>';
   host.innerHTML = h;
   host.querySelectorAll("input[data-k]").forEach(function(inp){
@@ -5034,6 +5143,15 @@ function d2dRenderProps(){
   });
   var es = $("d2dEditShape");
   if (es) es.addEventListener("click", function(){ d2dEditUnitShape(u); });
+  var cnb = $("d2dColumnNotch");
+  if (cnb) cnb.addEventListener("click", function(){
+    var cn3 = columnNotchFor(state.data, u.wall, u.offset, u.width, u.depth);
+    if (!cn3) return;
+    u.notch = cn3; u.notchAuto = true;
+    afterChange();
+    renderPlan2D();
+    setStatus("اتفرّغ العمود من الوحدة — خلع " + (cn3.w / 10) + "×" + (cn3.d / 10) + " سم", "ok");
+  });
 }
 // v55: custom footprint drawing — draw a unit's footprint on the grid (click points,
 // snapped to 5 cm), close it, click its edges to mark which are doors, set the height
@@ -5063,7 +5181,11 @@ function d2dUnitOutlineLocal(u){
   var pts;
   if (hasN){
     var nw = Math.min(n.w, W - 50), nd = Math.min(n.d, D - 50);
-    if (n.side === "left") pts = [[nw, 0], [W, 0], [W, D], [0, D], [0, nd], [nw, nd]];
+    // v56: notch.side is the unit's left/right as seen from the front; in
+    // outline coords x runs from the offset-start edge, which is the unit's
+    // left only on the back wall (on side walls it is the unit's right)
+    var atStart = (n.side === "left") === (u.wall === "back");
+    if (atStart) pts = [[nw, 0], [W, 0], [W, D], [0, D], [0, nd], [nw, nd]];
     else pts = [[0, 0], [W - nw, 0], [W - nw, nd], [W, nd], [W, D], [0, D]];
   } else {
     pts = [[0, 0], [W, 0], [W, D], [0, D]];
@@ -5334,8 +5456,11 @@ function exportSketch(){
     }
     var nt = getNotch(u);
     if (nt.w > 0 && nt.d > 0){
+      // v56: notch.side is viewer-left/right; on the left wall the offset-start
+      // end is the unit's right, so the sketch notch flips there to match 3D
+      var _atStart = (nt.side === "left") === (u.wall === "back");
       var nx = u.wall === "back" ? (nt.side === "left" ? x : x + w - nt.w) : u.wall === "left" ? x : x + w - nt.d;
-      var ny = u.wall === "back" ? y : nt.side === "left" ? y : y + h - nt.w;
+      var ny = u.wall === "back" ? y : u.wall === "left" ? (_atStart ? y : y + h - nt.w) : (_atStart ? y + h - nt.w : y);
       var nw = u.wall === "back" ? nt.w : nt.d, nh = u.wall === "back" ? nt.d : nt.w;
       out += '<rect x="' + (nx*scale).toFixed(1) + '" y="' + (ny*scale).toFixed(1) + '" width="' + (nw*scale).toFixed(1) + '" height="' + (nh*scale).toFixed(1) + '" fill="#fff" stroke="#c00" stroke-width="2" stroke-dasharray="4,3"/>' +
         '<text x="' + ((nx + nw/2)*scale).toFixed(1) + '" y="' + ((ny + nh/2)*scale).toFixed(1) + '" text-anchor="middle" font-size="9" fill="#c00">خلع ' + (nt.w/10) + 'x' + (nt.d/10) + '</text>';
@@ -5722,6 +5847,10 @@ var GL3D = (function(){
       if (o.id === u.id || o.wall !== u.wall || !vOverlap(u, o)) return;
       edges.push(o.offset, o.offset + o.width);
     });
+    (lastData.columns || []).forEach(function(c){
+      if (c.wall !== u.wall) return;
+      edges.push(c.offset, c.offset + c.width);
+    });
     edges.forEach(function(e){ if (Math.abs(v - e) <= 50) v = e; if (Math.abs(v + u.width - e) <= 50) v = e - u.width; });
     v = Math.max(0, Math.min(maxOff, v));
     var sibs = lastData.units.filter(function(o){ return o.id !== u.id && o.wall === u.wall && vOverlap(u, o); })
@@ -5731,10 +5860,12 @@ var GL3D = (function(){
         v = (v + u.width / 2 < o.offset + o.width / 2) ? o.offset - u.width : o.offset + o.width;
       }
     });
-    // built columns are full-height obstacles on the same wall
+    // built columns are full-height obstacles on the same wall — except a
+    // unit resting over one with a back-corner notch (v56: applied on drop)
     (lastData.columns || []).forEach(function(c){
       if (c.wall !== u.wall) return;
       if (v < c.offset + c.width && v + u.width > c.offset){
+        if (notchEligible(u) && columnNotchFor(lastData, u.wall, v, u.width, u.depth)) return;
         v = (v + u.width / 2 < c.offset + c.width / 2) ? c.offset - u.width : c.offset + c.width;
       }
     });
@@ -6963,7 +7094,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v55.9 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v56 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -7280,8 +7411,8 @@ function wire(){
   });
   $("btnAddColumn").addEventListener("click", function(){
     var w = $("colWall").value, off = Number($("colOffset").value || 0) * 10, wd = Number($("colWidth").value || 40) * 10, dp = Number($("colDepth").value || 20) * 10;
-    addColumn(w, off, wd, dp);
-    setStatus("اتضاف العمود على " + wallName(w), "ok");
+    var notched = addColumn(w, off, wd, dp);
+    setStatus("اتضاف العمود على " + wallName(w) + (notched ? " — و" + notched + " وحدة في ركنه خدت خلع العمود تلقائيًا" : ""), "ok");
   });
   $("opKind").addEventListener("change", function(){
     var isDoor = $("opKind").value === "door";
