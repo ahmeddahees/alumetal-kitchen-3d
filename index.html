@@ -490,7 +490,7 @@ main{padding-bottom:40px}
       <h2>سطح العمل والظهر والإضاءة</h2>
       <p class="small dim" style="margin-top:2px">حساب سطح العمل (المساحة والشريط والفتحات والفواصل) والظهر والإضاءة LED بيظهر في جدول التقطيع وعرض السعر. الفواصل بتتحسب لوح سطح 3 متر.</p>
       <div class="grid3" style="margin-top:10px">
-        <label class="flabel"><span>خامة الظهر (باكسبلاش)</span><select id="selBacksplashMat"><option value="ceramic">سيراميك</option><option value="glass">زجاج</option><option value="marble">رخام</option><option value="alumetal">ألوميتال</option></select></label>
+        <label class="flabel"><span>خامة الظهر (باكسبلاش)</span><select id="selBacksplashMat"><option value="ceramic">سيراميك</option><option value="glass">زجاج</option><option value="marble">رخام</option><option value="alumetal">ألوميتال</option><option value="wall">نفس الحوائط (لون/ملمس)</option></select></label>
         <label class="flabel"><span>ارتفاع الظهر (سم) — 30 إلى 120</span><input type="number" id="inpBacksplashH" value="60" min="30" max="120" step="5"></label>
         <label class="flabel"><span>LED تحت السوكل</span><select id="selToeKickLed"><option value="no">لا</option><option value="yes">نعم</option></select></label>
       </div>
@@ -2951,7 +2951,7 @@ function removeOpening(id){
   afterChange();
 }
 
-var BACKSPLASH_MATS = [{id:"ceramic",name:"سيراميك",hex:"#8d99a3"},{id:"glass",name:"زجاج",hex:"#bcd6dd"},{id:"marble",name:"رخام",hex:"#e8e2d8"},{id:"alumetal",name:"ألوميتال",hex:"#c7cdd6"}];
+var BACKSPLASH_MATS = [{id:"ceramic",name:"سيراميك",hex:"#8d99a3"},{id:"glass",name:"زجاج",hex:"#bcd6dd"},{id:"marble",name:"رخام",hex:"#e8e2d8"},{id:"alumetal",name:"ألوميتال",hex:"#c7cdd6"},{id:"wall",name:"نفس الحوائط",hex:"#cfc6b4"}];
 function backsplashHex(mat){ for (var i=0;i<BACKSPLASH_MATS.length;i++) if (BACKSPLASH_MATS[i].id===mat) return BACKSPLASH_MATS[i].hex; return "#8d99a3"; }
 
 // ---------------- handle & leg styles ----------------
@@ -6583,8 +6583,22 @@ var GL3D = (function(){
     var _maxBH = 0; (data.units || []).forEach(function(u){ if (unitKind(u) === "base") _maxBH = Math.max(_maxBH, u.height); });
     if (_maxBH <= 0) _maxBH = 860;
     var _wt = (_maxBH + 28) * S;
-    var splash = new THREE.Mesh(new THREE.PlaneGeometry(RW, _bh),
-      new THREE.MeshStandardMaterial({ color: backsplashHex(data.backsplashMat), roughness: 0.75, metalness: 0.05 })); // v32: matte stone/ceramic like the reference photo
+    var splashMat;
+    if (data.backsplashMat === "wall"){
+      // v55.9: the backsplash area takes the wall itself — same colour, and the same
+      // uploaded texture aligned tile-for-tile with the back wall behind it (repeat
+      // RW x _bh, offset up by the worktop height) so the pattern runs through
+      // seamlessly instead of stopping at the worktop.
+      splashMat = new THREE.MeshStandardMaterial({ color: shadeHex(wallHex, 0.93), roughness: 0.95 });
+      if (wt){
+        var wtSplash = wt.clone(); wtSplash.needsUpdate = true;
+        wtSplash.repeat.set(RW, _bh); wtSplash.offset.set(0, _wt);
+        splashMat.map = wtSplash; splashMat.color.set("#ffffff");
+      }
+    } else {
+      splashMat = new THREE.MeshStandardMaterial({ color: backsplashHex(data.backsplashMat), roughness: 0.75, metalness: 0.05 }); // v32: matte stone/ceramic like the reference photo
+    }
+    var splash = new THREE.Mesh(new THREE.PlaneGeometry(RW, _bh), splashMat);
     splash.position.set(RW / 2, _wt + _bh / 2, 0.004);
     room.add(splash);
     // contact shadows (v34 junction line, v35 floor line): ONE continuous thin soft line per
@@ -6949,7 +6963,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v55.8 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v55.9 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
