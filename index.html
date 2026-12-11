@@ -4641,17 +4641,18 @@ function renderPlan2D(){
     var sel = d2dSelId === u.id;
     var fill = kind === "base" ? "#f4e8d8" : kind === "wall" ? "#dfe8f0" : kind === "top" ? "#e8e0f0" : "#e0f0e0";
     s += '<g class="d2d-unit' + (sel ? ' sel' : '') + '" data-id="' + u.id + '">';
-    if (u.footprint && u.footprint.length >= 3){
-      // v55: draw the actual footprint polygon (not just the bounding box)
-      var fp = u.footprint.map(function(p){
+    var _ol = unitTopOutline(u);
+    if (_ol){
+      // v55/v60.3: draw the actual plan shape (footprint / notch / diagonal)
+      var fp = _ol.pts.map(function(p){
         var q = d2dFootprintPoint(u, p);
         return (ox + q.x * sc).toFixed(1) + "," + (oy + q.y * sc).toFixed(1);
       }).join(" ");
       s += '<polygon points="' + fp + '" fill="' + fill + '" stroke="#8a6844" stroke-width="2"/>';
       // door edges in bold
-      (u.doorEdges || []).forEach(function(ei){
-        var a = d2dFootprintPoint(u, u.footprint[ei]);
-        var b = d2dFootprintPoint(u, u.footprint[(ei + 1) % u.footprint.length]);
+      _ol.doorEdges.forEach(function(ei){
+        var a = d2dFootprintPoint(u, _ol.pts[ei]);
+        var b = d2dFootprintPoint(u, _ol.pts[(ei + 1) % _ol.pts.length]);
         s += '<line x1="' + (ox + a.x * sc).toFixed(1) + '" y1="' + (oy + a.y * sc).toFixed(1) + '" x2="' + (ox + b.x * sc).toFixed(1) + '" y2="' + (oy + b.y * sc).toFixed(1) + '" stroke="#e85d26" stroke-width="4"/>';
       });
     } else {
@@ -4922,11 +4923,12 @@ function d2dExportClean(){
   s += '<text x="' + (ox + PW / 2) + '" y="' + (oy + PH + 78) + '" text-anchor="middle" font-size="12" font-weight="bold">الحيطة الأمامية — ' + (RW / 10) + ' سم</text>';
   d.units.forEach(function(u){
     var r = d2dRectMm(u);
-    if (u.footprint && u.footprint.length >= 3){
-      var fp = u.footprint.map(function(p){ var q = d2dFootprintPoint(u, p); return (ox + q.x * sc).toFixed(1) + "," + (oy + q.y * sc).toFixed(1); }).join(" ");
+    var _ol2 = unitTopOutline(u);
+    if (_ol2){
+      var fp = _ol2.pts.map(function(p){ var q = d2dFootprintPoint(u, p); return (ox + q.x * sc).toFixed(1) + "," + (oy + q.y * sc).toFixed(1); }).join(" ");
       s += '<polygon points="' + fp + '" fill="none" stroke="#000" stroke-width="1.5"/>';
-      (u.doorEdges || []).forEach(function(ei){
-        var a = d2dFootprintPoint(u, u.footprint[ei]), b = d2dFootprintPoint(u, u.footprint[(ei + 1) % u.footprint.length]);
+      _ol2.doorEdges.forEach(function(ei){
+        var a = d2dFootprintPoint(u, _ol2.pts[ei]), b = d2dFootprintPoint(u, _ol2.pts[(ei + 1) % _ol2.pts.length]);
         s += '<line x1="' + (ox + a.x * sc).toFixed(1) + '" y1="' + (oy + a.y * sc).toFixed(1) + '" x2="' + (ox + b.x * sc).toFixed(1) + '" y2="' + (oy + b.y * sc).toFixed(1) + '" stroke="#000" stroke-width="3"/>';
       });
     } else {
@@ -5438,6 +5440,19 @@ function d2dRenderProps(){
 // v55.8: a diagonal corner unit starts as its real pentagon (cut side follows
 // the 3D rule — cut at the right end when the unit sits at the wall's right
 // end, else at the left), with the diagonal edge marked as its door.
+// v60.3: top-view outline for any unit whose plan shape is not a plain
+// rectangle — drawn footprint, column notch, or diagonal corner. Returns
+// {pts (local mm), doorEdges[]} or null for a plain rectangle.
+function unitTopOutline(u){
+  if (u.footprint && u.footprint.length >= 3)
+    return { pts: u.footprint, doorEdges: u.doorEdges || [] };
+  var n = getNotch(u);
+  if (unitDiagonal(u) || (n.w > 0 && n.d > 0)){
+    var o = d2dUnitOutlineLocal(u);
+    return { pts: o.pts, doorEdges: Object.keys(o.doorEdges).map(function(k){ return +k; }) };
+  }
+  return null;
+}
 function d2dUnitOutlineLocal(u){
   var W = u.width, D = u.depth;
   if (unitDiagonal(u)){
@@ -5699,9 +5714,10 @@ function exportSketch(){
     else if (u.wall === "front"){ x = RW - u.offset - u.width; y = RD - u.depth; w = u.width; h = u.depth; }
     else { x = RW - u.depth; y = RD - u.offset - u.width; w = u.depth; h = u.width; }
     var out = '';
-    if (u.footprint && u.footprint.length >= 3){
-      // v55: draw the actual footprint polygon in the top view
-      var fp = u.footprint.map(function(p){
+    var _ol3 = unitTopOutline(u);
+    if (_ol3){
+      // v55/v60.3: draw the actual plan shape in the top view
+      var fp = _ol3.pts.map(function(p){
         var q = d2dFootprintPoint(u, p);
         return (q.x*scale).toFixed(1) + ',' + (q.y*scale).toFixed(1);
       }).join(' ');
@@ -7459,7 +7475,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v60.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v60.3 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
