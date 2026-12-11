@@ -579,14 +579,22 @@ main{padding-bottom:40px}
 
   <!-- ======================= CUT TAB ======================= -->
   <section id="tab-cut" aria-label="جدول التقطيع" class="hidden">
+    <div class="card" id="barSizesCard">
+      <h2>مقاسات العيدان</h2>
+      <p class="small dim" style="margin-top:2px">طول العود ومقاس القطاع بيختلفوا من ورشة لورشة — ظبطهم هنا وكل التقطيع والتوزيع والإجمالي هيتحسبوا عليهم. بتتحفظ على هذا الجهاز.</p>
+      <div class="grid2" style="margin-top:10px">
+        <label class="flabel"><span>طول عود العظم والضلف والأرفف والأدراج</span><select id="dedBarPreset"><option value="600">6 متر (600 سم)</option><option value="650">6.5 متر (650 سم)</option><option value="700">7 متر (700 سم)</option><option value="custom">مخصص</option></select></label>
+        <label class="flabel"><span>طول العود الكامل (سم)</span><input type="number" id="dedBarLen" min="100" step="10"></label>
+        <label class="flabel"><span>طول عود المقابض</span><select id="dedHandlePreset"><option value="300">3 متر (300 سم)</option><option value="350">3.5 متر (350 سم)</option><option value="custom">مخصص</option></select></label>
+        <label class="flabel"><span>طول عود المقابض (سم)</span><input type="number" id="dedHandleBar" min="100" step="10"></label>
+        <label class="flabel"><span>مقاس القطاع</span><select id="dedProfile"><option value="2.5">2.5×2.5 — خصم 5 سم</option><option value="3">3×3 — خصم 6 سم</option><option value="4">4×4 — خصم 8 سم</option><option value="custom">مخصص (من سمك الوصلة)</option></select></label>
+        <label class="flabel"><span>سمك الوصلة (سم)</span><input type="number" id="dedConnector" min="0" step="0.1"></label>
+      </div>
+    </div>
     <div class="card" id="dedSetCard">
       <h2>إعدادات التخصيم</h2>
       <p class="small dim" style="margin-top:2px">قواعد قص وحساب المطبخ — بتتطبق على كل الوحدات، وبتتحفظ على هذا الجهاز. كل الأرقام بالسنتيمتر.</p>
       <div class="grid2" style="margin-top:10px">
-        <label class="flabel"><span>طول العود الكامل (سم)</span><input type="number" id="dedBarLen" min="100" step="10"></label>
-        <label class="flabel"><span>طول عود المقابض (سم)</span><input type="number" id="dedHandleBar" min="100" step="10"></label>
-        <label class="flabel"><span>مقاس القطاع</span><select id="dedProfile"><option value="2.5">2.5×2.5 — خصم 5 سم</option><option value="3">3×3 — خصم 6 سم</option><option value="4">4×4 — خصم 8 سم</option><option value="custom">مخصص (من سمك الوصلة)</option></select></label>
-        <label class="flabel"><span>سمك الوصلة (سم)</span><input type="number" id="dedConnector" min="0" step="0.1"></label>
         <label class="flabel"><span>خصم إضافي على الوصلة (سم)</span><input type="number" id="dedExtraConn" min="0" step="0.1"></label>
         <label class="flabel"><span>خصم إضافي في عرض الدرج (سم)</span><input type="number" id="dedExtraDW" min="0" step="0.1"></label>
         <label class="flabel"><span>خصم إضافي في عمق الدرج (سم)</span><input type="number" id="dedExtraDD" min="0" step="0.1"></label>
@@ -2000,7 +2008,7 @@ function cornerAngle(u){ var c = u.corner || {}; return (c.angle != null ? c.ang
 function cornerDiagCm(u){ var ax = (u.width - cornerB(u)) / 10, az = (u.depth - cornerD(u)) / 10; var th = cornerAngle(u) * Math.PI / 180; return Math.sqrt(Math.max(0, ax * ax + az * az - 2 * ax * az * Math.cos(th))); }
 var BAR_LENGTH_MM = 6000;
 // v48.2.1: deduction settings from the workshop program (PDF "تخصيمات المطابخ") — all values in cm
-var DED_DEFAULTS = { barLen:600, handleBarLen:300, connector:2.5, extraConnector:0, extraDrawerW:0, extraDrawerD:0, extraWaste:0, useLeftovers:true, minLeftover:50, sheetW:280, sheetH:130, sheetWaste:0.3, infillGap:0.2, doorFaces:1, rotate:true, frameType:"normal" };
+var DED_DEFAULTS = { barLen:600, handleBarLen:300, connector:2.5, extraConnector:0, extraDrawerW:0, extraDrawerD:0, extraWaste:0, useLeftovers:true, minLeftover:50, sheetW:280, sheetH:130, sheetWaste:0.3, infillGap:0.2, doorFaces:1, rotate:true, frameType:"normal", profileSize:null };
 var LS_DEDSET = "alu3d.github.dedset.v1";
 var LS_LEFT = "alu3d.github.leftovers.v1";
 function dedSet(){ return state.dedSet || DED_DEFAULTS; }
@@ -2189,8 +2197,9 @@ function cutUnitPolygon(u, data, ded, poly){
   addCut(frame, "ارتفاع — عظم" + singleSuffix, H - conn2, merged.length);
   var nDiv = unitDividers(u);
   if (nDiv > 0){
+    // PDF: divider height = H - connector both ends; divider depth = FULL depth
     addCut(frame, "ارتفاع — فاصل (شطف 45°)", H - conn2, 2 * nDiv);
-    addCut(frame, "عمق — فاصل (شطف 45°)", D - conn2, 2 * nDiv);
+    addCut(frame, "عمق — فاصل (شطف 45°)", D, 2 * nDiv);
   }
   // doors: cut exactly at the edge length (Ahmed's rule, no clearance)
   var doorEdges = edges.filter(function(e){ return e.door; });
@@ -2210,9 +2219,10 @@ function cutUnitPolygon(u, data, ded, poly){
   });
   if (u.shelves > 0 && !unitCarousel(u)){
     merged.forEach(function(e){
-      if (e.vert) addCut(shelves, "عمق — رف (شطف 45°)", e.len - conn2, u.shelves);
-      else if (e.horiz) addCut(shelves, "عرض — رف (شطف 45°)", e.len - conn2, u.shelves);
-      else addCut(shelves, "ضلع مائل — رف (شطف 45°)", e.len - conn2, u.shelves);
+      // PDF: shelf pieces are cut at the full edge length, no deduction
+      if (e.vert) addCut(shelves, "عمق — رف (شطف 45°)", e.len, u.shelves);
+      else if (e.horiz) addCut(shelves, "عرض — رف (شطف 45°)", e.len, u.shelves);
+      else addCut(shelves, "ضلع مائل — رف (شطف 45°)", e.len, u.shelves);
     });
   }
   if (u.drawers > 0){
@@ -2280,8 +2290,9 @@ function cutUnit(u, data, ded){
   }
   var nDiv = unitDividers(u);
   if (nDiv > 0){
+    // PDF: divider height = H - connector both ends; divider depth = FULL depth
     addCut(frame, "ارتفاع — فاصل (شطف 45°)", H - conn2, 2 * nDiv);
-    addCut(frame, "عمق — فاصل (شطف 45°)", D - conn2, 2 * nDiv);
+    addCut(frame, "عمق — فاصل (شطف 45°)", D, 2 * nDiv);
   }
   var doorCount = u.doors;
   var rows = (kind === "tall" && doorCount > 1) ? 2 : 1;
@@ -2314,8 +2325,9 @@ function cutUnit(u, data, ded){
     }
   }
   if (u.shelves > 0 && !unitCarousel(u)){
-    addCut(shelves, "عرض — رف (شطف 45°)", W - conn2, u.shelves * 2);
-    addCut(shelves, "عمق — رف (شطف 45°)", D - conn2, u.shelves * 2);
+    // PDF: shelf width and depth are cut FULL, no connector deduction
+    addCut(shelves, "عرض — رف (شطف 45°)", W, u.shelves * 2);
+    addCut(shelves, "عمق — رف (شطف 45°)", D, u.shelves * 2);
   }
   if (u.drawers > 0){
     addCut(drawers, "عرض — درج", W - dwDed, u.drawers * 2);
@@ -2424,7 +2436,7 @@ function packSheets(pieces, sheetW, sheetH, ded){
 }
 function cutProject(data){
   var ded = dedSet();
-  var perUnit = data.units.map(function(u){ return cutUnit(u, data, ded); });
+  var perUnit = data.units.filter(function(u){ return u.width > 0 && u.height > 0; }).map(function(u){ return cutUnit(u, data, ded); });
   var sectors = { frame:[], frameDepth:[], doors:[], shelves:[], drawers:[], handles:[] };
   var infill = [], glass = [];
   var hinges=0, handles=0, handleScrews=0, runners=0, legs=0, golaMm=0, baseUnits=0, shelfSupports=0, sinks=0, dishRacks=0, carousels=0, baseLinearMm=0;
@@ -2578,8 +2590,8 @@ function cutListCsv(data){
   rows.push(["أعواد الضلف", "", "", cut.doorBars]);
   rows.push(["أعواد الأرفف", "", "", cut.shelfBars]);
   rows.push(["أعواد الأدراج", "", "", cut.drawerBars]);
-  rows.push(["إجمالي أعواد 600 سم", "", "", cut.grandBars]);
-  rows.push(["إجمالي أعواد 300 سم (مقابض)", "", "", cut.handleBars]);
+  rows.push(["إجمالي أعواد " + ded.barLen + " سم", "", "", cut.grandBars]);
+  rows.push(["إجمالي أعواد " + ded.handleBarLen + " سم (مقابض)", "", "", cut.handleBars]);
   rows.push(["إجمالي الباقي الصالح (سم)", "", "", Math.round(cut.usableLeft * 10) / 10]);
   rows.push(["إجمالي هالك القص (سم)", "", "", Math.round(cut.totalWaste * 10) / 10]);
   if (cut.savedBars > 0) rows.push(["وفّرت من الأعواد (بالبواقي المخزنة)", "", "", cut.savedBars]);
@@ -4000,6 +4012,12 @@ function syncDedSetInputs(){
   var ul = $("dedUseLeft"); if (ul) ul.checked = !!ded.useLeftovers;
   var rt = $("dedRotate"); if (rt) rt.checked = !!ded.rotate;
   var ft = $("dedFrameType"); if (ft) ft.value = ded.frameType || "normal";
+  var bp = $("dedBarPreset");
+  if (bp && document.activeElement !== bp)
+    bp.value = (ded.barLen === 600 || ded.barLen === 650 || ded.barLen === 700) ? String(ded.barLen) : "custom";
+  var hp = $("dedHandlePreset");
+  if (hp && document.activeElement !== hp)
+    hp.value = (ded.handleBarLen === 300 || ded.handleBarLen === 350) ? String(ded.handleBarLen) : "custom";
   var pf = $("dedProfile");
   if (pf && document.activeElement !== pf){
     var pv = ded.profileSize != null ? String(ded.profileSize) :
@@ -4018,8 +4036,8 @@ function renderCut(){
     ["أعواد الضلف", String(cut.doorBars)],
     ["أعواد الأرفف", String(cut.shelfBars)],
     ["أعواد الأدراج", String(cut.drawerBars)],
-    ["أعواد ٣٠٠ سم (مقابض)", String(cut.handleBars)],
-    ["إجمالي أعواد ٦٠٠ سم", String(cut.grandBars)],
+    ["أعواد " + ded.handleBarLen + " سم (مقابض)", String(cut.handleBars)],
+    ["إجمالي أعواد " + ded.barLen + " سم", String(cut.grandBars)],
     ["الباقي الصالح", (Math.round(cut.usableLeft * 10) / 10) + " سم"],
     ["هالك القص", (Math.round(cut.totalWaste * 10) / 10) + " سم"],
     ["ألواح الحشو المطلوبة", String(cut.sheetsNeeded)],
@@ -7508,7 +7526,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v60.5 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v60.6 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -8020,6 +8038,15 @@ function wire(){
   var _ft = $("dedFrameType"); if (_ft) _ft.addEventListener("change", function(){ state.dedSet.frameType = _ft.value; saveDedSet(); afterChange(); });
   // v60.5 (Ahmed): profile size drives the connector deduction —
   // 2.5x2.5 deducts 5 cm total, 3x3 deducts 6, 4x4 deducts 8 (PDF rule)
+  [["dedBarPreset","barLen","طول العود"],["dedHandlePreset","handleBarLen","طول عود المقابض"]].forEach(function(pair){
+    var el = $(pair[0]); if (!el) return;
+    el.addEventListener("change", function(){
+      if (el.value === "custom") return;
+      state.dedSet[pair[1]] = parseFloat(el.value);
+      saveDedSet(); afterChange();
+      setStatus(pair[2] + " بقى " + el.value + " سم — التقطيع اتحسب عليه", "ok");
+    });
+  });
   var _pf = $("dedProfile");
   if (_pf) _pf.addEventListener("change", function(){
     state.dedSet.profileSize = _pf.value;
