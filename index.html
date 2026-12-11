@@ -60,6 +60,13 @@ nav.tabs button[aria-pressed="true"]{background:var(--ink);color:var(--ink-text)
 body.client-mode #clientBanner{display:flex}
 body.client-mode .bar,body.client-mode .names,body.client-mode #vtools,body.client-mode #floatPanel,body.client-mode #btnClient{display:none !important}
 body.client-mode #tab-design .card,body.client-mode #tab-design > p.tiny.dim{display:none !important}
+/* v55: 2D designer — interactive top view */
+#plan2d svg{max-width:100%;height:auto;background:#fff;border:2px solid #333;touch-action:none}
+#plan2d .d2d-unit{cursor:grab}
+#plan2d .d2d-unit.sel{stroke:#e85d26;stroke-width:3}
+#plan2d .d2d-resize{cursor:ew-resize;fill:#e85d26}
+#plan2d .d2d-wall{cursor:pointer}
+#plan2d .d2d-wall:hover{fill:#ffe9d6}
 
 /* generic controls */
 .btn{min-height:42px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:6px 14px;font-size:14px}
@@ -599,8 +606,9 @@ main{padding-bottom:40px}
     <div class="card" style="margin-top:12px">
       <h2>مخطط 2D وواجهات بالأبعاد</h2>
       <p class="small dim" style="margin-top:2px">المخطط والواجهات بيتولدوا تلقائيًا من تصميمك الـ 3D — أي تعديل في الوحدات أو الأجهزة أو الغرفة بيتعكس هنا فورًا. كل المقاسات بالسنتيمتر.</p>
-      <div class="btnrow" style="margin-top:10px"><button type="button" class="btn blue" id="btnPlanPdf">تصدير المخطط PDF للصنايعي</button></div>
+      <div class="btnrow" style="margin-top:10px"><button type="button" class="btn blue" id="btnPlanPdf">تصدير المخطط PDF للصنايعي</button><button type="button" class="btn" id="btnPlan2d">✏️ تصميم 2D — ضيف وحرّك من المخطط</button></div>
       <div id="planBody" style="margin-top:12px"></div>
+      <div id="plan2d" class="hidden" style="margin-top:12px"></div>
     </div>
   </section>
 
@@ -4127,6 +4135,432 @@ function renderPlan(){
     (wallHasItems("left") ? elevation("left", "واجهة الحيطة الشمال") : "") +
     (wallHasItems("right") ? elevation("right", "واجهة الحيطة اليمين") : "") + unitSheet();
 }
+// ---------------- v55: interactive 2D designer ----------------
+// A top-view editor in the plan tab: click a wall to add a unit, drag a unit along
+// its wall to move it, drag its trailing edge to resize it, click a unit to edit its
+// size / doors / drawers / dividers. Everything edits the same state.data, so the
+// 3D view updates live through afterChange().
+var d2dOn = false, d2dSelId = null, d2dDrag = null, d2dAdd = null;
+function d2dToggle(){
+  d2dOn = !d2dOn;
+  var pb = $("planBody"), pd = $("plan2d"), btn = $("btnPlan2d");
+  if (pb) pb.classList.toggle("hidden", d2dOn);
+  if (pd) pd.classList.toggle("hidden", !d2dOn);
+  if (btn) btn.textContent = d2dOn ? "📄 مخطط للطباعة" : "✏️ تصميم 2D — ضيف وحرّك من المخطط";
+  if (d2dOn) renderPlan2D();
+}
+function d2dRectMm(u){
+  var RW = state.data.room.width, RD = state.data.room.depth;
+  if (u.wall === "back") return { x: u.offset, y: 0, w: u.width, h: u.depth };
+  if (u.wall === "left") return { x: 0, y: u.offset, w: u.depth, h: u.width };
+  return { x: RW - u.depth, y: RD - u.offset - u.width, w: u.depth, h: u.width };
+}
+// v55: a footprint point (mm, relative to the unit's bounding-box origin) -> room mm
+function d2dFootprintPoint(u, p){
+  var RW = state.data.room.width, RD = state.data.room.depth;
+  if (u.wall === "back") return { x: u.offset + p[0], y: p[1] };
+  if (u.wall === "left") return { x: p[1], y: u.offset + p[0] };
+  return { x: RW - u.depth + p[1], y: RD - u.offset - p[0] };
+}
+function d2dAxis(wall, x, y){
+  if (wall === "back") return x;
+  if (wall === "left") return y;
+  return state.data.room.depth - y;
+}
+function d2dSvgToRoom(evt){
+  var svg = $("d2dSvg"); if (!svg) return null;
+  var pt = svg.createSVGPoint();
+  pt.x = evt.clientX; pt.y = evt.clientY;
+  var m = svg.getScreenCTM(); if (!m) return null;
+  var p = pt.matrixTransform(m.inverse());
+  var sc = d2dScale(), ox = 70, oy = 70;
+  return { x: (p.x - ox) / sc, y: (p.y - oy) / sc };
+}
+function d2dScale(){
+  var d = state.data;
+  return 640 / Math.max(d.room.width, d.room.depth);
+}
+function d2dNearestWall(x, y){
+  var RW = state.data.room.width, RD = state.data.room.depth;
+  var db = y, dl = x, dr = RW - x;
+  if (db <= dl && db <= dr) return "back";
+  if (dl <= dr) return "left";
+  return "right";
+}
+function renderPlan2D(){
+  var host = $("plan2d"); if (!host) return;
+  if (d2dDraw){ d2dRenderDraw(); return; }
+  var d = state.data, RW = d.room.width, RD = d.room.depth;
+  var sc = d2dScale(), ox = 70, oy = 70, PW = Math.round(RW * sc), PH = Math.round(RD * sc);
+  var W = PW + 150, H = PH + 150;
+  var s = '<svg id="d2dSvg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">';
+  s += '<rect x="' + ox + '" y="' + oy + '" width="' + PW + '" height="' + PH + '" fill="#faf7f1" stroke="#333" stroke-width="2"/>';
+  // grid every 50 cm
+  for (var gx = 50; gx < RW / 10; gx += 50){
+    s += '<line x1="' + (ox + gx * 10 * sc).toFixed(1) + '" y1="' + oy + '" x2="' + (ox + gx * 10 * sc).toFixed(1) + '" y2="' + (oy + PH) + '" stroke="#e5ddd0" stroke-width="1"/>';
+  }
+  for (var gy = 50; gy < RD / 10; gy += 50){
+    s += '<line x1="' + ox + '" y1="' + (oy + gy * 10 * sc).toFixed(1) + '" x2="' + (ox + PW) + '" y2="' + (oy + gy * 10 * sc).toFixed(1) + '" stroke="#e5ddd0" stroke-width="1"/>';
+  }
+  // wall labels
+  s += '<text x="' + (ox + PW / 2) + '" y="' + (oy - 12) + '" text-anchor="middle" font-size="12" font-weight="bold">حيطة الظهر — ' + (RW / 10) + ' سم</text>';
+  s += '<text x="' + (ox - 12) + '" y="' + (oy + PH / 2) + '" text-anchor="middle" font-size="12" font-weight="bold" transform="rotate(-90 ' + (ox - 12) + ' ' + (oy + PH / 2) + ')">الحيطة الشمال — ' + (RD / 10) + ' سم</text>';
+  s += '<text x="' + (ox + PW + 12) + '" y="' + (oy + PH / 2) + '" text-anchor="middle" font-size="12" font-weight="bold" transform="rotate(90 ' + (ox + PW + 12) + ' ' + (oy + PH / 2) + ')">الحيطة اليمين — ' + (RD / 10) + ' سم</text>';
+  // units
+  d.units.forEach(function(u){
+    var r = d2dRectMm(u);
+    var sel = d2dSelId === u.id;
+    var kind = unitKind(u);
+    var fill = kind === "base" ? "#f4e8d8" : kind === "wall" ? "#dfe8f0" : kind === "top" ? "#e8e0f0" : "#e0f0e0";
+    s += '<g class="d2d-unit' + (sel ? ' sel' : '') + '" data-id="' + u.id + '">';
+    if (u.footprint && u.footprint.length >= 3){
+      // v55: draw the actual footprint polygon (not just the bounding box)
+      var fp = u.footprint.map(function(p){
+        var q = d2dFootprintPoint(u, p);
+        return (ox + q.x * sc).toFixed(1) + "," + (oy + q.y * sc).toFixed(1);
+      }).join(" ");
+      s += '<polygon points="' + fp + '" fill="' + fill + '" stroke="#8a6844" stroke-width="2"/>';
+      // door edges in bold
+      (u.doorEdges || []).forEach(function(ei){
+        var a = d2dFootprintPoint(u, u.footprint[ei]);
+        var b = d2dFootprintPoint(u, u.footprint[(ei + 1) % u.footprint.length]);
+        s += '<line x1="' + (ox + a.x * sc).toFixed(1) + '" y1="' + (oy + a.y * sc).toFixed(1) + '" x2="' + (ox + b.x * sc).toFixed(1) + '" y2="' + (oy + b.y * sc).toFixed(1) + '" stroke="#e85d26" stroke-width="4"/>';
+      });
+    } else {
+      s += '<rect x="' + (ox + r.x * sc).toFixed(1) + '" y="' + (oy + r.y * sc).toFixed(1) + '" width="' + (r.w * sc).toFixed(1) + '" height="' + (r.h * sc).toFixed(1) + '" fill="' + fill + '" stroke="#8a6844" stroke-width="2"/>';
+    }
+    // divider lines (v55)
+    if (!unitDiagonal(u) && !u.corner2d){
+      var nd = unitDividers(u);
+      for (var di = 0; di < nd; di++){
+        if (u.wall === "back"){
+          var lx = r.x + r.w * (di + 1) / (nd + 1);
+          s += '<line x1="' + (ox + lx * sc).toFixed(1) + '" y1="' + (oy + r.y * sc).toFixed(1) + '" x2="' + (ox + lx * sc).toFixed(1) + '" y2="' + (oy + (r.y + r.h) * sc).toFixed(1) + '" stroke="#8a6844" stroke-width="1" stroke-dasharray="3,2"/>';
+        } else {
+          var ly = r.y + r.h * (di + 1) / (nd + 1);
+          s += '<line x1="' + (ox + r.x * sc).toFixed(1) + '" y1="' + (oy + ly * sc).toFixed(1) + '" x2="' + (ox + (r.x + r.w) * sc).toFixed(1) + '" y2="' + (oy + ly * sc).toFixed(1) + '" stroke="#8a6844" stroke-width="1" stroke-dasharray="3,2"/>';
+        }
+      }
+    }
+    s += '<text x="' + (ox + (r.x + r.w / 2) * sc).toFixed(1) + '" y="' + (oy + (r.y + r.h / 2) * sc - 2).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="bold" pointer-events="none">' + esc(unitLabel(u)) + '</text>';
+    s += '<text x="' + (ox + (r.x + r.w / 2) * sc).toFixed(1) + '" y="' + (oy + (r.y + r.h / 2) * sc + 13).toFixed(1) + '" text-anchor="middle" font-size="10" pointer-events="none">' + (u.width / 10) + '×' + (u.height / 10) + ' سم</text>';
+    // resize handle on the trailing edge (the end in the offset direction)
+    var hx, hy;
+    if (u.wall === "back"){ hx = ox + (r.x + r.w) * sc; hy = oy + (r.y + r.h / 2) * sc; }
+    else if (u.wall === "left"){ hx = ox + (r.x + r.w / 2) * sc; hy = oy + (r.y + r.h) * sc; }
+    else { hx = ox + (r.x + r.w / 2) * sc; hy = oy + r.y * sc; }
+    s += '<rect class="d2d-resize" data-id="' + u.id + '" x="' + (hx - 6).toFixed(1) + '" y="' + (hy - 6).toFixed(1) + '" width="12" height="12" rx="2"/>';
+    s += '</g>';
+  });
+  s += '<text x="' + (ox + PW / 2) + '" y="' + (oy + PH + 26) + '" text-anchor="middle" font-size="12">دوس على حيطة فاضية عشان تضيف وحدة — اسحب الوحدة على حيطة عشان تحرّكها — اسحب المربع البرتقالي عشان تكبّرها أو تصغّرها — دوس على وحدة عشان تعدّل مقاساتها وفواصلها</text>';
+  s += '</svg>';
+  var kinds = [["base","سفلية"],["wall","علوية"],["top","دور علوي"],["tall","طويلة"]];
+  var html = '<h3 class="dim">تصميم 2D — مسقط أفقي تفاعلي</h3>' +
+    '<p class="small dim" style="margin-top:2px">كل تعديل هنا بيظهر في الـ 3D فورًا — نفس بيانات المشروع. المقاسات بالسنتيمتر.</p>' +
+    '<div class="btnrow" style="margin-top:8px">' +
+    '<button type="button" class="btn" id="d2dDrawBtn">🎨 ارسم وحدة مخصصة</button>' +
+    '</div>' + s +
+    '<div id="d2dAdd" style="margin-top:10px"></div>' +
+    '<div id="d2dProps" style="margin-top:10px"></div>';
+  host.innerHTML = html;
+  var svg = $("d2dSvg");
+  if (svg){
+    svg.addEventListener("pointerdown", d2dPointerDown);
+    svg.addEventListener("pointermove", d2dPointerMove);
+    svg.addEventListener("pointerup", d2dPointerUp);
+    svg.addEventListener("pointercancel", d2dPointerUp);
+  }
+  var db = $("d2dDrawBtn");
+  if (db) db.addEventListener("click", d2dStartDraw);
+  d2dRenderProps();
+}
+function d2dRenderDraw(){
+  var host = $("plan2d"); if (!host || !d2dDraw) return;
+  var d = state.data, RW = d.room.width, RD = d.room.depth;
+  var sc = d2dScale(), ox = 70, oy = 70, PW = Math.round(RW * sc), PH = Math.round(RD * sc);
+  var W = PW + 150, H = PH + 150;
+  var s = '<svg id="d2dSvg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">';
+  s += '<rect x="' + ox + '" y="' + oy + '" width="' + PW + '" height="' + PH + '" fill="#fff" stroke="#333" stroke-width="2"/>';
+  for (var gx = 50; gx < RW / 10; gx += 50){
+    s += '<line x1="' + (ox + gx * 10 * sc).toFixed(1) + '" y1="' + oy + '" x2="' + (ox + gx * 10 * sc).toFixed(1) + '" y2="' + (oy + PH) + '" stroke="#e5ddd0" stroke-width="1"/>';
+  }
+  for (var gy = 50; gy < RD / 10; gy += 50){
+    s += '<line x1="' + ox + '" y1="' + (oy + gy * 10 * sc).toFixed(1) + '" x2="' + (ox + PW) + '" y2="' + (oy + gy * 10 * sc).toFixed(1) + '" stroke="#e5ddd0" stroke-width="1"/>';
+  }
+  var pts = d2dDraw.pts;
+  // edges (clickable when closed, to mark doors)
+  for (var i = 0; i < pts.length; i++){
+    var a = pts[i], b = pts[(i + 1) % pts.length];
+    if (!d2dDraw.done && i === pts.length - 1) break;
+    var isDoor = !!d2dDraw.doorEdges[i];
+    s += '<line class="d2d-edge" data-e="' + i + '" x1="' + (ox + a[0] * sc).toFixed(1) + '" y1="' + (oy + a[1] * sc).toFixed(1) + '" x2="' + (ox + b[0] * sc).toFixed(1) + '" y2="' + (oy + b[1] * sc).toFixed(1) + '" stroke="' + (isDoor ? '#e85d26' : '#333') + '" stroke-width="' + (isDoor ? 6 : 2) + '" style="cursor:pointer"/>';
+  }
+  pts.forEach(function(p, idx){
+    s += '<circle cx="' + (ox + p[0] * sc).toFixed(1) + '" cy="' + (oy + p[1] * sc).toFixed(1) + '" r="5" fill="#e85d26" stroke="#fff" stroke-width="1.5"/>';
+    s += '<text x="' + (ox + p[0] * sc + 8).toFixed(1) + '" y="' + (oy + p[1] * sc - 6).toFixed(1) + '" font-size="10" fill="#e85d26" font-weight="bold">' + (idx + 1) + '</text>';
+  });
+  s += '<text x="' + (ox + PW / 2) + '" y="' + (oy + PH + 26) + '" text-anchor="middle" font-size="12">' + (d2dDraw.done ? 'دوس على أي ضلع عشان تعلّمه ضلفة (البرتقالي = ضلفة) — وبعدين حدد الارتفاع والنوع ودوس «إنشاء الوحدة»' : 'دوس على الشبكة عشان تحط نقاط الشكل — الشكل بيتقفل تلقائيًا لما تدوس على أول نقطة تاني، أو دوس «إغلاق الشكل»') + '</text>';
+  s += '</svg>';
+  var h = '<h3 class="dim">🎨 ارسم وحدة مخصصة — من فوق</h3>' +
+    '<p class="small dim" style="margin-top:2px">ارسم شكل الوحدة من فوق على الشبكة (كل مربع 50 سم)، وعلّم الأضلاع اللي هي ضلف، والوحدة هتتبني في الـ 3D بمقاساتها.</p>' + s +
+    '<div class="btnrow" style="margin-top:10px">' +
+    (d2dDraw.done ? '' : '<button type="button" class="btn primary" id="d2dCloseShape">إغلاق الشكل</button>') +
+    (d2dDraw.done ? '<button type="button" class="btn primary" id="d2dCreateUnit">إنشاء الوحدة</button>' : '') +
+    '<button type="button" class="btn" id="d2dCancelDraw">إلغاء الرسم</button></div>' +
+    '<div class="grid3" style="margin-top:10px">' +
+    '<label class="flabel"><span>ارتفاع الوحدة (سم)</span><input type="number" id="d2dDrawH" value="' + (d2dDraw.height / 10) + '" min="20" max="300" step="1"></label>' +
+    '<label class="flabel"><span>نوع الوحدة</span><select id="d2dDrawKind"><option value="base"' + (d2dDraw.kind === "base" ? " selected" : "") + '>سفلية</option><option value="wall"' + (d2dDraw.kind === "wall" ? " selected" : "") + '>علوية</option><option value="top"' + (d2dDraw.kind === "top" ? " selected" : "") + '>دور علوي</option><option value="tall"' + (d2dDraw.kind === "tall" ? " selected" : "") + '>طويلة</option></select></label>' +
+    '</div>' +
+    '<p class="small dim" id="d2dDrawInfo" style="margin-top:8px">' + (d2dDraw.done ? 'الأضلاع المعلمة كضلف: ' + (Object.keys(d2dDraw.doorEdges).filter(function(k){ return d2dDraw.doorEdges[k]; }).length || 'مفيش — الوحدة هتطلع من غير ضلف') : 'نقط الشكل: ' + pts.length) + '</p>';
+  host.innerHTML = h;
+  var svg = $("d2dSvg");
+  if (svg){
+    svg.addEventListener("pointerdown", d2dDrawPointerDown);
+  }
+  var cb = $("d2dCloseShape");
+  if (cb) cb.addEventListener("click", d2dDrawClose);
+  var cu = $("d2dCreateUnit");
+  if (cu) cu.addEventListener("click", d2dDrawCreate);
+  var cx = $("d2dCancelDraw");
+  if (cx) cx.addEventListener("click", function(){ d2dDraw = null; renderPlan2D(); });
+  var hh = $("d2dDrawH");
+  if (hh) hh.addEventListener("change", function(){ var v = Number(hh.value); if (isFinite(v)) d2dDraw.height = Math.max(200, Math.min(3000, Math.round(v * 10))); });
+  var kk = $("d2dDrawKind");
+  if (kk) kk.addEventListener("change", function(){ d2dDraw.kind = kk.value; });
+}
+function d2dDrawPointerDown(evt){
+  if (!d2dDraw) return;
+  evt.preventDefault();
+  var rm = d2dSvgToRoom(evt); if (!rm) return;
+  if (d2dDraw.done){
+    // toggle a door edge: find the nearest edge to the click
+    var pts = d2dDraw.pts, sc = d2dScale();
+    var best = -1, bestD = 1e9;
+    for (var i = 0; i < pts.length; i++){
+      var a = pts[i], b = pts[(i + 1) % pts.length];
+      var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      var dd = Math.hypot(rm.x - mx, rm.y - my);
+      if (dd < bestD){ bestD = dd; best = i; }
+    }
+    if (best >= 0 && bestD < 200){
+      d2dDraw.doorEdges[best] = !d2dDraw.doorEdges[best];
+      renderPlan2D();
+    }
+    return;
+  }
+  // add a point, snapped to 5 cm (50 mm)
+  var px = Math.max(0, Math.min(state.data.room.width, Math.round(rm.x / 50) * 50));
+  var py = Math.max(0, Math.min(state.data.room.depth, Math.round(rm.y / 50) * 50));
+  // clicking near the first point closes the shape
+  if (d2dDraw.pts.length >= 3){
+    var f = d2dDraw.pts[0];
+    if (Math.hypot(px - f[0], py - f[1]) < 80){ d2dDrawClose(); return; }
+  }
+  // avoid duplicate consecutive points
+  var last = d2dDraw.pts[d2dDraw.pts.length - 1];
+  if (last && last[0] === px && last[1] === py) return;
+  d2dDraw.pts.push([px, py]);
+  renderPlan2D();
+}
+function d2dFindUnit(id){
+  for (var i = 0; i < state.data.units.length; i++) if (state.data.units[i].id === id) return state.data.units[i];
+  return null;
+}
+function d2dPointerDown(evt){
+  var rm = d2dSvgToRoom(evt); if (!rm) return;
+  evt.preventDefault();
+  var t = evt.target;
+  var rid = t && t.getAttribute ? t.getAttribute("data-id") : null;
+  if (t && t.classList && t.classList.contains("d2d-resize") && rid){
+    var u = d2dFindUnit(rid); if (!u) return;
+    d2dDrag = { mode:"resize", id: u.id, wall: u.wall, offset: u.offset, startW: u.width };
+    d2dSelId = u.id; state.selectedId = u.id;
+    renderPlan2D();
+    return;
+  }
+  if (t && t.closest){
+    var g = t.closest(".d2d-unit");
+    if (g){
+      var uid = g.getAttribute("data-id");
+      var uu = d2dFindUnit(uid); if (!uu) return;
+      d2dSelId = uid; state.selectedId = uid;
+      var axis = d2dAxis(uu.wall, rm.x, rm.y);
+      d2dDrag = { mode:"move", id: uid, wall: uu.wall, grab: axis - uu.offset, startOff: uu.offset, moved: false };
+      renderPlan2D();
+      return;
+    }
+  }
+  // empty space: pick the nearest wall and show the add picker
+  var wall = d2dNearestWall(rm.x, rm.y);
+  var off = Math.max(0, Math.round(d2dAxis(wall, rm.x, rm.y) / 10) * 10);
+  d2dAdd = { wall: wall, offset: off };
+  d2dSelId = null;
+  renderPlan2D();
+  d2dRenderAdd();
+}
+function d2dPointerMove(evt){
+  if (!d2dDrag) return;
+  var rm = d2dSvgToRoom(evt); if (!rm) return;
+  var u = d2dFindUnit(d2dDrag.id); if (!u) return;
+  var axis = d2dAxis(d2dDrag.wall, rm.x, rm.y);
+  if (d2dDrag.mode === "move"){
+    var len = wallLength(state.data, d2dDrag.wall);
+    var no = Math.max(0, Math.min(len - u.width, Math.round((axis - d2dDrag.grab) / 10) * 10));
+    if (no !== u.offset){
+      if (!overlapsAt(state.data, d2dDrag.wall, no, u.width, unitY(u), u.height, u.id)){
+        u.offset = no; d2dDrag.moved = true;
+        renderPlan2D();
+      }
+    }
+  } else if (d2dDrag.mode === "resize"){
+    var len2 = wallLength(state.data, d2dDrag.wall);
+    var nw = Math.max(150, Math.min(len2 - d2dDrag.offset, Math.round((axis - d2dDrag.offset) / 10) * 10));
+    if (nw !== u.width){
+      var test = { wall: d2dDrag.wall, offset: d2dDrag.offset, width: nw };
+      if (!overlapsAt(state.data, d2dDrag.wall, test.offset, test.width, unitY(u), u.height, u.id)){
+        u.width = nw; d2dDrag.moved = true;
+        renderPlan2D();
+      }
+    }
+  }
+}
+function d2dPointerUp(evt){
+  if (!d2dDrag) return;
+  var wasDrag = d2dDrag;
+  d2dDrag = null;
+  if (wasDrag.moved){
+    afterChange();
+  } else {
+    d2dRenderProps();
+  }
+}
+function d2dRenderAdd(){
+  var host = $("d2dAdd"); if (!host) return;
+  if (!d2dAdd){ host.innerHTML = ""; return; }
+  var wall = d2dAdd.wall, off = d2dAdd.offset;
+  var kinds = [["base","سفلية"],["wall","علوية"],["top","دور علوي"],["tall","طويلة"]];
+  var h = '<div class="card" style="border:2px solid #e85d26"><h3>إضافة وحدة — ' + esc(wallName(wall)) + ' على بُعد ' + (off / 10) + ' سم</h3>' +
+    '<p class="small dim">اختار نوع الوحدة — هتتضاف في المكان ده (ولو مش داخلة هتصغّر نفسها على الباقي زي الإضافة العادية).</p>';
+  kinds.forEach(function(pair){
+    var items = UNIT_TYPES.filter(function(t){ return t.kind === pair[0]; }).slice(0, 6);
+    h += '<p class="small" style="margin:8px 0 4px"><b>' + esc(pair[1]) + ':</b></p><div class="btnrow">';
+    items.forEach(function(t){
+      h += '<button type="button" class="btn" data-t="' + t.id + '">' + esc(t.name) + ' ' + (t.defW / 10) + ' سم</button>';
+    });
+    h += '</div>';
+  });
+  h += '<div class="btnrow" style="margin-top:8px"><button type="button" class="btn" id="d2dAddCancel">إلغاء</button></div></div>';
+  host.innerHTML = h;
+  host.querySelectorAll("[data-t]").forEach(function(b){
+    b.addEventListener("click", function(){ d2dAddUnit(b.getAttribute("data-t"), d2dAdd.wall, d2dAdd.offset); });
+  });
+  var c = $("d2dAddCancel");
+  if (c) c.addEventListener("click", function(){ d2dAdd = null; d2dRenderAdd(); });
+}
+function d2dAddUnit(typeId, wall, offset){
+  var t = unitType(typeId);
+  var len = wallLength(state.data, wall);
+  var unit = makeUnit(t, wall, offset);
+  var y0 = unitY(unit);
+  var off = offset;
+  if (overlapsAt(state.data, wall, off, unit.width, y0, unit.height) || off + unit.width > len){
+    // v50 auto-fit: shrink to the largest free gap, like the normal add
+    var gap = largestFreeGap(state.data, wall, y0, unit.height);
+    if (!gap || gap.w < 200){ toast("مفيش مكان فاضي هنا — اختار مكان تاني على الحيطة"); return; }
+    unit.width = gap.w;
+    unit.offset = gap.x;
+    if (unit.cornerL){ unit.armW = Math.min(unit.armW || unit.depth, unit.width); }
+    toast("الوحدة اتضافت بمقاس الباقي من الحيطة: " + (gap.w / 10) + " سم");
+  }
+  state.data.units.push(unit);
+  d2dAdd = null;
+  d2dSelId = unit.id; state.selectedId = unit.id;
+  afterChange();
+  renderPlan2D();
+  setStatus("اتضافت: " + t.name + " على " + wallName(wall), "ok");
+}
+function d2dRenderProps(){
+  var host = $("d2dProps"); if (!host) return;
+  var u = d2dSelId ? d2dFindUnit(d2dSelId) : null;
+  if (!u){ host.innerHTML = '<p class="small dim">دوس على وحدة في المخطط عشان تعدّل مقاساتها وضلفها وأدراجها وفواصلها.</p>'; return; }
+  var h = '<div class="card" style="border:2px solid #e85d26"><h3>تخصيص الوحدة: ' + esc(unitLabel(u)) + ' — ' + esc(wallName(u.wall)) + '</h3><div class="grid3" style="margin-top:8px">';
+  function fld(label, val, min, max, step, key){
+    return '<label class="flabel"><span>' + label + '</span><input type="number" data-k="' + key + '" value="' + val + '" min="' + min + '" max="' + max + '" step="' + step + '"></label>';
+  }
+  h += fld("العرض (سم)", u.width / 10, 15, 300, 1, "width");
+  h += fld("الارتفاع (سم)", u.height / 10, 20, 300, 1, "height");
+  h += fld("العمق (سم)", u.depth / 10, 10, 120, 1, "depth");
+  h += fld("البُعد من بداية الحيطة (سم)", u.offset / 10, 0, 600, 1, "offset");
+  h += fld("عدد الضلف", u.doors || 0, 0, 4, 1, "doors");
+  h += fld("عدد الأدراج", u.drawers || 0, 0, 5, 1, "drawers");
+  h += fld("الفواصل", unitDividers(u), 0, 6, 1, "dividers");
+  h += '</div><div class="btnrow" style="margin-top:8px"><button type="button" class="btn danger-o" id="d2dDel">حذف الوحدة</button></div></div>';
+  host.innerHTML = h;
+  host.querySelectorAll("input[data-k]").forEach(function(inp){
+    inp.addEventListener("change", function(){
+      var k = inp.getAttribute("data-k");
+      var v = Number(inp.value);
+      if (!isFinite(v)) return;
+      var patch = {};
+      if (k === "width" || k === "height" || k === "depth" || k === "offset") patch[k] = Math.round(v * 10);
+      else patch[k] = Math.max(0, Math.round(v));
+      if (k === "dividers") patch.dividers = Math.max(0, Math.min(6, Math.round(v)));
+      patchUnit(u.id, patch);
+      renderPlan2D();
+    });
+  });
+  var del = $("d2dDel");
+  if (del) del.addEventListener("click", function(){
+    state.data.units = state.data.units.filter(function(x){ return x.id !== u.id; });
+    d2dSelId = null; state.selectedId = null;
+    afterChange();
+    renderPlan2D();
+  });
+}
+// v55: custom footprint drawing — draw a unit's footprint on the grid (click points,
+// snapped to 5 cm), close it, click its edges to mark which are doors, set the height
+// and kind, and create the unit. The footprint is stored on the unit (u.footprint in mm,
+// u.doorEdges as edge indices) and extruded in 3D; the cut list treats it as a custom
+// unit with a note that the top/bottom sheets are cut to the footprint shape.
+var d2dDraw = null;
+function d2dStartDraw(){
+  d2dDraw = { pts: [], doorEdges: {}, done: false, kind: "base", height: 860 };
+  renderPlan2D();
+  setStatus("ارسم الوحدة: دوس على الشبكة عشان تحط نقاط الشكل (كل 5 سم) — وبعد ما تخلص دوس «إغلاق الشكل»", "ok");
+}
+function d2dDrawClose(){
+  if (!d2dDraw || d2dDraw.pts.length < 3){ toast("لازم 3 نقط على الأقل عشان تقفل الشكل"); return; }
+  d2dDraw.done = true;
+  renderPlan2D();
+}
+function d2dDrawCreate(){
+  if (!d2dDraw || !d2dDraw.done) return;
+  var pts = d2dDraw.pts;
+  var xs = pts.map(function(p){ return p[0]; }), zs = pts.map(function(p){ return p[1]; });
+  var minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
+  var minZ = Math.min.apply(null, zs), maxZ = Math.max.apply(null, zs);
+  var w = maxX - minX, d = maxZ - minZ;
+  if (w < 150 || d < 100){ toast("الشكل صغير أوي — العرض 15 سم والعمق 10 سم على الأقل"); return; }
+  var wall = state.activeWall;
+  var len = wallLength(state.data, wall);
+  // place the footprint's bounding box against the active wall, at the first free offset
+  var y0 = mountYFor(d2dDraw.kind);
+  var off = firstFreeOffset(state.data, wall, y0, d2dDraw.height, w);
+  if (off < 0){ toast("مفيش مكان فاضي للوحدة دي على الحيطة دي — كبّر الحيطة أو احذف وحدة"); return; }
+  var unit = makeCustomUnit({ name: "وحدة مرسومة", kind: d2dDraw.kind, width: w, height: d2dDraw.height, depth: d, doors: 0, drawers: 0, shelves: 0, doorStyle: "solid" }, wall, off);
+  // footprint points relative to the bounding-box origin (mm), door edges as indices
+  unit.footprint = pts.map(function(p){ return [p[0] - minX, p[1] - minZ]; });
+  unit.doorEdges = [];
+  for (var k in d2dDraw.doorEdges) if (d2dDraw.doorEdges[k]) unit.doorEdges.push(Number(k));
+  unit.doors = unit.doorEdges.length;
+  unit.dividers = Math.max(0, unit.doors - 1);
+  state.data.units.push(unit);
+  d2dDraw = null;
+  d2dSelId = unit.id; state.selectedId = unit.id;
+  afterChange();
+  renderPlan2D();
+  setStatus("اتضافت الوحدة المرسومة — عدّل عليها من الـ 3D أو من هنا", "ok");
+}
 function exportPlanPdf(){
   var el = $("planBody"); if (!el || !el.innerHTML){ setStatus("المخطط لسه فاضي", "err"); return; }
   var w = window.open("", "_blank");
@@ -4145,9 +4579,35 @@ function exportSketch(){
     if (u.wall === "back"){ x = u.offset; y = 0; w = u.width; h = u.depth; }
     else if (u.wall === "left"){ x = 0; y = u.offset; w = u.depth; h = u.width; }
     else { x = RW - u.depth; y = RD - u.offset - u.width; w = u.depth; h = u.width; }
-    var out = '<rect x="' + (x*scale).toFixed(1) + '" y="' + (y*scale).toFixed(1) + '" width="' + (w*scale).toFixed(1) + '" height="' + (h*scale).toFixed(1) + '" fill="#f4e8d8" stroke="#8a6844" stroke-width="2"/>' +
+    var out = '';
+    if (u.footprint && u.footprint.length >= 3){
+      // v55: draw the actual footprint polygon in the top view
+      var fp = u.footprint.map(function(p){
+        var q = d2dFootprintPoint(u, p);
+        return (q.x*scale).toFixed(1) + ',' + (q.y*scale).toFixed(1);
+      }).join(' ');
+      out = '<polygon points="' + fp + '" fill="#f4e8d8" stroke="#8a6844" stroke-width="2"/>' +
+        '<text x="' + ((x + w/2)*scale).toFixed(1) + '" y="' + ((y + h/2)*scale - 2).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="bold">' + esc(unitLabel(u)) + '</text>' +
+        '<text x="' + ((x + w/2)*scale).toFixed(1) + '" y="' + ((y + h/2)*scale + 13).toFixed(1) + '" text-anchor="middle" font-size="10">' + (u.width/10) + 'x' + (u.height/10) + ' سم</text>';
+    } else {
+      out = '<rect x="' + (x*scale).toFixed(1) + '" y="' + (y*scale).toFixed(1) + '" width="' + (w*scale).toFixed(1) + '" height="' + (h*scale).toFixed(1) + '" fill="#f4e8d8" stroke="#8a6844" stroke-width="2"/>' +
       '<text x="' + ((x + w/2)*scale).toFixed(1) + '" y="' + ((y + h/2)*scale - 2).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="bold">' + esc(unitLabel(u)) + '</text>' +
       '<text x="' + ((x + w/2)*scale).toFixed(1) + '" y="' + ((y + h/2)*scale + 13).toFixed(1) + '" text-anchor="middle" font-size="10">' + (u.width/10) + 'x' + (u.height/10) + ' سم</text>';
+    }
+    // v55: divider lines (الفواصل) in the top view — one line across the depth per divider,
+    // splitting the unit width into sections (same positions as the 3D divider panels)
+    if (!unitDiagonal(u) && !u.corner2d){
+      var _nd = unitDividers(u);
+      for (var _di2 = 0; _di2 < _nd; _di2++){
+        if (u.wall === "back"){
+          var _lx = x + w * (_di2 + 1) / (_nd + 1);
+          out += '<line x1="' + (_lx*scale).toFixed(1) + '" y1="' + (y*scale).toFixed(1) + '" x2="' + (_lx*scale).toFixed(1) + '" y2="' + ((y + h)*scale).toFixed(1) + '" stroke="#8a6844" stroke-width="1" stroke-dasharray="3,2"/>';
+        } else {
+          var _ly = y + h * (_di2 + 1) / (_nd + 1);
+          out += '<line x1="' + (x*scale).toFixed(1) + '" y1="' + (_ly*scale).toFixed(1) + '" x2="' + ((x + w)*scale).toFixed(1) + '" y2="' + (_ly*scale).toFixed(1) + '" stroke="#8a6844" stroke-width="1" stroke-dasharray="3,2"/>';
+        }
+      }
+    }
     if (unitDiagonal(u)){
       var dx1, dy1, dx2, dy2;
       if (u.wall === "back"){ dx1 = x + w; dy1 = y + h - Math.min(w, h) * 0.8; dx2 = x + w - Math.min(w, h) * 0.8; dy2 = y + h; }
@@ -4357,6 +4817,7 @@ function afterChange(rerender3d){
   renderCut();
   renderQuote();
   renderPlan();
+  if (d2dOn && typeof renderPlan2D === "function") renderPlan2D(); // v55: keep the 2D designer in sync
   pushUndoSnapshot();
 }
 function setTab(tab){
@@ -4781,6 +5242,52 @@ var GL3D = (function(){
     }
     if (isBase) addBaseLegs(0.05);
     var y0 = legH, yc = y0 + bodyH / 2, panel = 0.018;
+    // v55: custom footprint unit (drawn in the 2D designer) — extrude the drawn polygon
+    // vertically and put a door panel on each marked edge. Returns early; the group is
+    // positioned exactly like a normal unit. The cut list treats the unit by its bounding
+    // box (an overestimate for an L-shape) — the top/bottom sheets are cut to the shape.
+    if (u.footprint && u.footprint.length >= 3){
+      if (isBase) addBaseLegs(0.05);
+      var _shape = new THREE.Shape();
+      u.footprint.forEach(function(p, i){
+        var _lx = p[0] * S - W / 2, _lz = p[1] * S - D / 2;
+        if (i === 0) _shape.moveTo(_lx, -_lz); else _shape.lineTo(_lx, -_lz);
+      });
+      _shape.closePath();
+      var _geo = new THREE.ExtrudeGeometry(_shape, { depth: bodyH, bevelEnabled: false });
+      _geo.rotateX(-Math.PI / 2);
+      var _mesh = new THREE.Mesh(_geo, sheetMat);
+      _mesh.position.y = legH;
+      _mesh.castShadow = true; _mesh.receiveShadow = true;
+      grp.add(_mesh);
+      var _cx = 0, _cz = 0;
+      u.footprint.forEach(function(p){ _cx += p[0]; _cz += p[1]; });
+      _cx /= u.footprint.length; _cz /= u.footprint.length;
+      var _ccx = _cx * S - W / 2, _ccz = _cz * S - D / 2;
+      (u.doorEdges || []).forEach(function(ei, di){
+        var a = u.footprint[ei], b = u.footprint[(ei + 1) % u.footprint.length];
+        var ax = a[0] * S - W / 2, az = a[1] * S - D / 2;
+        var bx = b[0] * S - W / 2, bz = b[1] * S - D / 2;
+        var len = Math.hypot(bx - ax, bz - az);
+        if (len < 0.1) return;
+        var mx = (ax + bx) / 2, mz = (az + bz) / 2;
+        var dx = (bx - ax) / len, dz = (bz - az) / len;
+        var nx = -dz, nz = dx;
+        var dOut = (mx + nx - _ccx) * (mx + nx - _ccx) + (mz + nz - _ccz) * (mz + nz - _ccz);
+        var dIn = (mx - nx - _ccx) * (mx - nx - _ccx) + (mz - nz - _ccz) * (mz - nz - _ccz);
+        if (dIn > dOut){ nx = -nx; nz = -nz; }
+        var holder = new THREE.Group();
+        holder.position.set(mx, yc, mz);
+        holder.rotation.y = Math.atan2(nx, nz);
+        grp.add(holder);
+        makeDoor(len - 0.006, bodyH, 0, 0, 1, doorGlazed(u, di), di, { parent: holder, z: 0 });
+      });
+      var RW = data.room.width * S, RD = data.room.depth * S;
+      if (u.wall === "back"){ grp.position.set(u.offset * S + W / 2, mountY, D / 2); }
+      else if (u.wall === "left"){ grp.rotation.y = Math.PI / 2; grp.position.set(D / 2, mountY, u.offset * S + W / 2); }
+      else { grp.rotation.y = -Math.PI / 2; grp.position.set(RW - D / 2, mountY, RD - (u.offset * S + W / 2)); }
+      return grp;
+    }
     if (unitDiagonal(u)){
       var _ax = (u.width - cornerB(u)) * S, _az = (u.depth - cornerD(u)) * S, _diag = Math.sqrt(_ax * _ax + _az * _az);
       var _right = (u.offset + u.width) >= wallLength(data, u.wall) - 10;
@@ -4833,6 +5340,17 @@ var GL3D = (function(){
       box(W, panel, D, sheetMat, 0, y0 + bodyH - panel / 2, 0);
       box(W, panel, D, sheetMat, 0, y0 + panel / 2, 0);
       box(W, bodyH, panel, sheetMat, 0, yc, -D / 2 + panel / 2);
+    }
+    // v55: internal divider panels (الفواصل) — one per divider, splitting the width into
+    // sections; visible in 3D when the doors are open, and in the 2D top view as lines.
+    // Skipped for diagonal and two-door corner units (their L/diagonal geometry has no
+    // straight width to split); the cut list still counts their dividers as before.
+    if (!unitDiagonal(u) && !u.corner2d){
+      var _nDiv = unitDividers(u);
+      for (var _di = 0; _di < _nDiv; _di++){
+        var _dx = -W / 2 + W * (_di + 1) / (_nDiv + 1);
+        box(panel, bodyH - 2 * panel, D - 2 * panel, sheetMat, _dx, yc, 0);
+      }
     }
     var frontZ = D / 2;
     if (isWall || isTop){
@@ -5714,7 +6232,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v54.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v55 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -6244,6 +6762,7 @@ function wire(){
   });
   var _lc = $("btnLeftClear"); if (_lc) _lc.addEventListener("click", function(){ saveLeftovers([]); setStatus("اتمسح مخزن البواقي", "ok"); afterChange(); });
   $("btnPlanPdf").addEventListener("click", function(){ exportPlanPdf(); });
+  $("btnPlan2d").addEventListener("click", d2dToggle);
   $("btnCutCsv").addEventListener("click", function(){
     downloadCsv("cutlist-" + (state.projectName || "kitchen") + ".csv", cutListCsv(state.data));
   });
