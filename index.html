@@ -2444,11 +2444,14 @@ function cutProject(data){
   var sheetArea = 0, glassArea = 0;
   infill.forEach(function(s){ sheetArea += (s.w / 1000) * (s.h / 1000) * s.count; });
   glass.forEach(function(s){ glassArea += (s.w / 1000) * (s.h / 1000) * s.count; });
+  // v60.2 (Ahmed): every sector table sorted largest -> smallest piece
+  order.forEach(function(pair){ sectors[pair[0]].sort(function(a,b){ return b.length - a.length || b.count - a.count; }); });
   var profiles = [];
   order.forEach(function(pair){ sectors[pair[0]].forEach(function(p){ addCut(profiles, p.label, p.length, p.count); }); });
   profiles.sort(function(a,b){ return b.length - a.length; });
   var totalProfileMm = profiles.reduce(function(s,p){ return s + p.length * p.count; }, 0);
   var sheets = infill.concat(glass);
+  sheets.sort(function(a,b){ return (b.w * b.h) - (a.w * a.h); }); // largest sheet pieces first
   var wallLedM = 0, stoves = 0, baseRunByWall = { back:0, left:0, right:0, front:0 };
   data.units.forEach(function(u){
     var k = unitKind(u);
@@ -7456,7 +7459,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v60.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v60.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
