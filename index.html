@@ -4228,6 +4228,38 @@ function renderPlan2D(){
   s += '<text x="' + (ox + PW / 2) + '" y="' + (oy - 12) + '" text-anchor="middle" font-size="12" font-weight="bold">حيطة الظهر — ' + (RW / 10) + ' سم</text>';
   s += '<text x="' + (ox - 12) + '" y="' + (oy + PH / 2) + '" text-anchor="middle" font-size="12" font-weight="bold" transform="rotate(-90 ' + (ox - 12) + ' ' + (oy + PH / 2) + ')">الحيطة الشمال — ' + (RD / 10) + ' سم</text>';
   s += '<text x="' + (ox + PW + 12) + '" y="' + (oy + PH / 2) + '" text-anchor="middle" font-size="12" font-weight="bold" transform="rotate(90 ' + (ox + PW + 12) + ' ' + (oy + PH / 2) + ')">الحيطة اليمين — ' + (RD / 10) + ' سم</text>';
+  // v55.3: remaining free space on each wall — drawn FIRST (bottom layer), for the selected tier —
+  // green dashed stretches where a unit of this tier could still go; pointer-events none so they never block selecting a unit
+  var gapKind = d2dLayer === "all" ? "base" : d2dLayer;
+  var gapBand = d2dLayerBand(gapKind), gapDepth = d2dLayerDepth(gapKind);
+  var gapTotals = {};
+  ["back", "left", "right"].forEach(function(wall){
+    // v55.5: totals count EVERY gap (so the summary matches the room report),
+    // but only gaps >= 20 cm are green/usable — smaller ones draw grey
+    var gaps = freeGaps(d, wall, gapBand.y0, gapBand.h0);
+    var tot = 0;
+    gaps.forEach(function(g){ tot += g.width; });
+    gapTotals[wall] = tot;
+    gaps.forEach(function(g){
+      var gr;
+      if (wall === "back") gr = { x: g.off, y: 0, w: g.width, h: gapDepth };
+      else if (wall === "left") gr = { x: 0, y: g.off, w: gapDepth, h: g.width };
+      else gr = { x: RW - gapDepth, y: RD - g.off - g.width, w: gapDepth, h: g.width };
+      // v55.8: the side-wall bands must not cover the back-wall band in the
+      // corners — the corner squares belong to the back wall. Without this,
+      // a green side gap drawn later completely hides a small grey back gap
+      // (e.g. the 10 cm back sliver under the 300 cm right gap).
+      if (wall !== "back"){
+        var cy0 = Math.max(gr.y, gapDepth), cy1 = gr.y + gr.h;
+        if (cy1 <= cy0) return;
+        gr = { x: gr.x, y: cy0, w: gr.w, h: cy1 - cy0 };
+      }
+      var usable = g.width >= 200;
+      s += '<rect x="' + (ox + gr.x * sc).toFixed(1) + '" y="' + (oy + gr.y * sc).toFixed(1) + '" width="' + (gr.w * sc).toFixed(1) + '" height="' + (gr.h * sc).toFixed(1) + '" fill="' + (usable ? '#e6f4e6' : '#cfcfcf') + '" fill-opacity="0.7" stroke="' + (usable ? '#2e7d32' : '#616161') + '" stroke-width="1.5" stroke-dasharray="' + (usable ? '5,3' : '2,2') + '" pointer-events="none"/>';
+      // v55.4: every gap gets its size — full "فاضي X سم" when wide, just "X سم" when narrow
+      s += '<text x="' + (ox + (gr.x + gr.w / 2) * sc).toFixed(1) + '" y="' + (oy + (gr.y + gr.h / 2) * sc + 4).toFixed(1) + '" text-anchor="middle" font-size="10" fill="' + (usable ? '#2e7d32' : '#616161') + '" font-weight="bold" pointer-events="none">' + (g.width >= 300 ? 'فاضي ' + (g.width / 10) + ' سم' : (g.width / 10) + ' سم') + '</text>';
+    });
+  });
   // units — v55.1: only the selected layer (a base unit and a wall unit share the same
   // wall at different heights, so in the top view they stack on top of each other;
   // filtering to one tier gives each tier its own clean workspace)
@@ -4277,29 +4309,6 @@ function renderPlan2D(){
     s += '<rect class="d2d-resize" data-id="' + u.id + '" x="' + (hx - 6).toFixed(1) + '" y="' + (hy - 6).toFixed(1) + '" width="12" height="12" rx="2"/>';
     s += '</g>';
   });
-  // v55.3: remaining free space on each wall, for the selected tier —
-  // green dashed stretches where a unit of this tier could still go
-  var gapKind = d2dLayer === "all" ? "base" : d2dLayer;
-  var gapBand = d2dLayerBand(gapKind), gapDepth = d2dLayerDepth(gapKind);
-  var gapTotals = {};
-  ["back", "left", "right"].forEach(function(wall){
-    // v55.5: totals count EVERY gap (so the summary matches the room report),
-    // but only gaps >= 20 cm are green/usable — smaller ones draw grey
-    var gaps = freeGaps(d, wall, gapBand.y0, gapBand.h0);
-    var tot = 0;
-    gaps.forEach(function(g){ tot += g.width; });
-    gapTotals[wall] = tot;
-    gaps.forEach(function(g){
-      var gr;
-      if (wall === "back") gr = { x: g.off, y: 0, w: g.width, h: gapDepth };
-      else if (wall === "left") gr = { x: 0, y: g.off, w: gapDepth, h: g.width };
-      else gr = { x: RW - gapDepth, y: RD - g.off - g.width, w: gapDepth, h: g.width };
-      var usable = g.width >= 200;
-      s += '<rect x="' + (ox + gr.x * sc).toFixed(1) + '" y="' + (oy + gr.y * sc).toFixed(1) + '" width="' + (gr.w * sc).toFixed(1) + '" height="' + (gr.h * sc).toFixed(1) + '" fill="' + (usable ? '#e6f4e6' : '#cfcfcf') + '" fill-opacity="0.7" stroke="' + (usable ? '#2e7d32' : '#616161') + '" stroke-width="1.5" stroke-dasharray="' + (usable ? '5,3' : '2,2') + '"/>';
-      // v55.4: every gap gets its size — full "فاضي X سم" when wide, just "X سم" when narrow
-      s += '<text x="' + (ox + (gr.x + gr.w / 2) * sc).toFixed(1) + '" y="' + (oy + (gr.y + gr.h / 2) * sc + 4).toFixed(1) + '" text-anchor="middle" font-size="10" fill="' + (usable ? '#2e7d32' : '#616161') + '" font-weight="bold" pointer-events="none">' + (g.width >= 300 ? 'فاضي ' + (g.width / 10) + ' سم' : (g.width / 10) + ' سم') + '</text>';
-    });
-  });
   var remainTxt = 'المتبقي (' + (gapKind === "base" ? "سفلية" : gapKind === "wall" ? "علوية" : gapKind === "top" ? "دور علوي" : "طويلة") + '): حيطة الظهر ' + (gapTotals.back / 10) + ' سم • الحيطة الشمال ' + (gapTotals.left / 10) + ' سم • الحيطة اليمين ' + (gapTotals.right / 10) + ' سم';
   s += '<text x="' + (ox + PW / 2) + '" y="' + (oy + PH + 26) + '" text-anchor="middle" font-size="12">دوس على حيطة فاضية عشان تضيف وحدة — اسحب الوحدة على حيطة عشان تحرّكها — اسحب المربع البرتقالي عشان تكبّرها أو تصغّرها — دوس على وحدة عشان تعدّل مقاساتها وفواصلها</text>';
   s += '</svg>';
@@ -4311,6 +4320,7 @@ function renderPlan2D(){
     '<button type="button" class="btn' + (d2dView === "top" ? ' primary' : '') + '" data-view="top">⬇ مسقط أفقي (من فوق)</button>' +
     '<button type="button" class="btn' + (d2dView === "elev" ? ' primary' : '') + '" data-view="elev">⬆ واجهة حيطة (من قدام)</button>' +
     '<button type="button" class="btn" id="d2dDrawBtn">🎨 ارسم وحدة مخصصة</button>' +
+    '<button type="button" class="btn" id="d2dCleanBtn">📐 رسمة نظيفة (طباعة/PDF)</button>' +
     '</div>' +
     '<div class="btnrow" style="margin-top:8px"><span class="small" style="align-self:center"><b>اعرض طبقة:</b></span>' +
     layers.map(function(l){ return '<button type="button" class="btn' + (d2dLayer === l[0] ? ' primary' : '') + '" data-layer="' + l[0] + '">' + l[1] + '</button>'; }).join("") +
@@ -4329,6 +4339,8 @@ function renderPlan2D(){
   }
   var db = $("d2dDrawBtn");
   if (db) db.addEventListener("click", d2dStartDraw);
+  var cl = $("d2dCleanBtn");
+  if (cl) cl.addEventListener("click", d2dExportClean);
   host.querySelectorAll("[data-view]").forEach(function(b){
     b.addEventListener("click", function(){
       d2dView = b.getAttribute("data-view");
@@ -4369,6 +4381,20 @@ function d2dRenderElev(){
     s += '<line x1="' + ox + '" y1="' + gy.toFixed(1) + '" x2="' + (ox + PW) + '" y2="' + gy.toFixed(1) + '" stroke="#c9bfae" stroke-width="1" stroke-dasharray="4,3"/>';
     s += '<text x="' + (ox + PW + 6) + '" y="' + (gy + 4).toFixed(1) + '" font-size="10" fill="#8a7a63">' + (hy / 10) + ' سم</text>';
   });
+  // v55.3: remaining free space on this wall — drawn FIRST (bottom layer), per tier (base / wall / top) —
+  // green dashed stretches where a unit of that tier could still go; pointer-events none so they never block selecting a unit
+  [["base", 0, 860], ["wall", 1450, 720], ["top", 2170, 600]].forEach(function(band){
+    // v55.5: every gap shows; >= 20 cm is green and usable, smaller ones draw grey
+    var gaps = freeGaps(d, wall, band[1], 900);
+    gaps.forEach(function(g){
+      var gx = ox + g.off * sc, gy = oy + (RH - band[1] - band[2]) * sc;
+      var gw = g.width * sc, gh = band[2] * sc;
+      var usable = g.width >= 200;
+      s += '<rect x="' + gx.toFixed(1) + '" y="' + gy.toFixed(1) + '" width="' + gw.toFixed(1) + '" height="' + gh.toFixed(1) + '" fill="' + (usable ? '#e6f4e6' : '#cfcfcf') + '" fill-opacity="0.6" stroke="' + (usable ? '#2e7d32' : '#616161') + '" stroke-width="1.5" stroke-dasharray="' + (usable ? '5,3' : '2,2') + '" pointer-events="none"/>';
+      // v55.4: every gap gets its size — full "فاضي X سم" when wide, just "X سم" when narrow
+      s += '<text x="' + (gx + gw / 2).toFixed(1) + '" y="' + (gy + gh / 2 + 4).toFixed(1) + '" text-anchor="middle" font-size="10" fill="' + (usable ? '#2e7d32' : '#616161') + '" font-weight="bold" pointer-events="none">' + (g.width >= 300 ? 'فاضي ' + (g.width / 10) + ' سم' : (g.width / 10) + ' سم') + '</text>';
+    });
+  });
   var units = d.units.filter(function(u){ return u.wall === wall; });
   units.forEach(function(u){
     var uy = unitY(u), uh = u.height;
@@ -4408,20 +4434,6 @@ function d2dRenderElev(){
     s += '<rect class="d2d-resize" data-id="' + u.id + '" data-h="1" x="' + (rx + rw / 2 - 6).toFixed(1) + '" y="' + (ry - 6).toFixed(1) + '" width="12" height="12" rx="2"/>';
     s += '</g>';
   });
-  // v55.3: remaining free space on this wall, per tier (base / wall / top) —
-  // green dashed stretches where a unit of that tier could still go
-  [["base", 0, 860], ["wall", 1450, 720], ["top", 2170, 600]].forEach(function(band){
-    // v55.5: every gap shows; >= 20 cm is green and usable, smaller ones draw grey
-    var gaps = freeGaps(d, wall, band[1], 900);
-    gaps.forEach(function(g){
-      var gx = ox + g.off * sc, gy = oy + (RH - band[1] - band[2]) * sc;
-      var gw = g.width * sc, gh = band[2] * sc;
-      var usable = g.width >= 200;
-      s += '<rect x="' + gx.toFixed(1) + '" y="' + gy.toFixed(1) + '" width="' + gw.toFixed(1) + '" height="' + gh.toFixed(1) + '" fill="' + (usable ? '#e6f4e6' : '#cfcfcf') + '" fill-opacity="0.6" stroke="' + (usable ? '#2e7d32' : '#616161') + '" stroke-width="1.5" stroke-dasharray="' + (usable ? '5,3' : '2,2') + '"/>';
-      // v55.4: every gap gets its size — full "فاضي X سم" when wide, just "X سم" when narrow
-      s += '<text x="' + (gx + gw / 2).toFixed(1) + '" y="' + (gy + gh / 2 + 4).toFixed(1) + '" text-anchor="middle" font-size="10" fill="' + (usable ? '#2e7d32' : '#616161') + '" font-weight="bold" pointer-events="none">' + (g.width >= 300 ? 'فاضي ' + (g.width / 10) + ' سم' : (g.width / 10) + ' سم') + '</text>';
-    });
-  });
   s += '<text x="' + (ox + PW / 2) + '" y="' + (oy + PH + 26) + '" text-anchor="middle" font-size="12">دوس على وحدة عشان تعدّلها — اسحبها يمين/شمال عشان تحرّكها على الحيطة — اسحب المربع البرتقالي اللي فوق عشان تغيّر ارتفاعها — دوس على حيطة فاضية عشان تضيف وحدة</text>';
   s += '</svg>';
   var walls = [["back","حيطة الظهر"],["left","الحيطة الشمال"],["right","الحيطة اليمين"]];
@@ -4431,6 +4443,7 @@ function d2dRenderElev(){
     '<button type="button" class="btn" data-view="top">⬇ مسقط أفقي (من فوق)</button>' +
     '<button type="button" class="btn primary" data-view="elev">⬆ واجهة حيطة (من قدام)</button>' +
     '<button type="button" class="btn" id="d2dDrawBtn">🎨 ارسم وحدة مخصصة</button>' +
+    '<button type="button" class="btn" id="d2dCleanBtn">📐 رسمة نظيفة (طباعة/PDF)</button>' +
     '</div>' +
     '<div class="btnrow" style="margin-top:8px"><span class="small" style="align-self:center"><b>الحيطة:</b></span>' +
     walls.map(function(w){ return '<button type="button" class="btn' + (d2dElevWall === w[0] ? ' primary' : '') + '" data-wall="' + w[0] + '">' + w[1] + '</button>'; }).join("") +
@@ -4461,7 +4474,149 @@ function d2dRenderElev(){
   });
   var db = $("d2dDrawBtn");
   if (db) db.addEventListener("click", d2dStartDraw);
+  var cl2 = $("d2dCleanBtn");
+  if (cl2) cl2.addEventListener("click", d2dExportClean);
   d2dRenderProps();
+}
+// v55.8 Stage 4: clean dimensioned 2D drawing — black-line top view with a
+// dimension chain on every wall + black-line elevations, opened in a print
+// window (same pattern as exportPlanPdf) so it saves as PDF for the workshop.
+// No colors, no free-space green, no handles — just the drawing and its sizes.
+function d2dExportClean(){
+  var d = state.data, RW = d.room.width, RD = d.room.depth, RH = d.room.height;
+  var sc = 640 / Math.max(RW, RD);
+  var ox = 100, oy = 100, PW = Math.round(RW * sc), PH = Math.round(RD * sc);
+  function dimH(x1, x2, y, label){
+    if (x2 - x1 < 5) return "";
+    return '<line x1="' + x1.toFixed(1) + '" y1="' + y + '" x2="' + x2.toFixed(1) + '" y2="' + y + '" stroke="#000" stroke-width="1"/>' +
+      '<line x1="' + x1.toFixed(1) + '" y1="' + (y - 4) + '" x2="' + x1.toFixed(1) + '" y2="' + (y + 4) + '" stroke="#000" stroke-width="1"/>' +
+      '<line x1="' + x2.toFixed(1) + '" y1="' + (y - 4) + '" x2="' + x2.toFixed(1) + '" y2="' + (y + 4) + '" stroke="#000" stroke-width="1"/>' +
+      '<text x="' + ((x1 + x2) / 2).toFixed(1) + '" y="' + (y - 6) + '" text-anchor="middle" font-size="10" font-weight="bold">' + label + '</text>';
+  }
+  function dimV(x, y1, y2, label){
+    if (y2 - y1 < 5) return "";
+    return '<line x1="' + x + '" y1="' + y1.toFixed(1) + '" x2="' + x + '" y2="' + y2.toFixed(1) + '" stroke="#000" stroke-width="1"/>' +
+      '<line x1="' + (x - 4) + '" y1="' + y1.toFixed(1) + '" x2="' + (x + 4) + '" y2="' + y1.toFixed(1) + '" stroke="#000" stroke-width="1"/>' +
+      '<line x1="' + (x - 4) + '" y1="' + y2.toFixed(1) + '" x2="' + (x + 4) + '" y2="' + y2.toFixed(1) + '" stroke="#000" stroke-width="1"/>' +
+      '<text x="' + (x + 7) + '" y="' + ((y1 + y2) / 2 + 3).toFixed(1) + '" font-size="10" font-weight="bold">' + label + '</text>';
+  }
+  // dimension chain along one wall: one segment per unit and per gap, plus the
+  // overall wall length on an outer line
+  function wallChainSvg(wall){
+    var len = wallLength(d, wall);
+    var items = d.units.filter(function(u){ return u.wall === wall; }).sort(function(a, b){ return a.offset - b.offset; });
+    var bnds = [0, len];
+    items.forEach(function(u){ bnds.push(u.offset); bnds.push(Math.min(len, u.offset + u.width)); });
+    bnds.sort(function(a, b){ return a - b; });
+    var pts = [];
+    bnds.forEach(function(v){ if (!pts.length || v - pts[pts.length - 1] > 1) pts.push(v); });
+    function pos(off){
+      if (wall === "back") return { x: ox + off * sc, y: oy - 32 };
+      if (wall === "left") return { x: ox - 32, y: oy + off * sc };
+      return { x: ox + PW + 32, y: oy + (RD - off) * sc };
+    }
+    function posOut(off){
+      if (wall === "back") return { x: ox + off * sc, y: oy - 58 };
+      if (wall === "left") return { x: ox - 58, y: oy + off * sc };
+      return { x: ox + PW + 58, y: oy + (RD - off) * sc };
+    }
+    var out = "";
+    for (var i = 0; i < pts.length - 1; i++){
+      var a = pts[i], b = pts[i + 1];
+      if (b - a < 20) continue;
+      var p1 = pos(a), p2 = pos(b);
+      if (wall === "back") out += dimH(p1.x, p2.x, p1.y, ((b - a) / 10) + "");
+      else {
+        var y1 = Math.min(p1.y, p2.y), y2 = Math.max(p1.y, p2.y);
+        out += dimV(p1.x, y1, y2, ((b - a) / 10) + "");
+      }
+    }
+    var o1 = posOut(0), o2 = posOut(len);
+    if (wall === "back") out += dimH(o1.x, o2.x, o1.y, (len / 10) + " سم");
+    else {
+      var yy1 = Math.min(o1.y, o2.y), yy2 = Math.max(o1.y, o2.y);
+      out += dimV(o1.x, yy1, yy2, (len / 10) + " سم");
+    }
+    return out;
+  }
+  // clean top view
+  var s = '<svg width="' + (PW + 220) + '" height="' + (PH + 220) + '" viewBox="0 0 ' + (PW + 220) + ' ' + (PH + 220) + '" style="max-width:100%;height:auto;background:#fff">';
+  s += '<rect x="' + ox + '" y="' + oy + '" width="' + PW + '" height="' + PH + '" fill="none" stroke="#000" stroke-width="2"/>';
+  s += '<text x="' + (ox + PW / 2) + '" y="' + (oy - 78) + '" text-anchor="middle" font-size="12" font-weight="bold">حيطة الظهر — ' + (RW / 10) + ' سم</text>';
+  s += '<text x="' + (ox - 78) + '" y="' + (oy + PH / 2) + '" text-anchor="middle" font-size="12" font-weight="bold" transform="rotate(-90 ' + (ox - 78) + ' ' + (oy + PH / 2) + ')">الحيطة الشمال — ' + (RD / 10) + ' سم</text>';
+  s += '<text x="' + (ox + PW + 78) + '" y="' + (oy + PH / 2) + '" text-anchor="middle" font-size="12" font-weight="bold" transform="rotate(90 ' + (ox + PW + 78) + ' ' + (oy + PH / 2) + ')">الحيطة اليمين — ' + (RD / 10) + ' سم</text>';
+  d.units.forEach(function(u){
+    var r = d2dRectMm(u);
+    if (u.footprint && u.footprint.length >= 3){
+      var fp = u.footprint.map(function(p){ var q = d2dFootprintPoint(u, p); return (ox + q.x * sc).toFixed(1) + "," + (oy + q.y * sc).toFixed(1); }).join(" ");
+      s += '<polygon points="' + fp + '" fill="none" stroke="#000" stroke-width="1.5"/>';
+      (u.doorEdges || []).forEach(function(ei){
+        var a = d2dFootprintPoint(u, u.footprint[ei]), b = d2dFootprintPoint(u, u.footprint[(ei + 1) % u.footprint.length]);
+        s += '<line x1="' + (ox + a.x * sc).toFixed(1) + '" y1="' + (oy + a.y * sc).toFixed(1) + '" x2="' + (ox + b.x * sc).toFixed(1) + '" y2="' + (oy + b.y * sc).toFixed(1) + '" stroke="#000" stroke-width="3"/>';
+      });
+    } else {
+      s += '<rect x="' + (ox + r.x * sc).toFixed(1) + '" y="' + (oy + r.y * sc).toFixed(1) + '" width="' + (r.w * sc).toFixed(1) + '" height="' + (r.h * sc).toFixed(1) + '" fill="none" stroke="#000" stroke-width="1.5"/>';
+      var doors = (u.doors || 0);
+      if (!unitDiagonal(u) && !u.corner2d){
+        for (var di = 1; di < doors; di++){
+          if (u.wall === "back"){
+            var lx = r.x + r.w * di / doors;
+            s += '<line x1="' + (ox + lx * sc).toFixed(1) + '" y1="' + (oy + r.y * sc).toFixed(1) + '" x2="' + (ox + lx * sc).toFixed(1) + '" y2="' + (oy + (r.y + r.h) * sc).toFixed(1) + '" stroke="#000" stroke-width="1"/>';
+          } else {
+            var ly = r.y + r.h * di / doors;
+            s += '<line x1="' + (ox + r.x * sc).toFixed(1) + '" y1="' + (oy + ly * sc).toFixed(1) + '" x2="' + (ox + (r.x + r.w) * sc).toFixed(1) + '" y2="' + (oy + ly * sc).toFixed(1) + '" stroke="#000" stroke-width="1"/>';
+          }
+        }
+      }
+    }
+    s += '<text x="' + (ox + (r.x + r.w / 2) * sc).toFixed(1) + '" y="' + (oy + (r.y + r.h / 2) * sc - 2).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="bold">' + esc(unitLabel(u)) + '</text>';
+    s += '<text x="' + (ox + (r.x + r.w / 2) * sc).toFixed(1) + '" y="' + (oy + (r.y + r.h / 2) * sc + 12).toFixed(1) + '" text-anchor="middle" font-size="10">' + (u.width / 10) + '×' + (u.height / 10) + ' سم</text>';
+  });
+  s += wallChainSvg("back") + wallChainSvg("left") + wallChainSvg("right");
+  s += dimV(ox + PW + 90, oy, oy + PH, (RD / 10) + " سم");
+  s += '</svg>';
+  var html = '<h2>مسقط أفقي (من فوق) — رسمة نظيفة</h2>' + s;
+  // clean elevations, one per wall that has units
+  [["back", "واجهة حيطة الظهر"], ["left", "واجهة الحيطة الشمال"], ["right", "واجهة الحيطة اليمين"]].forEach(function(wd){
+    var wall = wd[0];
+    var wunits = d.units.filter(function(u){ return u.wall === wall; });
+    if (!wunits.length) return;
+    var len = wallLength(d, wall);
+    var esc2 = 600 / Math.max(len, RH);
+    var ex = 70, ey = 50, EW = Math.round(len * esc2), EH = Math.round(RH * esc2);
+    var s2 = '<svg width="' + (EW + 180) + '" height="' + (EH + 110) + '" viewBox="0 0 ' + (EW + 180) + ' ' + (EH + 110) + '" style="max-width:100%;height:auto;background:#fff">';
+    s2 += '<rect x="' + ex + '" y="' + ey + '" width="' + EW + '" height="' + EH + '" fill="none" stroke="#000" stroke-width="2"/>';
+    s2 += '<text x="' + (ex - 8) + '" y="' + (ey + EH + 4) + '" text-anchor="end" font-size="10">0</text>';
+    s2 += '<text x="' + (ex - 8) + '" y="' + (ey + 4) + '" text-anchor="end" font-size="10">' + (RH / 10) + ' سم</text>';
+    wunits.sort(function(a, b){ return a.offset - b.offset; }).forEach(function(u){
+      var ux = ex + u.offset * esc2, uw = u.width * esc2;
+      var uy = ey + (RH - unitY(u) - u.height) * esc2, uh = u.height * esc2;
+      s2 += '<rect x="' + ux.toFixed(1) + '" y="' + uy.toFixed(1) + '" width="' + uw.toFixed(1) + '" height="' + uh.toFixed(1) + '" fill="none" stroke="#000" stroke-width="1.5"/>';
+      var doors = (u.doors || 0);
+      for (var i = 1; i < doors; i++){
+        var lx = ux + uw * i / doors;
+        s2 += '<line x1="' + lx.toFixed(1) + '" y1="' + uy.toFixed(1) + '" x2="' + lx.toFixed(1) + '" y2="' + (uy + uh).toFixed(1) + '" stroke="#000" stroke-width="1"/>';
+      }
+      var dr = u.drawers || 0;
+      for (var j = 1; j < dr; j++){
+        var ly = uy + uh * j / dr;
+        s2 += '<line x1="' + ux.toFixed(1) + '" y1="' + ly.toFixed(1) + '" x2="' + (ux + uw).toFixed(1) + '" y2="' + ly.toFixed(1) + '" stroke="#000" stroke-width="1"/>';
+      }
+      s2 += '<text x="' + (ux + uw / 2).toFixed(1) + '" y="' + (uy + uh / 2 - 2).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="bold">' + esc(unitLabel(u)) + '</text>';
+      s2 += '<text x="' + (ux + uw / 2).toFixed(1) + '" y="' + (uy + uh / 2 + 12).toFixed(1) + '" text-anchor="middle" font-size="10">' + (u.width / 10) + '×' + (u.height / 10) + ' سم</text>';
+      s2 += dimH(ux, ux + uw, ey + EH + 26, (u.width / 10) + "");
+    });
+    s2 += dimV(ex + EW + 26, ey, ey + EH, (RH / 10) + " سم");
+    s2 += '</svg>';
+    html += '<h2>' + wd[1] + '</h2>' + s2;
+  });
+  var w = window.open("", "_blank");
+  if (!w){ setStatus("المتصفح منع فتح نافذة الطباعة — فعّل النوافذ المنبثقة", "err"); return; }
+  var today = new Date();
+  var dateStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
+  w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>رسمة 2D نظيفة — ' + esc(state.data.name || "مطبخ") + '</title><style>body{font-family:sans-serif;padding:16px;color:#111}h1{font-size:18px}h2{font-size:15px;margin-top:26px}svg{max-width:100%;height:auto}@media print{body{padding:0}}</style></head><body><h1>رسمة 2D نظيفة بالأبعاد — ' + esc(state.data.name || "مطبخ") + '</h1><p>الغرفة ' + (RW / 10) + ' × ' + (RD / 10) + ' سم، الارتفاع ' + (RH / 10) + ' سم — كل المقاسات بالسنتيمتر — ' + dateStr + '</p>' + html + '</body></html>');
+  w.document.close();
+  w.focus(); w.print();
 }
 function d2dElevSvgToRoom(evt){
   var svg = $("d2dElevSvg"); if (!svg) return null;
@@ -4854,7 +5009,7 @@ function d2dRenderProps(){
   h += fld("عدد الأدراج", u.drawers || 0, 0, 5, 1, "drawers");
   h += fld("الفواصل", unitDividers(u), 0, 6, 1, "dividers");
   h += '</div><div class="btnrow" style="margin-top:8px">' +
-    ((unitDiagonal(u) || u.cornerL || u.corner2d) ? '' : '<button type="button" class="btn" id="d2dEditShape">✏️ تعديل الشكل بالنقاط</button>') +
+    ((u.cornerL || u.corner2d) ? '' : '<button type="button" class="btn" id="d2dEditShape">✏️ تعديل الشكل بالنقاط</button>') +
     '<button type="button" class="btn danger-o" id="d2dDel">حذف الوحدة</button></div></div>';
   host.innerHTML = h;
   host.querySelectorAll("input[data-k]").forEach(function(inp){
@@ -4889,8 +5044,21 @@ function d2dRenderProps(){
 // editing a unit's shape with points. A plain rectangle, or the notched polygon
 // when the unit already has a back-corner notch. The front edge (z = depth) is
 // split into one segment per door so the door count is preserved.
+// v55.8: a diagonal corner unit starts as its real pentagon (cut side follows
+// the 3D rule — cut at the right end when the unit sits at the wall's right
+// end, else at the left), with the diagonal edge marked as its door.
 function d2dUnitOutlineLocal(u){
   var W = u.width, D = u.depth;
+  if (unitDiagonal(u)){
+    var b = cornerB(u), dd = cornerD(u);
+    var right = (u.offset + u.width) >= wallLength(state.data, u.wall) - 10;
+    var pts, diagEdge;
+    if (right){ pts = [[0, 0], [W, 0], [W, dd], [b, D], [0, D]]; diagEdge = 2; }
+    else { pts = [[0, 0], [W, 0], [W, D], [W - b, D], [0, dd]]; diagEdge = 3; }
+    var doorEdges = {};
+    if ((u.doors || 0) > 0) doorEdges[diagEdge] = true;
+    return { pts: pts, doorEdges: doorEdges };
+  }
   var n = getNotch(u), hasN = n.w > 0 && n.d > 0;
   var pts;
   if (hasN){
@@ -4926,8 +5094,10 @@ function d2dUnitOutlineLocal(u){
 // shape starts closed; saving converts the unit to a custom footprint unit.
 function d2dEditUnitShape(u){
   if (!u) return;
-  if (unitDiagonal(u) || u.cornerL || u.corner2d){
-    toast("الركنيات والوحدات المائلة مش بتتعدل بالنقاط دلوقتي");
+  // v55.8: diagonal corner units ARE editable now (their pentagon outline is
+  // built in d2dUnitOutlineLocal); only L / two-door corner units are excluded.
+  if (u.cornerL || u.corner2d){
+    toast("الركنيات الـ L والركنية ببابين مش بتتعدل بالنقاط دلوقتي");
     return;
   }
   var outline, doorObj = {};
@@ -5004,7 +5174,7 @@ function d2dSaveEditedShape(){
     footprint: local, doorEdges: doorArr, doors: doorArr.length,
     dividers: Math.max(0, doorArr.length - 1),
     width: uw, depth: ud, offset: off,
-    notch: { w: 0, d: 0, side: "left" },
+    notch: { w: 0, d: 0, side: "left" }, diagonal: false,
     drawers: 0, sink: false, stove: false, dishRack: false, oven: false, ovenMw: false, washing: false, baluhat: false
   });
   d2dDraw = null;
@@ -5043,7 +5213,10 @@ function d2dDeletePoint(){
   pts.splice(k, 1);
   d2dDraw.doorEdges = nd;
   d2dDraw.selIdx = null;
-  if (d2dDraw.done) d2dDraw.done = false; // reopen the shape for editing
+  // v55.8: reopening the shape after a delete is only for a NEW draw — in
+  // edit mode the polygon stays closed (it just has one fewer vertex), so
+  // the save button stays available
+  if (d2dDraw.done && !d2dDraw.editMode) d2dDraw.done = false; // reopen the shape for editing
   renderPlan2D();
   setStatus("اتحذفت النقطة " + (k + 1) + " — كمّل الرسم", "ok");
 }
@@ -6776,7 +6949,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v55.7 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v55.8 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
