@@ -309,7 +309,7 @@ main{padding-bottom:40px}
       <label class="flabel" style="margin-top:12px"><span>صورة ملمس للحوائط (JPG/PNG)</span><input type="file" id="wallTexUpload" accept="image/*"></label>
       <div class="btnrow" style="margin-top:8px"><button type="button" class="btn" id="btnClearWallTex">مسح ملمس الحوائط</button></div>
       <p class="tiny dim" id="wallTexStatus" style="margin-top:6px">الملمس بيغلب اللون، وبيتخزن على جهازك بس ومش بيتنقل مع ملف المشروع — أما اللون فبيتحفظ مع المشروع وبيتنقل معاه.</p>
-      <label class="flabel" style="margin-top:10px"><span>الحيطة الرابعة (الأمامية)</span><select id="selFrontWall"><option value="no">مخفية — عشان تشوف المطبخ</option><option value="yes">ظاهرة في الـ3D</option></select></label>
+      <p class="small dim" style="margin-top:10px">الحيطة الرابعة (الأمامية) بقت حيطة وحدات كاملة: اختار «الحائط الأمامي» من أزرار الحيطان وضيف عليها وحدات زي باقي الحيطان. أي حيطة بين الكاميرا والمطبخ بتختفي لوحدها عشان ما تحجبش الرؤية، والوحدات تفضل ظاهرة.</p>
       <label class="flabel" style="margin-top:10px"><span>ملاحظات المشروع</span><textarea id="inpNotes" rows="2" maxlength="500" placeholder="مثال: السعر شامل التركيب، التنفيذ خلال أسبوعين من التعاقد"></textarea></label>
     </div>
 
@@ -318,7 +318,7 @@ main{padding-bottom:40px}
       <h2>أعمدة مبنية في الحيطة</h2>
       <p class="small dim" style="margin-top:2px">لو في عمود خرسانة أو مباني بارز من الحيطة، ضيفه هنا بمقاسه ومكانه — هيظهر في الـ 3D وفي الكروكي، وأي وحدة تتحط في ركنه هتاخد خلع العمود تلقائيًا بمقاسه وتلف حواليه (ولو بعدت عنه الخلع يتشال لوحده). العمود اللي في الكورنر ضيفه على كل حيطة بمقاسه.</p>
       <div class="grid3" style="margin-top:10px">
-        <label class="flabel"><span>الحيطة</span><select id="colWall"><option value="back">حيطة الظهر</option><option value="left">الحيطة الشمال</option><option value="right">الحيطة اليمين</option></select></label>
+        <label class="flabel"><span>الحيطة</span><select id="colWall"><option value="back">حيطة الظهر</option><option value="left">الحيطة الشمال</option><option value="right">الحيطة اليمين</option><option value="front">الحيطة الأمامية</option></select></label>
         <label class="flabel"><span>البُعد من بداية الحيطة (سم)</span><input type="number" id="colOffset" value="100" min="0" step="5"></label>
         <label class="flabel"><span>عرض العمود (سم)</span><input type="number" id="colWidth" value="40" min="10" step="5"></label>
         <label class="flabel"><span>بروز العمود من الحيطة (سم)</span><input type="number" id="colDepth" value="20" min="5" step="5"></label>
@@ -333,7 +333,7 @@ main{padding-bottom:40px}
       <p class="small dim" style="margin-top:2px">ضيف باب أو شباك على الحيطة بمقاسه ومكانه — هيظهر في الـ 3D وفي المخطط والكروكي، والوحدات مش هتتداخل معاه في السحب ولا في الإضافة.</p>
       <div class="grid3" style="margin-top:10px">
         <label class="flabel"><span>النوع</span><select id="opKind"><option value="door">باب</option><option value="window">شباك</option></select></label>
-        <label class="flabel"><span>الحيطة</span><select id="opWall"><option value="back">حيطة الظهر</option><option value="left">الحيطة الشمال</option><option value="right">الحيطة اليمين</option></select></label>
+        <label class="flabel"><span>الحيطة</span><select id="opWall"><option value="back">حيطة الظهر</option><option value="left">الحيطة الشمال</option><option value="right">الحيطة اليمين</option><option value="front">الحيطة الأمامية</option></select></label>
         <label class="flabel"><span>البُعد من بداية الحيطة (سم)</span><input type="number" id="opOffset" value="150" min="0" step="5"></label>
         <label class="flabel"><span>العرض (سم)</span><input type="number" id="opWidth" value="90" min="30" step="5"></label>
         <label class="flabel"><span>الارتفاع (سم)</span><input type="number" id="opHeight" value="210" min="30" step="5"></label>
@@ -1768,7 +1768,7 @@ var UNIT_TYPES = [
   { id:"wall-1d", name:"علوية ضلفة", kind:"wall", defW:450, defH:720, defD:320, doors:1, drawers:0, shelves:2, doorStyle:"solid" },
   { id:"wall-2d", name:"علوية ضلفتين", kind:"wall", defW:800, defH:720, defD:320, doors:2, drawers:0, shelves:2, doorStyle:"solid" },
   { id:"wall-glass", name:"علوية زجاج", kind:"wall", defW:800, defH:720, defD:320, doors:2, drawers:0, shelves:2, doorStyle:"glass" },
-  { id:"wall-open", name:"علوية أرفف مفتوحة", kind:"wall", defW:600, defH:720, defD:320, doors:0, drawers:0, shelves:3, doorStyle:"solid" },
+  { id:"wall-open", name:"علوية أرفف مفتوحة", kind:"wall", defW:600, defH:720, defD:320, doors:0, drawers:0, shelves:3, doorStyle:"solid", openShelves:true },
   { id:"wall-hood", name:"علوية شفاط قصيرة", kind:"wall", defW:900, defH:450, defD:320, doors:2, drawers:0, shelves:1, doorStyle:"solid" },
   { id:"tall-store", name:"طويلة مخزن", kind:"tall", defW:600, defH:2100, defD:560, doors:2, drawers:0, shelves:4, doorStyle:"solid" },
   { id:"tall-oven", name:"طويلة فرن وميكروويف", kind:"tall", defW:600, defH:2100, defD:560, doors:0, drawers:0, shelves:1, doorStyle:"solid", ovenMw:true },
@@ -1794,7 +1794,7 @@ var UNIT_TYPES = [
   { id:"top-3d", name:"دور علوي 3 ضلف", kind:"top", defW:1200, defH:600, defD:320, doors:3, drawers:0, shelves:1, doorStyle:"solid" },
   { id:"top-corner", name:"دور علوي ركن", kind:"top", defW:600, defH:600, defD:320, doors:1, drawers:0, shelves:1, doorStyle:"solid", cornerL:true },
   { id:"top-corner-2d", name:"ركنية ببابين دور علوي", kind:"top", defW:900, defH:600, defD:320, doors:2, drawers:0, shelves:1, doorStyle:"solid", cornerL:true, corner2d:true },
-  { id:"top-open", name:"دور علوي أرفف مفتوحة", kind:"top", defW:600, defH:600, defD:320, doors:0, drawers:0, shelves:2, doorStyle:"solid" },
+  { id:"top-open", name:"دور علوي أرفف مفتوحة", kind:"top", defW:600, defH:600, defD:320, doors:0, drawers:0, shelves:2, doorStyle:"solid", openShelves:true },
   { id:"wall-dishrack", name:"علوية مطبقية", kind:"wall", defW:800, defH:720, defD:320, doors:2, drawers:0, shelves:1, doorStyle:"glass", dishRack:true },
   { id:"wall-diag", name:"ركن زاوية مائل (علوي)", kind:"wall", defW:700, defH:720, defD:600, doors:1, drawers:0, shelves:2, doorStyle:"glass", diagonal:true },
   { id:"base-diag", name:"ركن زاوية مائل (سفلي)", kind:"base", defW:800, defH:860, defD:800, doors:1, drawers:0, shelves:1, doorStyle:"solid", diagonal:true },
@@ -1816,7 +1816,11 @@ var UNIT_TYPES = [
   { id:"base-pandrawers", name:"سفلية أدراج عميقة (أواني)", kind:"base", defW:600, defH:860, defD:560, doors:0, drawers:2, shelves:0, doorStyle:"solid" },
   { id:"base-baluhat", name:"بالوهات (أدراج بصل)", kind:"base", defW:600, defH:860, defD:560, doors:0, drawers:3, shelves:0, doorStyle:"solid", baluhat:true },
   { id:"base-sink-double", name:"وحدة حوض مزدوج", kind:"base", defW:1200, defH:860, defD:560, doors:2, drawers:0, shelves:0, doorStyle:"solid", sink:true },
-  { id:"wall-flap", name:"علوية باب قلاب", kind:"wall", defW:600, defH:720, defD:320, doors:1, drawers:0, shelves:2, doorStyle:"solid", flap:true }
+  { id:"wall-flap", name:"علوية باب قلاب", kind:"wall", defW:600, defH:720, defD:320, doors:1, drawers:0, shelves:2, doorStyle:"solid", flap:true },
+  { id:"base-carousel", name:"ركنة دوّارة (كاروسيل)", kind:"base", defW:900, defH:860, defD:900, doors:2, drawers:0, shelves:2, doorStyle:"solid", carousel:true },
+  { id:"base-open", name:"سفلية أرفف مفتوحة", kind:"base", defW:800, defH:860, defD:560, doors:0, drawers:0, shelves:2, doorStyle:"solid", openShelves:true },
+  { id:"tall-broom", name:"طويلة مكنسة وأدوات تنظيف", kind:"tall", defW:500, defH:2100, defD:560, doors:1, drawers:0, shelves:1, doorStyle:"solid", broom:true },
+  { id:"tall-fridge-builtin", name:"طويلة ثلاجة مدمجة", kind:"tall", defW:700, defH:2100, defD:650, doors:2, drawers:0, shelves:0, doorStyle:"solid", fridgeBuiltIn:true }
 ];
 function unitType(id){ for (var i=0;i<UNIT_TYPES.length;i++) if (UNIT_TYPES[i].id===id) return UNIT_TYPES[i]; return UNIT_TYPES[0]; }
 function unitLabel(u){ var c=(u.customName||"").trim(); return c || unitType(u.type).name; }
@@ -1830,6 +1834,10 @@ function unitOven(u){ return u.oven != null ? !!u.oven : !!unitType(u.type).oven
 function unitOvenMw(u){ return u.ovenMw != null ? !!u.ovenMw : !!unitType(u.type).ovenMw; }
 function unitBaluhat(u){ return u.baluhat != null ? !!u.baluhat : !!unitType(u.type).baluhat; }
 function unitWashing(u){ return u.washing != null ? !!u.washing : !!unitType(u.type).washing; }
+function unitCarousel(u){ return u.carousel != null ? !!u.carousel : !!unitType(u.type).carousel; }
+function unitBroom(u){ return u.broom != null ? !!u.broom : !!unitType(u.type).broom; }
+function unitOpenShelves(u){ return u.openShelves != null ? !!u.openShelves : !!unitType(u.type).openShelves; }
+function unitFridgeBuiltIn(u){ return u.fridgeBuiltIn != null ? !!u.fridgeBuiltIn : !!unitType(u.type).fridgeBuiltIn; }
 function getNotch(u){ var n = u.notch || {}; return { w: Math.max(0, n.w || 0), d: Math.max(0, n.d || 0), side: n.side === "right" ? "right" : "left" }; }
 function getFixed(u){ var f = u.fixed || {}; return { w: Math.max(0, f.w || 0), side: f.side === "left" ? "left" : "right" }; }
 
@@ -1887,7 +1895,7 @@ var PRICE_FIELDS = [
   ["sinkPrice","حوض (ج)"],["dishRackPrice","مطبقية (ج)"],["fridgePrice","ثلاجة (ج)"],["ovenPrice","فرن (ج)"],["hobPrice","مسطح (ج)"],["hoodPrice","شفاط (ج)"],["dishwasherPrice","غسالة أطباق (ج)"],["washingPrice","غسالة ملابس (ج)"],["microwavePrice","ميكروويف (ج)"],["laborPerMeter","مصنعية (ج/متر)"],["profitPercent","هامش الربح (٪)"]
 ];
 
-var WALLS = [ {id:"back",name:"الحائط الخلفي"}, {id:"left",name:"الحائط الأيسر"}, {id:"right",name:"الحائط الأيمن"} ];
+var WALLS = [ {id:"back",name:"الحائط الخلفي"}, {id:"left",name:"الحائط الأيسر"}, {id:"right",name:"الحائط الأيمن"}, {id:"front",name:"الحائط الأمامي"} ]; // v60: the fourth wall is a full unit wall
 function unitThumb(w, h, d, doors, drawers, style, extra){
   var W = 56, H = 44, pad = 3;
   var bh = Math.max(14, Math.min(38, Math.round(10 + (h / 2100) * 30)));
@@ -2033,7 +2041,7 @@ function makeCustomUnit(spec, wall, offset){
     sink: spec.kind==="base" ? !!spec.sink : false, stove: spec.kind==="base" ? !!spec.stove : false,
     notch:{w:0,d:0,side:'left'}, fixed:{w:0,side:'right'}, dishRack:false, diagonal:false };
 }
-function wallLength(data, wall){ return wall === "back" ? data.room.width : data.room.depth; }
+function wallLength(data, wall){ return (wall === "back" || wall === "front") ? data.room.width : data.room.depth; }
 function nextOffset(data, wall, kind, heightMm){
   var y0 = mountYFor(kind), h0 = (heightMm != null ? heightMm : (kind === "tall" ? 2000 : kind === "base" ? 860 : 720));
   var end = 0;
@@ -2168,7 +2176,7 @@ function cutUnitPolygon(u, data, ded, poly){
   if (!poly.drawn){
     // outline door segments run right-to-left in local coords; editor door
     // order is viewer-left first (small x on the back wall, large x on sides)
-    doorEdges.sort(function(a, b){ return u.wall === "back" ? a.midX - b.midX : b.midX - a.midX; });
+    doorEdges.sort(function(a, b){ return (u.wall === "back" || u.wall === "front") ? a.midX - b.midX : b.midX - a.midX; });
   }
   var doorCount = doorEdges.length;
   var rows = (kind === "tall" && doorCount > 1 && !poly.drawn) ? 2 : 1;
@@ -2179,7 +2187,7 @@ function cutUnitPolygon(u, data, ded, poly){
     if (doorGlazed(u, di)) addSheet(glass, "زجاج ضلفة", e.len - gap, doorH - gap, rows, "glass");
     else addSheet(infill, "ضلفة — حشو", e.len - gap, doorH - gap, rows * ded.doorFaces, sheet);
   });
-  if (u.shelves > 0){
+  if (u.shelves > 0 && !unitCarousel(u)){
     edges.forEach(function(e){
       if (e.vert) addCut(shelves, "عمق — رف (شطف 45°)", e.len - conn2, u.shelves);
       else if (e.horiz) addCut(shelves, "عرض — رف (شطف 45°)", e.len - conn2, u.shelves);
@@ -2219,7 +2227,7 @@ function cutUnitPolygon(u, data, ded, poly){
     sectors:{ frame:frame, frameDepth:frameDepth, doors:doors, shelves:shelves, drawers:drawers, handles:handles },
     infill:infill, glass:glass,
     hinges: doorCount * rows * 2, handles: handleCount, handleScrews: handleScrews,
-    runners:u.drawers, legs: kind === "base" ? 4 : 0, golaMm: isGola ? W : 0, shelfSupports:u.shelves * 4,
+    runners:u.drawers, legs: kind === "base" ? 4 : 0, golaMm: isGola ? W : 0, shelfSupports: unitCarousel(u) ? 0 : u.shelves * 4, carousels: unitCarousel(u) ? 1 : 0,
     hasSink:unitSink(u), hasStove:unitStove(u), dishRack: unitDishRack(u) ? 1 : 0 };
 }
 function cutUnit(u, data, ded){
@@ -2284,7 +2292,7 @@ function cutUnit(u, data, ded){
       if (glazed > 0) addSheet(glass, "زجاج ضلفة", doorW - gap, doorH - gap, glazed, "glass");
     }
   }
-  if (u.shelves > 0){
+  if (u.shelves > 0 && !unitCarousel(u)){
     addCut(shelves, "عرض — رف (شطف 45°)", W - conn2, u.shelves * 2);
     addCut(shelves, "عمق — رف (شطف 45°)", D - conn2, u.shelves * 2);
   }
@@ -2312,7 +2320,7 @@ function cutUnit(u, data, ded){
     sectors:{ frame:frame, frameDepth:frameDepth, doors:doors, shelves:shelves, drawers:drawers, handles:handles },
     infill:infill, glass:glass,
     hinges: doorCount * rows * 2, handles: handleCount, handleScrews: handleScrews,
-    runners:u.drawers, legs: kind === "base" ? 4 : 0, golaMm: isGola ? W : 0, shelfSupports:u.shelves * 4,
+    runners:u.drawers, legs: kind === "base" ? 4 : 0, golaMm: isGola ? W : 0, shelfSupports: unitCarousel(u) ? 0 : u.shelves * 4, carousels: unitCarousel(u) ? 1 : 0,
     hasSink:unitSink(u), hasStove:unitStove(u), dishRack: unitDishRack(u) ? 1 : 0 };
 }
 function distributeBars(pieces, barLenCm, ded, pool){
@@ -2398,7 +2406,7 @@ function cutProject(data){
   var perUnit = data.units.map(function(u){ return cutUnit(u, data, ded); });
   var sectors = { frame:[], frameDepth:[], doors:[], shelves:[], drawers:[], handles:[] };
   var infill = [], glass = [];
-  var hinges=0, handles=0, handleScrews=0, runners=0, legs=0, golaMm=0, baseUnits=0, shelfSupports=0, sinks=0, dishRacks=0, baseLinearMm=0;
+  var hinges=0, handles=0, handleScrews=0, runners=0, legs=0, golaMm=0, baseUnits=0, shelfSupports=0, sinks=0, dishRacks=0, carousels=0, baseLinearMm=0;
   perUnit.forEach(function(c){
     ["frame","frameDepth","doors","shelves","drawers","handles"].forEach(function(k){
       c.sectors[k].forEach(function(p){ addCut(sectors[k], p.label, p.length, p.count); });
@@ -2407,7 +2415,7 @@ function cutProject(data){
     c.glass.forEach(function(s){ addSheet(glass, s.label, s.w, s.h, s.count, s.material); });
     hinges += c.hinges; handles += c.handles; handleScrews += c.handleScrews || 0; runners += c.runners; legs += c.legs; shelfSupports += c.shelfSupports;
     if (c.hasSink) sinks += 1;
-    dishRacks += c.dishRack || 0; golaMm += c.golaMm || 0;
+    dishRacks += c.dishRack || 0; golaMm += c.golaMm || 0; carousels += c.carousels || 0;
     if (unitKind(c.unit) === "base"){ baseLinearMm += c.unit.width; baseUnits += 1; }
   });
   var store = loadLeftovers();
@@ -2441,21 +2449,21 @@ function cutProject(data){
   profiles.sort(function(a,b){ return b.length - a.length; });
   var totalProfileMm = profiles.reduce(function(s,p){ return s + p.length * p.count; }, 0);
   var sheets = infill.concat(glass);
-  var wallLedM = 0, stoves = 0, baseRunByWall = { back:0, left:0, right:0 };
+  var wallLedM = 0, stoves = 0, baseRunByWall = { back:0, left:0, right:0, front:0 };
   data.units.forEach(function(u){
     var k = unitKind(u);
     if (k === "wall" || k === "top") wallLedM += u.width / 1000;
     if (k === "base"){ baseRunByWall[u.wall] = (baseRunByWall[u.wall] || 0) + u.width; if (unitStove(u)) stoves += 1; }
   });
   var worktopSeams = 0, wallsWithBase = 0;
-  ["back","left","right"].forEach(function(w){ var r = baseRunByWall[w] || 0; if (r > 0) wallsWithBase += 1; if (r > 3000) worktopSeams += Math.ceil(r / 3000) - 1; });
+  ["back","left","right","front"].forEach(function(w){ var r = baseRunByWall[w] || 0; if (r > 0) wallsWithBase += 1; if (r > 3000) worktopSeams += Math.ceil(r / 3000) - 1; });
   return { perUnit:perUnit, profiles:profiles, sheets:sheets, sectors:sectors, dist:dist,
     totalProfileMm:totalProfileMm, barsNeeded:grandBars, grandBars:grandBars, handleBars:handleBars,
     frameBars:frameBars, frameDepthBars:frameDepthBars, doorBars:doorBars, shelfBars:shelfBars, drawerBars:drawerBars, frameType:ded.frameType,
     usableLeft:usableLeft, totalWaste:totalWaste, savedBars:savedBars, tooLong:tooLong,
     sheetsNeeded:pack.sheets, sheetUnplaced:pack.unplaced, storedLeft:store, poolLeft:pool,
     sheetAreaM2:sheetArea, glassAreaM2:glassArea, hinges:hinges, handles:handles, handleScrews:handleScrews, runners:runners,
-    legs:legs, golaMm:golaMm, baseUnits:baseUnits, shelfSupports:shelfSupports, sinks:sinks, dishRacks:dishRacks, baseLinearMeters: baseLinearMm / 1000,
+    legs:legs, golaMm:golaMm, baseUnits:baseUnits, shelfSupports:shelfSupports, sinks:sinks, dishRacks:dishRacks, carousels:carousels, baseLinearMeters: baseLinearMm / 1000,
     worktopAreaM2: baseLinearMm / 1000 * 0.6, worktopEdgeM: baseLinearMm / 1000 + 1.2 * wallsWithBase, worktopSeams: worktopSeams,
     worktopCutoutsSink: sinks, worktopCutoutsStove: stoves,
     backsplashAreaM2: baseLinearMm / 1000 * ((data.backsplashH || 60) / 100),
@@ -2557,6 +2565,7 @@ function cutListCsv(data){
   rows.push(["مفصلات", cut.hinges],
     (data.handleStyle || "bar") === "gola" ? ["بروفايل جولا (م)", (cut.golaMm / 1000).toFixed(2)] : ["مقابض (" + handleStyleName(data.handleStyle) + ")", cut.handles],
     ["مسامير مقابض", cut.handleScrews], ["مجاري أدراج", cut.runners], [_li3.label, _li3.count], ["حوامل أرفف", cut.shelfSupports]);
+  if (cut.carousels) rows.push(["طقم دوّار (كاروسيل)", cut.carousels]);
   return rows;
 }
 // ---------------- local storage (on this device only) ----------------
@@ -2847,7 +2856,7 @@ function overlapsAt(data, wall, off, width, y0, h0, excludeId, notchDepth){
 // move already-overlapping units to the first free gap (runs on project load); returns how many moved
 function repairOverlaps(data){
   var moved = 0;
-  ["back", "left", "right"].forEach(function(wall){
+  ["back", "left", "right", "front"].forEach(function(wall){
     var us = data.units.filter(function(u){ return u.wall === wall; }).sort(function(a, b){ return a.offset - b.offset; });
     us.forEach(function(u){
       var bad = data.units.some(function(o){ return o.id !== u.id && o.wall === wall && vOverlap(u, o) && u.offset < o.offset + o.width && u.offset + u.width > o.offset; });
@@ -3133,7 +3142,7 @@ function columnNotchFor(data, wall, off, width, depth){
     if (c.depth >= depth) return null; // column pokes through the unit front
     var atStart = lo === off, atEnd = hi === off + width;
     if (atStart === atEnd) return null; // column hits the middle, or covers the whole unit
-    found = { w: hi - lo, d: c.depth, side: (wall === "back") === atStart ? "left" : "right" };
+    found = { w: hi - lo, d: c.depth, side: (wall === "back" || wall === "front") === atStart ? "left" : "right" };
   }
   return found;
 }
@@ -4018,6 +4027,7 @@ function renderCut(){
     (data.handleStyle || "bar") === "gola" ? ["بروفايل جولا", (cut.golaMm / 1000).toFixed(2) + " م"] : ["مقابض (" + handleStyleName(data.handleStyle) + ")", cut.handles],
     ["مسامير مقابض", cut.handleScrews],
     ["مجاري أدراج", cut.runners], [_li2.label, _li2.count], ["حوامل أرفف", cut.shelfSupports], ["أحواض", cut.sinks]];
+  if (cut.carousels) acc.push(["طقم دوّار (كاروسيل)", cut.carousels]);
   html += "<div class='card'><h2>الإكسسوارات</h2><ul class='acc-list'>";
   html += acc.map(function(a){ return "<li>" + a[0] + ": <b class='tabnums'>" + a[1] + "</b></li>"; }).join("");
   html += "</ul><details><summary>التفصيل حسب كل وحدة</summary><ul class='perunit'>";
@@ -4153,21 +4163,23 @@ function renderPlan(){
   function wallLine(wall, a, b){
     if (wall === "back") return '<line x1="' + (ox + a*sc).toFixed(1) + '" y1="' + oy + '" x2="' + (ox + b*sc).toFixed(1) + '" y2="' + oy + '" stroke="#333" stroke-width="5"/>';
     if (wall === "left") return '<line x1="' + ox + '" y1="' + (oy + a*sc).toFixed(1) + '" x2="' + ox + '" y2="' + (oy + b*sc).toFixed(1) + '" stroke="#333" stroke-width="5"/>';
+    if (wall === "front") return '<line x1="' + (ox + (RW - b)*sc).toFixed(1) + '" y1="' + (oy + PH) + '" x2="' + (ox + (RW - a)*sc).toFixed(1) + '" y2="' + (oy + PH) + '" stroke="#333" stroke-width="5"/>';
     return '<line x1="' + (ox + PW) + '" y1="' + (oy + (RD - b)*sc).toFixed(1) + '" x2="' + (ox + PW) + '" y2="' + (oy + (RD - a)*sc).toFixed(1) + '" stroke="#333" stroke-width="5"/>';
   }
-  ["back","left","right"].forEach(function(w){ wallSegs(w).forEach(function(sg){ svg += wallLine(w, sg[0], sg[1]); }); });
+  ["back","left","right","front"].forEach(function(w){ wallSegs(w).forEach(function(sg){ svg += wallLine(w, sg[0], sg[1]); }); });
   data.units.forEach(function(u){
     var x, y, w, h;
     if (u.wall === "back"){ x = ox + u.offset * sc; y = oy; w = u.width * sc; h = u.depth * sc; }
     else if (u.wall === "left"){ x = ox; y = oy + u.offset * sc; w = u.depth * sc; h = u.width * sc; }
+    else if (u.wall === "front"){ x = ox + (RW - u.offset - u.width) * sc; y = oy + PH - u.depth * sc; w = u.width * sc; h = u.depth * sc; }
     else { x = ox + PW - u.depth * sc; y = oy + RD * sc - (u.offset + u.width) * sc; w = u.depth * sc; h = u.width * sc; }
     svg += planRect(x, y, w, h, "#f4e8d8", "#8a6844", unitLabel(u), (u.width / 10) + " سم");
     if (unitDiagonal(u)){
       var _LA = (u.width - cornerB(u)) * sc, _LB = (u.depth - cornerD(u)) * sc;
-      var dx1 = u.wall === "back" ? x + w : u.wall === "left" ? x + w - _LB : x;
-      var dy1 = u.wall === "back" ? y + h - _LB : u.wall === "left" ? y : y + h - _LA;
-      var dx2 = u.wall === "back" ? x + w - _LA : u.wall === "left" ? x + w : x + _LB;
-      var dy2 = u.wall === "back" ? y + h : u.wall === "left" ? y + _LA : y + h;
+      var dx1 = u.wall === "back" ? x + w : u.wall === "left" ? x + w - _LB : u.wall === "front" ? x : x;
+      var dy1 = u.wall === "back" ? y + h - _LB : u.wall === "left" ? y : u.wall === "front" ? y + h - _LB : y + h - _LA;
+      var dx2 = u.wall === "back" ? x + w - _LA : u.wall === "left" ? x + w : u.wall === "front" ? x + _LA : x + _LB;
+      var dy2 = u.wall === "back" ? y + h : u.wall === "left" ? y + _LA : u.wall === "front" ? y : y + h;
       svg += '<line x1="' + dx1.toFixed(1) + '" y1="' + dy1.toFixed(1) + '" x2="' + dx2.toFixed(1) + '" y2="' + dy2.toFixed(1) + '" stroke="#8a6844" stroke-width="1.5"/>';
     }
   });
@@ -4175,6 +4187,7 @@ function renderPlan(){
     var x, y, w, h;
     if (c.wall === "back"){ x = ox + c.offset * sc; y = oy; w = c.width * sc; h = c.depth * sc; }
     else if (c.wall === "left"){ x = ox; y = oy + c.offset * sc; w = c.depth * sc; h = c.width * sc; }
+    else if (c.wall === "front"){ x = ox + (RW - c.offset - c.width) * sc; y = oy + PH - c.depth * sc; w = c.width * sc; h = c.depth * sc; }
     else { x = ox + PW - c.depth * sc; y = oy + RD * sc - (c.offset + c.width) * sc; w = c.depth * sc; h = c.width * sc; }
     svg += planRect(x, y, w, h, "#c9c9c9", "#555", "عمود", (c.width / 10) + " سم");
   });
@@ -4182,6 +4195,7 @@ function renderPlan(){
     var t = applianceType(a.type), x, y, w, h;
     if (a.wall === "back"){ x = ox + a.offset * sc; y = oy; w = t.w * sc; h = t.d * sc; }
     else if (a.wall === "left"){ x = ox; y = oy + a.offset * sc; w = t.d * sc; h = t.w * sc; }
+    else if (a.wall === "front"){ x = ox + (RW - a.offset - t.w) * sc; y = oy + PH - t.d * sc; w = t.w * sc; h = t.d * sc; }
     else { x = ox + PW - t.d * sc; y = oy + RD * sc - (a.offset + t.w) * sc; w = t.d * sc; h = t.w * sc; }
     svg += planRect(x, y, w, h, "#dfe8f0", "#2c5f8a", t.name, (t.w / 10) + " سم");
   });
@@ -4190,10 +4204,11 @@ function renderPlan(){
     function P(a, d){
       if (o.wall === "back") return [ox + a*sc, oy + d*sc];
       if (o.wall === "left") return [ox + d*sc, oy + a*sc];
+      if (o.wall === "front") return [ox + (RW - a)*sc, oy + (RD - d)*sc];
       return [ox + PW - d*sc, oy + (RD - a)*sc];
     }
     // hinge along-coordinate, as seen facing the wall from inside the room
-    var hingeA = (o.wall === "back")
+    var hingeA = (o.wall === "back" || o.wall === "front")
       ? (o.swing === "left" ? o.offset : o.offset + w)
       : (o.swing === "left" ? o.offset + w : o.offset);
     var otherA = hingeA === o.offset ? o.offset + w : o.offset;
@@ -4215,10 +4230,11 @@ function renderPlan(){
   });
   svg += dimH(ox, ox + PW, oy - 22, (RW / 10) + " سم");
   svg += dimV(ox - 22, oy, oy + PH, (RD / 10) + " سم");
-  wallItems("back").forEach(function(u){ svg += dimH(ox + u.offset * sc, ox + (u.offset + u.width) * sc, oy + PH + 26, (u.width / 10) + ""); });
+  wallItems("back").forEach(function(u){ svg += dimH(ox + u.offset * sc, ox + (u.offset + u.width) * sc, oy - 46, (u.width / 10) + ""); });
   wallItems("left").forEach(function(u){ svg += dimV(ox - 46, oy + u.offset * sc, oy + (u.offset + u.width) * sc, (u.width / 10) + ""); });
   wallItems("right").forEach(function(u){ svg += dimV(ox + PW + 26, oy + RD * sc - (u.offset + u.width) * sc, oy + RD * sc - u.offset * sc, (u.width / 10) + ""); });
-  svg += '<text x="' + (ox + PW / 2) + '" y="' + (oy + PH + 52) + '" text-anchor="middle" font-size="12" font-weight="bold">مسقط أفقي — حيطة الظهر تحت، الشمال على الشمال، اليمين على اليمين</text>';
+  wallItems("front").forEach(function(u){ svg += dimH(ox + (RW - u.offset - u.width) * sc, ox + (RW - u.offset) * sc, oy + PH + 26, (u.width / 10) + ""); });
+  svg += '<text x="' + (ox + PW / 2) + '" y="' + (oy + PH + 52) + '" text-anchor="middle" font-size="12" font-weight="bold">مسقط أفقي — حيطة الظهر فوق، الشمال على الشمال، اليمين على اليمين، الأمامية تحت</text>';
   svg += "</svg>";
   function elevation(wall, title){
     var len = wallLength(data, wall), es = 700 / len, base = Math.round(2700 * es) + 40;
@@ -4298,7 +4314,7 @@ function renderPlan(){
     return out;
   }
   function unitSheet(){
-    var order = { back: 0, left: 1, right: 2 };
+    var order = { back: 0, left: 1, right: 2, front: 3 };
     var list = (data.units || []).slice().sort(function(a, b){
       var d = (order[a.wall] || 0) - (order[b.wall] || 0); return d !== 0 ? d : a.offset - b.offset;
     });
@@ -4468,7 +4484,8 @@ function renderPlan(){
   el.innerHTML = "<h3 class='dim'>مسقط أفقي (من أعلى)</h3>" + svg +
     (wallHasItems("back") ? elevation("back", "واجهة حيطة الظهر") : "") +
     (wallHasItems("left") ? elevation("left", "واجهة الحيطة الشمال") : "") +
-    (wallHasItems("right") ? elevation("right", "واجهة الحيطة اليمين") : "") + unitSheet();
+    (wallHasItems("right") ? elevation("right", "واجهة الحيطة اليمين") : "") +
+    (wallHasItems("front") ? elevation("front", "واجهة الحيطة الأمامية") : "") + unitSheet();
 }
 // ---------------- v55: interactive 2D designer ----------------
 // A top-view editor in the plan tab: click a wall to add a unit, drag a unit along
@@ -4489,6 +4506,7 @@ function d2dRectMm(u){
   var RW = state.data.room.width, RD = state.data.room.depth;
   if (u.wall === "back") return { x: u.offset, y: 0, w: u.width, h: u.depth };
   if (u.wall === "left") return { x: 0, y: u.offset, w: u.depth, h: u.width };
+  if (u.wall === "front") return { x: RW - u.offset - u.width, y: RD - u.depth, w: u.width, h: u.depth };
   return { x: RW - u.depth, y: RD - u.offset - u.width, w: u.depth, h: u.width };
 }
 // v55: a footprint point (mm, relative to the unit's bounding-box origin) -> room mm
@@ -4496,11 +4514,13 @@ function d2dFootprintPoint(u, p){
   var RW = state.data.room.width, RD = state.data.room.depth;
   if (u.wall === "back") return { x: u.offset + p[0], y: p[1] };
   if (u.wall === "left") return { x: p[1], y: u.offset + p[0] };
+  if (u.wall === "front") return { x: RW - u.offset - p[0], y: RD - p[1] };
   return { x: RW - u.depth + p[1], y: RD - u.offset - p[0] };
 }
 function d2dAxis(wall, x, y){
   if (wall === "back") return x;
   if (wall === "left") return y;
+  if (wall === "front") return state.data.room.width - x;
   return state.data.room.depth - y;
 }
 function d2dSvgToRoom(evt){
@@ -4518,10 +4538,9 @@ function d2dScale(){
 }
 function d2dNearestWall(x, y){
   var RW = state.data.room.width, RD = state.data.room.depth;
-  var db = y, dl = x, dr = RW - x;
-  if (db <= dl && db <= dr) return "back";
-  if (dl <= dr) return "left";
-  return "right";
+  var db = y, dl = x, dr = RW - x, df = RD - y;
+  var m = Math.min(db, dl, dr, df);
+  return m === db ? "back" : m === dl ? "left" : m === dr ? "right" : "front";
 }
 function renderPlan2D(){
   var host = $("plan2d"); if (!host) return;
@@ -4543,12 +4562,13 @@ function renderPlan2D(){
   s += '<text x="' + (ox + PW / 2) + '" y="' + (oy - 12) + '" text-anchor="middle" font-size="12" font-weight="bold">حيطة الظهر — ' + (RW / 10) + ' سم</text>';
   s += '<text x="' + (ox - 12) + '" y="' + (oy + PH / 2) + '" text-anchor="middle" font-size="12" font-weight="bold" transform="rotate(-90 ' + (ox - 12) + ' ' + (oy + PH / 2) + ')">الحيطة الشمال — ' + (RD / 10) + ' سم</text>';
   s += '<text x="' + (ox + PW + 12) + '" y="' + (oy + PH / 2) + '" text-anchor="middle" font-size="12" font-weight="bold" transform="rotate(90 ' + (ox + PW + 12) + ' ' + (oy + PH / 2) + ')">الحيطة اليمين — ' + (RD / 10) + ' سم</text>';
+  s += '<text x="' + (ox + PW / 2) + '" y="' + (oy + PH + 16) + '" text-anchor="middle" font-size="12" font-weight="bold">الحيطة الأمامية — ' + (RW / 10) + ' سم</text>';
   // v55.3: remaining free space on each wall — drawn FIRST (bottom layer), for the selected tier —
   // green dashed stretches where a unit of this tier could still go; pointer-events none so they never block selecting a unit
   var gapKind = d2dLayer === "all" ? "base" : d2dLayer;
   var gapBand = d2dLayerBand(gapKind), gapDepth = d2dLayerDepth(gapKind);
   var gapTotals = {};
-  ["back", "left", "right"].forEach(function(wall){
+  ["back", "left", "right", "front"].forEach(function(wall){
     // v55.5: totals count EVERY gap (so the summary matches the room report),
     // but only gaps >= 20 cm are green/usable — smaller ones draw grey
     var gaps = freeGaps(d, wall, gapBand.y0, gapBand.h0);
@@ -4559,13 +4579,15 @@ function renderPlan2D(){
       var gr;
       if (wall === "back") gr = { x: g.off, y: 0, w: g.width, h: gapDepth };
       else if (wall === "left") gr = { x: 0, y: g.off, w: gapDepth, h: g.width };
+      else if (wall === "front") gr = { x: RW - g.off - g.width, y: RD - gapDepth, w: g.width, h: gapDepth };
       else gr = { x: RW - gapDepth, y: RD - g.off - g.width, w: gapDepth, h: g.width };
       // v55.8: the side-wall bands must not cover the back-wall band in the
       // corners — the corner squares belong to the back wall. Without this,
       // a green side gap drawn later completely hides a small grey back gap
       // (e.g. the 10 cm back sliver under the 300 cm right gap).
-      if (wall !== "back"){
-        var cy0 = Math.max(gr.y, gapDepth), cy1 = gr.y + gr.h;
+      if (wall === "left" || wall === "right"){
+        // corner squares belong to the back/front bands (v55.8 + v60 front band)
+        var cy0 = Math.max(gr.y, gapDepth), cy1 = Math.min(gr.y + gr.h, RD - gapDepth);
         if (cy1 <= cy0) return;
         gr = { x: gr.x, y: cy0, w: gr.w, h: cy1 - cy0 };
       }
@@ -4605,7 +4627,7 @@ function renderPlan2D(){
     if (!unitDiagonal(u) && !u.corner2d){
       var nd = unitDividers(u);
       for (var di = 0; di < nd; di++){
-        if (u.wall === "back"){
+        if (u.wall === "back" || u.wall === "front"){
           var lx = r.x + r.w * (di + 1) / (nd + 1);
           s += '<line x1="' + (ox + lx * sc).toFixed(1) + '" y1="' + (oy + r.y * sc).toFixed(1) + '" x2="' + (ox + lx * sc).toFixed(1) + '" y2="' + (oy + (r.y + r.h) * sc).toFixed(1) + '" stroke="#8a6844" stroke-width="1" stroke-dasharray="3,2"/>';
         } else {
@@ -4620,12 +4642,13 @@ function renderPlan2D(){
     var hx, hy;
     if (u.wall === "back"){ hx = ox + (r.x + r.w) * sc; hy = oy + (r.y + r.h / 2) * sc; }
     else if (u.wall === "left"){ hx = ox + (r.x + r.w / 2) * sc; hy = oy + (r.y + r.h) * sc; }
+    else if (u.wall === "front"){ hx = ox + r.x * sc; hy = oy + (r.y + r.h / 2) * sc; }
     else { hx = ox + (r.x + r.w / 2) * sc; hy = oy + r.y * sc; }
     s += '<rect class="d2d-resize" data-id="' + u.id + '" x="' + (hx - 6).toFixed(1) + '" y="' + (hy - 6).toFixed(1) + '" width="12" height="12" rx="2"/>';
     s += '</g>';
   });
-  var remainTxt = 'المتبقي (' + (gapKind === "base" ? "سفلية" : gapKind === "wall" ? "علوية" : gapKind === "top" ? "دور علوي" : "طويلة") + '): حيطة الظهر ' + (gapTotals.back / 10) + ' سم • الحيطة الشمال ' + (gapTotals.left / 10) + ' سم • الحيطة اليمين ' + (gapTotals.right / 10) + ' سم';
-  s += '<text x="' + (ox + PW / 2) + '" y="' + (oy + PH + 26) + '" text-anchor="middle" font-size="12">دوس على حيطة فاضية عشان تضيف وحدة — اسحب الوحدة على حيطة عشان تحرّكها — اسحب المربع البرتقالي عشان تكبّرها أو تصغّرها — دوس على وحدة عشان تعدّل مقاساتها وفواصلها</text>';
+  var remainTxt = 'المتبقي (' + (gapKind === "base" ? "سفلية" : gapKind === "wall" ? "علوية" : gapKind === "top" ? "دور علوي" : "طويلة") + '): حيطة الظهر ' + (gapTotals.back / 10) + ' سم • الحيطة الشمال ' + (gapTotals.left / 10) + ' سم • الحيطة اليمين ' + (gapTotals.right / 10) + ' سم • الحيطة الأمامية ' + (gapTotals.front / 10) + ' سم';
+  s += '<text x="' + (ox + PW / 2) + '" y="' + (oy + PH + 40) + '" text-anchor="middle" font-size="12">دوس على حيطة فاضية عشان تضيف وحدة — اسحب الوحدة على حيطة عشان تحرّكها — اسحب المربع البرتقالي عشان تكبّرها أو تصغّرها — دوس على وحدة عشان تعدّل مقاساتها وفواصلها</text>';
   s += '</svg>';
   var kinds = [["base","سفلية"],["wall","علوية"],["top","دور علوي"],["tall","طويلة"]];
   var layers = [["all","الكل"],["base","سفلية فقط"],["wall","علوية فقط"],["top","دور علوي فقط"],["tall","طويلة فقط"]];
@@ -4751,7 +4774,7 @@ function d2dRenderElev(){
   });
   s += '<text x="' + (ox + PW / 2) + '" y="' + (oy + PH + 26) + '" text-anchor="middle" font-size="12">دوس على وحدة عشان تعدّلها — اسحبها يمين/شمال عشان تحرّكها على الحيطة — اسحب المربع البرتقالي اللي فوق عشان تغيّر ارتفاعها — دوس على حيطة فاضية عشان تضيف وحدة</text>';
   s += '</svg>';
-  var walls = [["back","حيطة الظهر"],["left","الحيطة الشمال"],["right","الحيطة اليمين"]];
+  var walls = [["back","حيطة الظهر"],["left","الحيطة الشمال"],["right","الحيطة اليمين"],["front","الحيطة الأمامية"]];
   var html = '<h3 class="dim">تصميم 2D — واجهة حيطة (من قدام)</h3>' +
     '<p class="small dim" style="margin-top:2px">السفلية تحت والعلوية فوقها والدور العلوي فوقهم — كل طبقة في مكانها بالارتفاع فمفيش تراكب. كل تعديل بيظهر في الـ 3D فورًا.</p>' +
     '<div class="btnrow" style="margin-top:8px">' +
@@ -4828,11 +4851,13 @@ function d2dExportClean(){
     function pos(off){
       if (wall === "back") return { x: ox + off * sc, y: oy - 32 };
       if (wall === "left") return { x: ox - 32, y: oy + off * sc };
+      if (wall === "front") return { x: ox + (RW - off) * sc, y: oy + PH + 32 };
       return { x: ox + PW + 32, y: oy + (RD - off) * sc };
     }
     function posOut(off){
       if (wall === "back") return { x: ox + off * sc, y: oy - 58 };
       if (wall === "left") return { x: ox - 58, y: oy + off * sc };
+      if (wall === "front") return { x: ox + (RW - off) * sc, y: oy + PH + 58 };
       return { x: ox + PW + 58, y: oy + (RD - off) * sc };
     }
     var out = "";
@@ -4840,14 +4865,14 @@ function d2dExportClean(){
       var a = pts[i], b = pts[i + 1];
       if (b - a < 20) continue;
       var p1 = pos(a), p2 = pos(b);
-      if (wall === "back") out += dimH(p1.x, p2.x, p1.y, ((b - a) / 10) + "");
+      if (wall === "back" || wall === "front") out += dimH(Math.min(p1.x, p2.x), Math.max(p1.x, p2.x), p1.y, ((b - a) / 10) + "");
       else {
         var y1 = Math.min(p1.y, p2.y), y2 = Math.max(p1.y, p2.y);
         out += dimV(p1.x, y1, y2, ((b - a) / 10) + "");
       }
     }
     var o1 = posOut(0), o2 = posOut(len);
-    if (wall === "back") out += dimH(o1.x, o2.x, o1.y, (len / 10) + " سم");
+    if (wall === "back" || wall === "front") out += dimH(Math.min(o1.x, o2.x), Math.max(o1.x, o2.x), o1.y, (len / 10) + " سم");
     else {
       var yy1 = Math.min(o1.y, o2.y), yy2 = Math.max(o1.y, o2.y);
       out += dimV(o1.x, yy1, yy2, (len / 10) + " سم");
@@ -4860,6 +4885,7 @@ function d2dExportClean(){
   s += '<text x="' + (ox + PW / 2) + '" y="' + (oy - 78) + '" text-anchor="middle" font-size="12" font-weight="bold">حيطة الظهر — ' + (RW / 10) + ' سم</text>';
   s += '<text x="' + (ox - 78) + '" y="' + (oy + PH / 2) + '" text-anchor="middle" font-size="12" font-weight="bold" transform="rotate(-90 ' + (ox - 78) + ' ' + (oy + PH / 2) + ')">الحيطة الشمال — ' + (RD / 10) + ' سم</text>';
   s += '<text x="' + (ox + PW + 78) + '" y="' + (oy + PH / 2) + '" text-anchor="middle" font-size="12" font-weight="bold" transform="rotate(90 ' + (ox + PW + 78) + ' ' + (oy + PH / 2) + ')">الحيطة اليمين — ' + (RD / 10) + ' سم</text>';
+  s += '<text x="' + (ox + PW / 2) + '" y="' + (oy + PH + 78) + '" text-anchor="middle" font-size="12" font-weight="bold">الحيطة الأمامية — ' + (RW / 10) + ' سم</text>';
   d.units.forEach(function(u){
     var r = d2dRectMm(u);
     if (u.footprint && u.footprint.length >= 3){
@@ -4874,7 +4900,7 @@ function d2dExportClean(){
       var doors = (u.doors || 0);
       if (!unitDiagonal(u) && !u.corner2d){
         for (var di = 1; di < doors; di++){
-          if (u.wall === "back"){
+          if (u.wall === "back" || u.wall === "front"){
             var lx = r.x + r.w * di / doors;
             s += '<line x1="' + (ox + lx * sc).toFixed(1) + '" y1="' + (oy + r.y * sc).toFixed(1) + '" x2="' + (ox + lx * sc).toFixed(1) + '" y2="' + (oy + (r.y + r.h) * sc).toFixed(1) + '" stroke="#000" stroke-width="1"/>';
           } else {
@@ -4887,12 +4913,12 @@ function d2dExportClean(){
     s += '<text x="' + (ox + (r.x + r.w / 2) * sc).toFixed(1) + '" y="' + (oy + (r.y + r.h / 2) * sc - 2).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="bold">' + esc(unitLabel(u)) + '</text>';
     s += '<text x="' + (ox + (r.x + r.w / 2) * sc).toFixed(1) + '" y="' + (oy + (r.y + r.h / 2) * sc + 12).toFixed(1) + '" text-anchor="middle" font-size="10">' + (u.width / 10) + '×' + (u.height / 10) + ' سم</text>';
   });
-  s += wallChainSvg("back") + wallChainSvg("left") + wallChainSvg("right");
+  s += wallChainSvg("back") + wallChainSvg("left") + wallChainSvg("right") + wallChainSvg("front");
   s += dimV(ox + PW + 90, oy, oy + PH, (RD / 10) + " سم");
   s += '</svg>';
   var html = '<h2>مسقط أفقي (من فوق) — رسمة نظيفة</h2>' + s;
   // clean elevations, one per wall that has units
-  [["back", "واجهة حيطة الظهر"], ["left", "واجهة الحيطة الشمال"], ["right", "واجهة الحيطة اليمين"]].forEach(function(wd){
+  [["back", "واجهة حيطة الظهر"], ["left", "واجهة الحيطة الشمال"], ["right", "واجهة الحيطة اليمين"], ["front", "واجهة الحيطة الأمامية"]].forEach(function(wd){
     var wall = wd[0];
     var wunits = d.units.filter(function(u){ return u.wall === wall; });
     if (!wunits.length) return;
@@ -5397,7 +5423,7 @@ function d2dUnitOutlineLocal(u){
     // v56: notch.side is the unit's left/right as seen from the front; in
     // outline coords x runs from the offset-start edge, which is the unit's
     // left only on the back wall (on side walls it is the unit's right)
-    var atStart = (n.side === "left") === (u.wall === "back");
+    var atStart = (n.side === "left") === (u.wall === "back" || u.wall === "front");
     if (atStart) pts = [[nw, 0], [W, 0], [W, D], [0, D], [0, nd], [nw, nd]];
     else pts = [[0, 0], [W - nw, 0], [W - nw, nd], [W, nd], [W, D], [0, D]];
   } else {
@@ -5487,11 +5513,13 @@ function d2dSaveEditedShape(){
   var local;
   if (wall === "back") local = pts.map(function(p){ return [p[0] - minX, p[1] - minZ]; });
   else if (wall === "left") local = pts.map(function(p){ return [p[1] - minZ, p[0] - minX]; });
+  else if (wall === "front") local = pts.map(function(p){ return [maxX - p[0], maxZ - p[1]]; });
   else local = pts.map(function(p){ return [maxZ - p[1], p[0] - minX]; });
-  var uw = wall === "back" ? w : d, ud = wall === "back" ? d : w;
+  var uw = (wall === "back" || wall === "front") ? w : d, ud = (wall === "back" || wall === "front") ? d : w;
   var off;
   if (wall === "back") off = Math.max(0, Math.min(len - uw, minX));
   else if (wall === "left") off = Math.max(0, Math.min(len - uw, minZ));
+  else if (wall === "front") off = Math.max(0, Math.min(len - uw, RW - maxX));
   else off = Math.max(0, Math.min(len - uw, RD - maxZ));
   if (overlapsAt(state.data, wall, off, uw, unitY(u), u.height, u.id)){
     toast("الشكل الجديد بيتداخل مع وحدة تانية — حرّكه أو صغّره");
@@ -5567,19 +5595,22 @@ function d2dDrawCreate(){
   // follows the drawn position (the v55 test showed it always landed on the active wall
   // at offset 0, ignoring where the user drew it). The shape is snapped against that wall.
   var RW = state.data.room.width, RD = state.data.room.depth;
-  var db = minZ, dl = minX, dr = RW - maxX;
-  var wall = db <= dl && db <= dr ? "back" : dl <= dr ? "left" : "right";
+  var db = minZ, dl = minX, dr = RW - maxX, df = RD - maxZ;
+  var _dm = Math.min(db, dl, dr, df);
+  var wall = _dm === db ? "back" : _dm === dl ? "left" : _dm === dr ? "right" : "front";
   var len = wallLength(state.data, wall);
   var off;
   if (wall === "back"){ off = Math.max(0, Math.min(len - w, minX)); }
   else if (wall === "left"){ off = Math.max(0, Math.min(len - d, minZ)); }
+  else if (wall === "front"){ off = Math.max(0, Math.min(len - w, RW - maxX)); }
   else { off = Math.max(0, Math.min(len - d, RD - maxZ)); }
   // remap the drawn room points into the unit's local frame (bounding-box relative)
   var local;
   if (wall === "back") local = pts.map(function(p){ return [p[0] - minX, p[1] - minZ]; });
   else if (wall === "left") local = pts.map(function(p){ return [p[1] - minZ, p[0] - minX]; });
+  else if (wall === "front") local = pts.map(function(p){ return [maxX - p[0], maxZ - p[1]]; });
   else local = pts.map(function(p){ return [maxZ - p[1], p[0] - minX]; });
-  var uw = wall === "back" ? w : d, ud = wall === "back" ? d : w;
+  var uw = (wall === "back" || wall === "front") ? w : d, ud = (wall === "back" || wall === "front") ? d : w;
   var y0 = mountYFor(d2dDraw.kind);
   // v55.3: if the drawn spot is occupied, or the shape is wider than the whole
   // wall, move it to the largest free gap — and if the shape is wider than
@@ -5623,13 +5654,14 @@ function exportPlanPdf(){
 }
 function exportSketch(){
   var data = state.data, RW = data.room.width, RD = data.room.depth;
-  function wallAr(w){ return w === "back" ? "الظهر" : w === "left" ? "الشمال" : "اليمين"; }
+  function wallAr(w){ return w === "back" ? "الظهر" : w === "left" ? "الشمال" : w === "front" ? "الأمامية" : "اليمين"; }
   var scale = 700 / Math.max(RW, RD);
   var Wpx = Math.round(RW * scale), Hpx = Math.round(RD * scale);
   function topRect(u){
     var x, y, w, h;
     if (u.wall === "back"){ x = u.offset; y = 0; w = u.width; h = u.depth; }
     else if (u.wall === "left"){ x = 0; y = u.offset; w = u.depth; h = u.width; }
+    else if (u.wall === "front"){ x = RW - u.offset - u.width; y = RD - u.depth; w = u.width; h = u.depth; }
     else { x = RW - u.depth; y = RD - u.offset - u.width; w = u.depth; h = u.width; }
     var out = '';
     if (u.footprint && u.footprint.length >= 3){
@@ -5651,7 +5683,7 @@ function exportSketch(){
     if (!unitDiagonal(u) && !u.corner2d){
       var _nd = unitDividers(u);
       for (var _di2 = 0; _di2 < _nd; _di2++){
-        if (u.wall === "back"){
+        if (u.wall === "back" || u.wall === "front"){
           var _lx = x + w * (_di2 + 1) / (_nd + 1);
           out += '<line x1="' + (_lx*scale).toFixed(1) + '" y1="' + (y*scale).toFixed(1) + '" x2="' + (_lx*scale).toFixed(1) + '" y2="' + ((y + h)*scale).toFixed(1) + '" stroke="#8a6844" stroke-width="1" stroke-dasharray="3,2"/>';
         } else {
@@ -5664,6 +5696,7 @@ function exportSketch(){
       var dx1, dy1, dx2, dy2;
       if (u.wall === "back"){ dx1 = x + w; dy1 = y + h - Math.min(w, h) * 0.8; dx2 = x + w - Math.min(w, h) * 0.8; dy2 = y + h; }
       else if (u.wall === "left"){ dx1 = x + w - Math.min(w, h) * 0.8; dy1 = y; dx2 = x + w; dy2 = y + Math.min(w, h) * 0.8; }
+      else if (u.wall === "front"){ dx1 = x; dy1 = y + h - Math.min(w, h) * 0.8; dx2 = x + Math.min(w, h) * 0.8; dy2 = y; }
       else { dx1 = x; dy1 = y + h - Math.min(w, h) * 0.8; dx2 = x + Math.min(w, h) * 0.8; dy2 = y + h; }
       out += '<line x1="' + (dx1*scale).toFixed(1) + '" y1="' + (dy1*scale).toFixed(1) + '" x2="' + (dx2*scale).toFixed(1) + '" y2="' + (dy2*scale).toFixed(1) + '" stroke="#8a6844" stroke-width="2"/>';
     }
@@ -5671,16 +5704,17 @@ function exportSketch(){
     if (nt.w > 0 && nt.d > 0){
       // v56: notch.side is viewer-left/right; on the left wall the offset-start
       // end is the unit's right, so the sketch notch flips there to match 3D
-      var _atStart = (nt.side === "left") === (u.wall === "back");
-      var nx = u.wall === "back" ? (nt.side === "left" ? x : x + w - nt.w) : u.wall === "left" ? x : x + w - nt.d;
-      var ny = u.wall === "back" ? y : u.wall === "left" ? (_atStart ? y : y + h - nt.w) : (_atStart ? y + h - nt.w : y);
-      var nw = u.wall === "back" ? nt.w : nt.d, nh = u.wall === "back" ? nt.d : nt.w;
+      var _atStart = (nt.side === "left") === (u.wall === "back" || u.wall === "front");
+      var nx = u.wall === "back" ? (nt.side === "left" ? x : x + w - nt.w) : u.wall === "front" ? (nt.side === "left" ? x + w - nt.w : x) : u.wall === "left" ? x : x + w - nt.d;
+      var ny = u.wall === "back" ? y : u.wall === "front" ? y + h - nt.d : u.wall === "left" ? (_atStart ? y : y + h - nt.w) : (_atStart ? y + h - nt.w : y);
+      var nw = (u.wall === "back" || u.wall === "front") ? nt.w : nt.d, nh = (u.wall === "back" || u.wall === "front") ? nt.d : nt.w;
       out += '<rect x="' + (nx*scale).toFixed(1) + '" y="' + (ny*scale).toFixed(1) + '" width="' + (nw*scale).toFixed(1) + '" height="' + (nh*scale).toFixed(1) + '" fill="#fff" stroke="#c00" stroke-width="2" stroke-dasharray="4,3"/>' +
         '<text x="' + ((nx + nw/2)*scale).toFixed(1) + '" y="' + ((ny + nh/2)*scale).toFixed(1) + '" text-anchor="middle" font-size="9" fill="#c00">خلع ' + (nt.w/10) + 'x' + (nt.d/10) + '</text>';
     }
     var fx = getFixed(u);
     if (fx.w > 0){
       var fxr = u.wall === "back" ? { x: fx.side === "right" ? x + w : x - fx.w, y: y, w: fx.w, h: h } :
+        u.wall === "front" ? { x: fx.side === "right" ? x - fx.w : x + w, y: y, w: fx.w, h: h } :
         u.wall === "left" ? { x: x, y: fx.side === "right" ? y + h : y - fx.w, w: w, h: fx.w } :
         { x: x, y: fx.side === "right" ? y - fx.w : y + h, w: w, h: fx.w };
       out += '<rect x="' + (fxr.x*scale).toFixed(1) + '" y="' + (fxr.y*scale).toFixed(1) + '" width="' + (fxr.w*scale).toFixed(1) + '" height="' + (fxr.h*scale).toFixed(1) + '" fill="#dfe8ff" stroke="#2c3e5d" stroke-width="2"/>' +
@@ -5692,6 +5726,7 @@ function exportSketch(){
     var x, y, w, h;
     if (c.wall === "back"){ x = c.offset; y = 0; w = c.width; h = c.depth; }
     else if (c.wall === "left"){ x = 0; y = c.offset; w = c.depth; h = c.width; }
+    else if (c.wall === "front"){ x = RW - c.offset - c.width; y = RD - c.depth; w = c.width; h = c.depth; }
     else { x = RW - c.depth; y = RD - c.offset - c.width; w = c.depth; h = c.width; }
     return '<rect x="' + (x*scale).toFixed(1) + '" y="' + (y*scale).toFixed(1) + '" width="' + (w*scale).toFixed(1) + '" height="' + (h*scale).toFixed(1) + '" fill="#999" stroke="#333" stroke-width="2"/>' +
       '<text x="' + ((x + w/2)*scale).toFixed(1) + '" y="' + ((y + h/2)*scale).toFixed(1) + '" text-anchor="middle" font-size="10" fill="#fff">عمود</text>';
@@ -5701,9 +5736,10 @@ function exportSketch(){
     function P(a, d){
       if (o.wall === "back") return [a, d];
       if (o.wall === "left") return [d, a];
+      if (o.wall === "front") return [RW - a, RD - d];
       return [RW - d, RD - a];
     }
-    var hingeA = (o.wall === "back")
+    var hingeA = (o.wall === "back" || o.wall === "front")
       ? (o.swing === "left" ? o.offset : o.offset + w)
       : (o.swing === "left" ? o.offset + w : o.offset);
     var otherA = hingeA === o.offset ? o.offset + w : o.offset;
@@ -5744,6 +5780,14 @@ function exportSketch(){
       '<text x="' + ((o.offset + o.width/2)*escale).toFixed(1) + '" y="' + (ey + (oh*escale)/2).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="bold">' + esc(lbl) + '</text>';
   }).join("");
   var elevSvg = '<svg width="' + Math.round(RW*escale) + '" height="' + Math.round(2700*escale + 20) + '" viewBox="0 0 ' + Math.round(RW*escale) + ' ' + Math.round(2200*escale + 20) + '" style="border:3px solid #333;background:#fff">' + elev + elevOps + '</svg>';
+  var frontUnits = data.units.filter(function(u){ return u.wall === "front"; }).sort(function(a,b){ return a.offset - b.offset; });
+  var frontElev = frontUnits.map(function(u){
+    var my = unitY(u);
+    var ey = (2700 - my - u.height) * escale;
+    return '<rect x="' + (u.offset*escale).toFixed(1) + '" y="' + ey.toFixed(1) + '" width="' + (u.width*escale).toFixed(1) + '" height="' + (u.height*escale).toFixed(1) + '" fill="#e8ecf1" stroke="#333" stroke-width="2"/>' +
+      '<text x="' + ((u.offset + u.width/2)*escale).toFixed(1) + '" y="' + (ey + (u.height*escale)/2).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="bold">' + esc(unitLabel(u)) + ' ' + (u.width/10) + ' سم</text>';
+  }).join("");
+  var frontElevSvg = '<svg width="' + Math.round(RW*escale) + '" height="' + Math.round(2700*escale + 20) + '" viewBox="0 0 ' + Math.round(RW*escale) + ' ' + Math.round(2200*escale + 20) + '" style="border:3px solid #333;background:#fff">' + frontElev + '</svg>';
   var rows = data.units.map(function(u){
     return '<tr><td>' + esc(unitLabel(u)) + '</td><td>' + wallAr(u.wall) + '</td><td>' + (u.offset/10) + '</td><td>' + (u.width/10) + ' × ' + (u.height/10) + ' × ' + (u.depth/10) + '</td><td>' + u.doors + '</td><td>' + u.drawers + '</td></tr>';
   }).join("");
@@ -5762,6 +5806,7 @@ function exportSketch(){
     '<p>العميل: ' + esc(state.clientName || "—") + ' — الغرفة: ' + (RW/10) + ' × ' + (RD/10) + ' × ' + (data.room.height/10) + ' سم — عدد الوحدات: ' + data.units.length + ' — الأعمدة: ' + (data.columns || []).length + ' — الأبواب والشبابيك: ' + (data.openings || []).length + '</p>' +
     '<h2>منظر علوي (من فوق)</h2>' + topSvg +
     '<h2>واجهة حيطة الظهر</h2>' + elevSvg +
+    (frontUnits.length ? '<h2>واجهة الحيطة الأمامية</h2>' + frontElevSvg : '') +
     '<h2>جدول الوحدات والأعمدة</h2><table><tr><th>الوحدة</th><th>الحيطة</th><th>البُعد (سم)</th><th>المقاس (سم)</th><th>ضلف</th><th>أدراج</th></tr>' + rows + cols + ops + '</table>' +
     '<p style="margin-top:16px;font-size:13px">ملحوظة للصنايعي: المقاسات بالسنتيمتر، والعمود المبني موضح في الكروكي العلوي — الوحدات لا تتداخل معه. راجع جدول التقطيع المرفق للمقاسات النهائية.</p>' +
     '<script>window.onload=function(){ setTimeout(function(){ window.print(); }, 300); }<' + '/script></body></html>';
@@ -5966,6 +6011,7 @@ var GL3D = (function(){
   var unitsGroup = new THREE.Group();
   scene.add(unitsGroup);
   var doors = [], drawers = [], selectedHelper = null;
+  var curWallMeshes = null, curRW = 0, curRD = 0; // v60: wall planes + letters, auto-hidden when the camera is outside them
   // v37: each door/drawer has its own open target — the global "فتح الضلف" switch opens all,
   // and tapping one door/drawer of the selected unit toggles just that part (u.openParts: "d0","w1",...)
   function partOpenTarget(unitId, kind, idx){
@@ -6025,10 +6071,11 @@ var GL3D = (function(){
     magnetHelper.scale.set(W, H, 1); magnetHelper.rotation.set(0, 0, 0);
     if (u.wall === "back") magnetHelper.position.set(offset * S + W / 2, mountY + H / 2, 0.03);
     else if (u.wall === "left"){ magnetHelper.rotation.y = Math.PI / 2; magnetHelper.position.set(0.03, mountY + H / 2, offset * S + W / 2); }
+    else if (u.wall === "front"){ magnetHelper.rotation.y = Math.PI; magnetHelper.position.set(RW - (offset * S + W / 2), mountY + H / 2, RD - 0.03); }
     else { magnetHelper.rotation.y = -Math.PI / 2; magnetHelper.position.set(RW - 0.03, mountY + H / 2, RD - (offset * S + W / 2)); }
     magnetHelper.visible = true;
   }
-  function wallAr(w){ return w === "back" ? "الظهر" : w === "left" ? "الشمال" : "اليمين"; }
+  function wallAr(w){ return w === "back" ? "الظهر" : w === "left" ? "الشمال" : w === "front" ? "الأمامية" : "اليمين"; }
   function makeLabel(text){
     var c = document.createElement("canvas"); c.width = 512; c.height = 128;
     var g = c.getContext("2d");
@@ -6048,13 +6095,15 @@ var GL3D = (function(){
     grp.rotation.y = 0;
     if (u.wall === "back"){ grp.position.set(u.offset * S + W / 2, mountY, D / 2); }
     else if (u.wall === "left"){ grp.rotation.y = Math.PI / 2; grp.position.set(D / 2, mountY, u.offset * S + W / 2); }
+    else if (u.wall === "front"){ grp.rotation.y = Math.PI; grp.position.set(RW - (u.offset * S + W / 2), mountY, RD - D / 2); }
     else { grp.rotation.y = -Math.PI / 2; grp.position.set(RW - D / 2, mountY, RD - (u.offset * S + W / 2)); }
   }
   function setDragMode(v){ dragMode = !!v; if (!dragMode && drag){ drag = null; controls.enabled = true; } }
   function alongWall(pt, u){
-    var RD = lastData.room.depth * S;
+    var RD = lastData.room.depth * S, RW = lastData.room.width * S;
     if (u.wall === "back") return pt.x * 1000;
     if (u.wall === "left") return pt.z * 1000;
+    if (u.wall === "front") return RW * 1000 - pt.x * 1000;
     return RD * 1000 - pt.z * 1000;
   }
   function clampOffset(u, raw){
@@ -6354,6 +6403,7 @@ var GL3D = (function(){
       var RW = data.room.width * S, RD = data.room.depth * S;
       if (u.wall === "back"){ grp.position.set(u.offset * S + W / 2, mountY, D / 2); }
       else if (u.wall === "left"){ grp.rotation.y = Math.PI / 2; grp.position.set(D / 2, mountY, u.offset * S + W / 2); }
+      else if (u.wall === "front"){ grp.rotation.y = Math.PI; grp.position.set(RW - (u.offset * S + W / 2), mountY, RD - D / 2); }
       else { grp.rotation.y = -Math.PI / 2; grp.position.set(RW - D / 2, mountY, RD - (u.offset * S + W / 2)); }
       return grp;
     }
@@ -6389,6 +6439,7 @@ var GL3D = (function(){
       var _RW = data.room.width * S, _RD = data.room.depth * S;
       if (u.wall === "back"){ grp.position.set(u.offset * S + W / 2, mountY, D / 2); }
       else if (u.wall === "left"){ grp.rotation.y = Math.PI / 2; grp.position.set(D / 2, mountY, u.offset * S + W / 2); }
+      else if (u.wall === "front"){ grp.rotation.y = Math.PI; grp.position.set(_RW - (u.offset * S + W / 2), mountY, _RD - D / 2); }
       else { grp.rotation.y = -Math.PI / 2; grp.position.set(_RW - D / 2, mountY, _RD - (u.offset * S + W / 2)); }
       return grp;
     }
@@ -6439,9 +6490,41 @@ var GL3D = (function(){
     }); });
     box(W, post, post, profileMat, 0, y0 + bodyH - post / 2, D / 2 - post / 2);
     box(W, post, post, profileMat, 0, y0 + post / 2, D / 2 - post / 2);
-    if (u.shelves > 0){
+    if (unitCarousel(u)){
+      // v60: rotating corner trays on a centre pole instead of shelf boards
+      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, bodyH - 0.04, 12), chromeMat);
+      pole.position.set(0, yc, 0); grp.add(pole);
+      var trayR = Math.max(0.12, Math.min(W, D) / 2 - 0.07);
+      for (var ti = 1; ti <= Math.max(1, u.shelves); ti++){
+        var tray = new THREE.Mesh(new THREE.CylinderGeometry(trayR, trayR, 0.025, 36),
+          new THREE.MeshStandardMaterial({ color: "#d7dce2", metalness: 0.85, roughness: 0.3 }));
+        tray.position.set(0, y0 + (bodyH * ti) / (Math.max(1, u.shelves) + 1), 0);
+        tray.castShadow = true; grp.add(tray);
+        var rim = new THREE.Mesh(new THREE.TorusGeometry(trayR, 0.008, 8, 40), chromeMat);
+        rim.rotation.x = Math.PI / 2;
+        rim.position.set(0, tray.position.y + 0.045, 0); grp.add(rim);
+      }
+    } else if (u.shelves > 0){
+      var _shT = unitOpenShelves(u) ? 0.032 : 0.014; // open shelves read as thick boards
       for (var i = 1; i <= u.shelves; i++){
-        box(W - 0.05, 0.014, D - 0.05, sheetMat, 0, y0 + (bodyH * i) / (u.shelves + 1), 0, false);
+        box(W - 0.05, _shT, D - 0.05, sheetMat, 0, y0 + (bodyH * i) / (u.shelves + 1), 0, false);
+      }
+    }
+    if (unitBroom(u)){
+      // v60: hanging rail + hooks on the back panel for brooms/tools
+      var rail2 = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, W - 0.12, 10), chromeMat);
+      rail2.rotation.z = Math.PI / 2;
+      rail2.position.set(0, y0 + bodyH * 0.82, -D / 2 + 0.09); grp.add(rail2);
+      for (var hk = -1; hk <= 1; hk++){
+        var hook = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.09, 8), chromeMat);
+        hook.rotation.x = Math.PI / 2.6;
+        hook.position.set(hk * (W / 4), y0 + bodyH * 0.82 - 0.02, -D / 2 + 0.13); grp.add(hook);
+      }
+    }
+    if (unitFridgeBuiltIn(u)){
+      // v60: ventilation grille slats at the plinth front
+      for (var gs = 0; gs < 4; gs++){
+        box(W - 0.12, 0.012, 0.008, darkMat, 0, 0.025 + gs * 0.022, frontZ + 0.002, false);
       }
     }
     // v34: neutral lit interior behind glass doors, like the reference photo's glowing glass cabinets (v48.2.4: was warm 0xffc98a)
@@ -6729,6 +6812,9 @@ var GL3D = (function(){
     } else if (u.wall === "left"){
       grp.rotation.y = Math.PI / 2;
       grp.position.set(D / 2, mountY, u.offset * S + W / 2);
+    } else if (u.wall === "front"){
+      grp.rotation.y = Math.PI;
+      grp.position.set(RW - (u.offset * S + W / 2), mountY, RD - D / 2);
     } else {
       grp.rotation.y = -Math.PI / 2;
       grp.position.set(RW - D / 2, mountY, RD - (u.offset * S + W / 2));
@@ -6810,6 +6896,7 @@ var GL3D = (function(){
     var RW = data.room.width * S, RD = data.room.depth * S;
     if (a.wall === "back"){ grp.position.set(a.offset * S + W / 2, mountY, D / 2); }
     else if (a.wall === "left"){ grp.rotation.y = Math.PI / 2; grp.position.set(D / 2, mountY, a.offset * S + W / 2); }
+    else if (a.wall === "front"){ grp.rotation.y = Math.PI; grp.position.set(RW - (a.offset * S + W / 2), mountY, RD - D / 2); }
     else { grp.rotation.y = -Math.PI / 2; grp.position.set(RW - D / 2, mountY, RD - (a.offset * S + W / 2)); }
     return grp;
   }
@@ -6889,20 +6976,21 @@ var GL3D = (function(){
     leftWall.rotation.y = Math.PI / 2; leftWall.position.set(0, RH / 2, RD / 2); leftWall.receiveShadow = true; room.add(leftWall);
     var rightWall = new THREE.Mesh(new THREE.PlaneGeometry(RD, RH), wallMat);
     rightWall.rotation.y = -Math.PI / 2; rightWall.position.set(RW, RH / 2, RD / 2); rightWall.receiveShadow = true; room.add(rightWall);
-    if (data.showFrontWall){
-      // v38: the fourth wall — DoubleSide so it is visible from the normal outside camera too
-      var wallMatFront = new THREE.MeshStandardMaterial({ color: wallHex, roughness: 0.95, side: THREE.DoubleSide });
-      if (wt){
-        var wtFront = wt.clone(); wtFront.needsUpdate = true; wtFront.repeat.set(RW, RH);
-        wallMatFront.map = wtFront; wallMatFront.color.set("#ffffff");
-      }
-      var frontWall = new THREE.Mesh(new THREE.PlaneGeometry(RW, RH), wallMatFront);
-      frontWall.rotation.y = Math.PI; frontWall.position.set(RW / 2, RH / 2, RD); frontWall.receiveShadow = true; room.add(frontWall);
+    // v60: the fourth (front) wall is a full unit wall like the others. All four
+    // wall planes are always built; the frame loop auto-hides whichever wall is
+    // between the camera and the room, so orbiting never gets blocked (units stay).
+    var wallMatFront = new THREE.MeshStandardMaterial({ color: wallHex, roughness: 0.95, side: THREE.DoubleSide });
+    if (wt){
+      var wtFront = wt.clone(); wtFront.needsUpdate = true; wtFront.repeat.set(RW, RH);
+      wallMatFront.map = wtFront; wallMatFront.color.set("#ffffff");
     }
+    var frontWall = new THREE.Mesh(new THREE.PlaneGeometry(RW, RH), wallMatFront);
+    frontWall.rotation.y = Math.PI; frontWall.position.set(RW / 2, RH / 2, RD); frontWall.receiveShadow = true; room.add(frontWall);
+    curWallMeshes = { back: [backWall], left: [leftWall], right: [rightWall], front: [frontWall] };
+    curRW = RW; curRD = RD;
     // wall letters (v38): canvas-texture decals on the walls
     (data.wallTexts || []).forEach(function(wt2){
       if (!wt2.text) return;
-      if (wt2.wall === "front" && !data.showFrontWall) return; // no wall to hang it on
       var cv = document.createElement("canvas");
       var ctx = cv.getContext("2d");
       var fontPx = 200;
@@ -6930,6 +7018,7 @@ var GL3D = (function(){
       else if (wt2.wall === "right"){ pm.rotation.y = -Math.PI / 2; pm.position.set(RW - 0.012, yM, RD - cx); }
       else { pm.rotation.y = Math.PI; pm.position.set(RW - cx, yM, RD - 0.012); }
       room.add(pm);
+      if (curWallMeshes && curWallMeshes[wt2.wall]) curWallMeshes[wt2.wall].push(pm);
     });
     var _bh = ((data.backsplashH || 60) / 100);
     var _maxBH = 0; (data.units || []).forEach(function(u){ if (unitKind(u) === "base") _maxBH = Math.max(_maxBH, u.height); });
@@ -6953,11 +7042,12 @@ var GL3D = (function(){
     var splash = new THREE.Mesh(new THREE.PlaneGeometry(RW, _bh), splashMat);
     splash.position.set(RW / 2, _wt + _bh / 2, 0.004);
     room.add(splash);
+    if (curWallMeshes) curWallMeshes.back.push(splash);
     // contact shadows (v34 junction line, v35 floor line): ONE continuous thin soft line per
     // wall, spanning the whole base run — the per-unit radial ovals read as dirt smudges
     (function(){
-      var bruns = { back: [1e9, -1e9], left: [1e9, -1e9], right: [1e9, -1e9] }; // base units (junction line)
-      var fruns = { back: [1e9, -1e9, 0], left: [1e9, -1e9, 0], right: [1e9, -1e9, 0] }; // base+tall (floor line, with max depth)
+      var bruns = { back: [1e9, -1e9], left: [1e9, -1e9], right: [1e9, -1e9], front: [1e9, -1e9] }; // base units (junction line)
+      var fruns = { back: [1e9, -1e9, 0], left: [1e9, -1e9, 0], right: [1e9, -1e9, 0], front: [1e9, -1e9, 0] }; // base+tall (floor line, with max depth)
       (data.units || []).forEach(function(u){
         if (!u || /diag/.test(u.type || "")) return;
         var k = unitKind(u);
@@ -6972,24 +7062,26 @@ var GL3D = (function(){
         }
       });
       function lineMat(){ return new THREE.MeshBasicMaterial({ map: aoLineTexture(), transparent: true, depthWrite: false, opacity: 0.5 }); }
-      ["back", "left", "right"].forEach(function(wall){
+      ["back", "left", "right", "front"].forEach(function(wall){
         var r = bruns[wall];
         if (r[1] > r[0]){
           var w = (r[1] - r[0]) * S, c = ((r[0] + r[1]) / 2) * S;
           var m = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.14), lineMat());
           if (wall === "back"){ m.position.set(c, _wt, 0.007); }
           else if (wall === "left"){ m.rotation.y = Math.PI / 2; m.position.set(0.007, _wt, c); }
+          else if (wall === "front"){ m.rotation.y = Math.PI; m.position.set(RW - c, _wt, RD - 0.007); }
           else { m.rotation.y = -Math.PI / 2; m.position.set(RW - 0.007, _wt, RD - c); }
           room.add(m);
         }
         var f = fruns[wall];
         if (f[1] > f[0]){
           var fw = (f[1] - f[0]) * S, fc = ((f[0] + f[1]) / 2) * S, fd = f[2] * S + 0.05;
-          var geo = wall === "back" ? new THREE.PlaneGeometry(fw, 0.5) : new THREE.PlaneGeometry(0.5, fw);
+          var geo = (wall === "back" || wall === "front") ? new THREE.PlaneGeometry(fw, 0.5) : new THREE.PlaneGeometry(0.5, fw);
           var fm = new THREE.Mesh(geo, lineMat());
           fm.rotation.x = -Math.PI / 2;
           if (wall === "back"){ fm.position.set(fc, 0.002, fd); }
           else if (wall === "left"){ fm.position.set(fd, 0.002, fc); }
+          else if (wall === "front"){ fm.position.set(RW - fc, 0.002, RD - fd); }
           else { fm.position.set(RW - fd, 0.002, RD - fc); }
           room.add(fm);
         }
@@ -7002,13 +7094,14 @@ var GL3D = (function(){
       if (!u || /diag/.test(u.type || "")) return;
       var kind = unitKind(u);
       var W = u.width * S, D = (u.depth || 560) * S;
-      var cx = (u.offset + u.width / 2) * S;
+      var cx = u.wall === "front" ? RW - (u.offset + u.width / 2) * S : (u.offset + u.width / 2) * S;
       var cz = u.wall === "left" ? (u.offset + u.width / 2) * S : RD - (u.offset + u.width / 2) * S;
       function aoMat(){ return new THREE.MeshBasicMaterial({ map: aoTexture(), transparent: true, depthWrite: false, opacity: 0.65 }); }
       function wallStrip(w, h, y){
         var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), aoMat());
         if (u.wall === "back"){ m.position.set(cx, y, 0.007); }
         else if (u.wall === "left"){ m.rotation.y = Math.PI / 2; m.position.set(0.007, y, cz); }
+        else if (u.wall === "front"){ m.rotation.y = Math.PI; m.position.set(cx, y, RD - 0.007); }
         else { m.rotation.y = -Math.PI / 2; m.position.set(RW - 0.007, y, cz); }
         room.add(m);
       }
@@ -7023,6 +7116,7 @@ var GL3D = (function(){
       col.castShadow = true; col.receiveShadow = true;
       if (c.wall === "back") col.position.set(c.offset * S + cw / 2, RH / 2, cd / 2);
       else if (c.wall === "left") col.position.set(cd / 2, RH / 2, c.offset * S + cw / 2);
+      else if (c.wall === "front") col.position.set(RW - (c.offset * S + cw / 2), RH / 2, RD - cd / 2);
       else col.position.set(RW - cd / 2, RH / 2, RD - (c.offset * S + cw / 2));
       room.add(col);
     });
@@ -7031,6 +7125,7 @@ var GL3D = (function(){
       var W = o.width * S;
       if (o.wall === "back") grp.position.set(o.offset * S + W / 2, 0, 0);
       else if (o.wall === "left"){ grp.rotation.y = Math.PI / 2; grp.position.set(0, 0, o.offset * S + W / 2); }
+      else if (o.wall === "front"){ grp.rotation.y = Math.PI; grp.position.set(RW - (o.offset * S + W / 2), 0, RD); }
       else { grp.rotation.y = -Math.PI / 2; grp.position.set(RW, 0, RD - (o.offset * S + W / 2)); }
       room.add(grp);
     });
@@ -7201,9 +7296,9 @@ var GL3D = (function(){
     var pt = floorPoint(e); if (!pt) return;
     // wall magnet: if the pointer is close to another wall, the unit sticks to that wall
     var RWm = lastData.room.width * S, RDm = lastData.room.depth * S;
-    var dists = { back: pt.z, left: pt.x, right: RWm - pt.x };
+    var dists = { back: pt.z, left: pt.x, right: RWm - pt.x, front: RDm - pt.z };
     var candWall = drag.wall, best = 0.8;
-    ["back","left","right"].forEach(function(w){ if (dists[w] < best){ best = dists[w]; candWall = w; } });
+    ["back","left","right","front"].forEach(function(w){ if (dists[w] < best){ best = dists[w]; candWall = w; } });
     if (candWall !== drag.wall){
       var tmpW = {}; for (var k in u) tmpW[k] = u[k]; tmpW.wall = candWall;
       drag.grab = alongWall(pt, tmpW) - drag.offset;
@@ -7290,6 +7385,12 @@ var GL3D = (function(){
       } else {
         controls.update();
       }
+      // v60: hide whichever wall plane is between the camera and the room
+      if (curWallMeshes){
+        var _cp = camera.position;
+        var _vis = { back: _cp.z > 0.01, front: _cp.z < curRD - 0.01, left: _cp.x > 0.01, right: _cp.x < curRW - 0.01 };
+        for (var _wk in curWallMeshes) curWallMeshes[_wk].forEach(function(m){ m.visible = _vis[_wk]; });
+      }
       renderer.render(scene, camera);
       window.__glDiag.frames++;
       if (!window.__glFirstFrame){ window.__glFirstFrame = true; var _gl = document.getElementById("glLoading"); if (_gl) _gl.classList.add("hidden"); }
@@ -7323,7 +7424,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v59.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v60 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -7383,9 +7484,8 @@ var GL3D = (function(){
     var chunks = [];
     rec.ondataavailable = function(ev){ if (ev.data && ev.data.size) chunks.push(ev.data); };
     rec.onerror = function(){ setStatus("تسجيل الفيديو فشل في المتصفح ده — جرّب كروم تاني", "err"); };
-    var savedFront = lastData ? !!lastData.showFrontWall : false;
     camera.up.set(0, 1, 0); camera.fov = 46; camera.updateProjectionMatrix(); // clean basis for the orbit, whatever view we came from
-    if (lastData) lastData.showFrontWall = false; // hide the front wall so the orbit sees the kitchen from all sides
+    // v60: wall planes auto-hide during the orbit, so no front-wall toggling needed
     // v40: keep the user's own framing and show the full height incl. the top tier.
     // The old fixed radius (fit) and fixed height/target (2.3m / 0.9m) cut the top tier off.
     var maxTop = 0;
@@ -7396,7 +7496,7 @@ var GL3D = (function(){
     var userDist = camera.position.distanceTo(controls.target); // the distance the user framed
     var R = Math.max(userDist, fitR); // keep the user's distance, never closer than the fit minimum
     var camH = Math.max(2.3, ty + 1.0); // high enough that the top tier stays in frame
-    videoRec = { rec: rec, chunks: chunks, mime: mime, savedFront: savedFront, startT: performance.now(), dur: 12000, lastSec: -1, R: R, ty: ty, camH: camH, savedPos: camera.position.clone(), savedTgt: controls.target.clone(), savedUp: camera.up.clone(), savedFov: camera.fov };
+    videoRec = { rec: rec, chunks: chunks, mime: mime, startT: performance.now(), dur: 12000, lastSec: -1, R: R, ty: ty, camH: camH, savedPos: camera.position.clone(), savedTgt: controls.target.clone(), savedUp: camera.up.clone(), savedFov: camera.fov };
     rebuild(lastData || state.data, state.selectedId);
     controls.enabled = false;
     try { rec.start(250); } catch (e){ stopVideo360(); return false; }
@@ -7423,7 +7523,6 @@ var GL3D = (function(){
     };
     try { v.rec.stop(); } catch (e){}
     controls.enabled = true;
-    if (lastData) lastData.showFrontWall = v.savedFront;
     rebuild(lastData || state.data, state.selectedId);
     // v41: restore the user's exact camera (position/target/up/fov). setView
     // recomputes the default framing and loses a zoomed-out view — v40.1 test:
@@ -7812,7 +7911,7 @@ function wire(){
   });
   $("btnClearWallTex").addEventListener("click", function(){ try { localStorage.removeItem("alu3d.github.wallTexture.v1"); } catch(e){} $("wallTexUpload").value = ""; $("wallTexStatus").textContent = "اتمسح ملمس الحوائط."; afterChange(); });
   // front wall + wall letters (v38)
-  $("selFrontWall").addEventListener("change", function(){ state.data.showFrontWall = $("selFrontWall").value === "yes"; afterChange(); });
+  var _sfw = $("selFrontWall"); if (_sfw) _sfw.addEventListener("change", function(){ state.data.showFrontWall = _sfw.value === "yes"; afterChange(); });
   $("btnAddWallText").addEventListener("click", addWallText);
   $("edPrev").addEventListener("click", function(){ var u = selectedUnit(); if (u) swapWithNeighbor(u, -1); });
   $("edNext").addEventListener("click", function(){ var u = selectedUnit(); if (u) swapWithNeighbor(u, 1); });
