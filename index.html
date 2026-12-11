@@ -2029,6 +2029,10 @@ function doorMatsOf(u){ // effective per-door materials, derived from doorStyle 
   for (var i = 0; i < (u.doors || 0); i++) out.push(doorGlazed(u, i) ? "glass" : "fibre");
   return out;
 }
+function doorSizeOf(u, di, autoW, autoH){ // v60.8: manual per-door size (hinge deductions differ) overrides the auto size in cutting
+  var m = Array.isArray(u.doorSizes) ? u.doorSizes[di] : null;
+  return { w: (m && m.w > 0) ? m.w : autoW, h: (m && m.h > 0) ? m.h : autoH };
+}
 function doorMode(u, di){ // v50: per-door opening direction — explicit u.doorModes[di], else flap -> "up", else auto hinge by position
   if (Array.isArray(u.doorModes) && u.doorModes[di]) return u.doorModes[di];
   if (unitFlap(u)) return "up";
@@ -2227,10 +2231,11 @@ function cutUnitPolygon(u, data, ded, poly){
   var rows = (kind === "tall" && doorCount > 1 && !poly.drawn) ? 2 : 1;
   var doorH = (rows === 2 ? H / 2 : H) - (isGola ? 31.75 : 0);
   doorEdges.forEach(function(e, di){
-    addCut(doors, "عرض — ضلفة", e.len, rows * 2);
-    addCut(doors, "ارتفاع — ضلفة", doorH, rows * 2);
-    if (doorGlazed(u, di)) addSheet(glass, "زجاج ضلفة", e.len - gap, doorH - gap, rows, "glass");
-    else addSheet(infill, "ضلفة — حشو", e.len - gap, doorH - gap, rows * ded.doorFaces, sheet);
+    var ds = doorSizeOf(u, di, e.len, doorH);
+    addCut(doors, "عرض — ضلفة", ds.w, rows * 2);
+    addCut(doors, "ارتفاع — ضلفة", ds.h, rows * 2);
+    if (doorGlazed(u, di)) addSheet(glass, "زجاج ضلفة", ds.w - gap, ds.h - gap, rows, "glass");
+    else addSheet(infill, "ضلفة — حشو", ds.w - gap, ds.h - gap, rows * ded.doorFaces, sheet);
   });
   if (u.shelves > 0 && !unitCarousel(u)){
     merged.forEach(function(e){
@@ -2321,22 +2326,25 @@ function cutUnit(u, data, ded){
     if (u.corner2d && doorCount === 2){
       // v49: two doors on perpendicular faces at their real widths — front door (W-armW) and side door (armD); v49.1: each arm side sized separately
       var dwF = Math.max(50, W - armW(u)), dwS = Math.max(50, armD(u));
-      addCut(doors, "عرض — ضلفة أمامية", dwF, rows * 2);
-      addCut(doors, "عرض — ضلفة جانبية", dwS, rows * 2);
-      addCut(doors, "ارتفاع — ضلفة", doorH, doorCount * rows * 2);
-      [[dwF, doorGlazed(u, 0)], [dwS, doorGlazed(u, 1)]].forEach(function(pr){
-        if (pr[1]) addSheet(glass, "زجاج ضلفة", pr[0] - gap, doorH - gap, rows, "glass");
-        else addSheet(infill, "ضلفة — حشو", pr[0] - gap, doorH - gap, rows * ded.doorFaces, sheet);
+      var dsF = doorSizeOf(u, 0, dwF, doorH), dsS = doorSizeOf(u, 1, dwS, doorH);
+      addCut(doors, "عرض — ضلفة أمامية", dsF.w, rows * 2);
+      addCut(doors, "عرض — ضلفة جانبية", dsS.w, rows * 2);
+      addCut(doors, "ارتفاع — ضلفة", dsF.h, rows * 2);
+      addCut(doors, "ارتفاع — ضلفة", dsS.h, rows * 2);
+      [[dsF, doorGlazed(u, 0)], [dsS, doorGlazed(u, 1)]].forEach(function(pr){
+        if (pr[1]) addSheet(glass, "زجاج ضلفة", pr[0].w - gap, pr[0].h - gap, rows, "glass");
+        else addSheet(infill, "ضلفة — حشو", pr[0].w - gap, pr[0].h - gap, rows * ded.doorFaces, sheet);
       });
     } else {
       // door frame: 2 width + 2 height per door, at the typed size
-      addCut(doors, "عرض — ضلفة", doorW, doorCount * rows * 2);
-      addCut(doors, "ارتفاع — ضلفة", doorH, doorCount * rows * 2);
-      var glazedDoors = 0; for (var gi = 0; gi < doorCount; gi++) if (doorGlazed(u, gi)) glazedDoors++;
-      var glazed = glazedDoors * rows; // v48.2.1: per-door material
-      var solid = doorCount * rows - glazed;
-      if (solid > 0) addSheet(infill, "ضلفة — حشو", doorW - gap, doorH - gap, solid * ded.doorFaces, sheet);
-      if (glazed > 0) addSheet(glass, "زجاج ضلفة", doorW - gap, doorH - gap, glazed, "glass");
+      // (manual per-door size when Ahmed typed one — hinge deductions)
+      for (var di3 = 0; di3 < doorCount; di3++){
+        var ds3 = doorSizeOf(u, di3, doorW, doorH);
+        addCut(doors, "عرض — ضلفة", ds3.w, rows * 2);
+        addCut(doors, "ارتفاع — ضلفة", ds3.h, rows * 2);
+        if (doorGlazed(u, di3)) addSheet(glass, "زجاج ضلفة", ds3.w - gap, ds3.h - gap, rows, "glass");
+        else addSheet(infill, "ضلفة — حشو", ds3.w - gap, ds3.h - gap, rows * ded.doorFaces, sheet);
+      }
     }
   }
   if (u.shelves > 0 && !unitCarousel(u)){
@@ -2350,7 +2358,7 @@ function cutUnit(u, data, ded){
   }
   // handles on the 300 cm bar (bar-style pulls only; knob/cup/push are counted as pieces)
   if (!isGola && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather")){
-    if (doorCount > 0) addCut(handles, "مقبض — ضلفة", doorW, doorCount * rows);
+    for (var hi = 0; hi < doorCount; hi++) addCut(handles, "مقبض — ضلفة", doorSizeOf(u, hi, doorW, doorH).w, rows);
     if (u.drawers > 0) addCut(handles, "مقبض — درج", W, drawerHandles);
   }
   // infill (الحشو): cladding/fiber sheets, PDF formulas
@@ -3998,6 +4006,50 @@ function renderEditor(sel){
       })(di2);
     }
     dm.appendChild(row2);
+    // v60.8: manual per-door sizes (cm) — hinge deductions differ by hinge type;
+    // empty field = automatic size. Applies to the cut list + door infill/glass.
+    var h3 = document.createElement("h3"); h3.className = "dim";
+    h3.textContent = "مقاسات الضلف يدويًا (سم) — سيب الخانة فاضية للتلقائي";
+    dm.appendChild(h3);
+    var autoW = u.corner2d && u.doors === 2 ? null : (u.width / u.doors / 10);
+    var autoH = ((unitKind(u) === "tall" && u.doors > 1) ? u.height / 2 : u.height) / 10;
+    for (var di4 = 0; di4 < (u.doors || 0); di4++){
+      (function(idx){
+        var m = Array.isArray(u.doorSizes) ? u.doorSizes[idx] : null;
+        var line = document.createElement("div"); line.className = "swatch-row";
+        var lab = document.createElement("span"); lab.className = "dim";
+        lab.textContent = "ضلفة " + (idx + 1) + ": عرض";
+        line.appendChild(lab);
+        function mkInput(val, auto, key){
+          var inp = document.createElement("input");
+          inp.type = "number"; inp.min = "1"; inp.step = "0.1"; inp.style.width = "76px";
+          inp.placeholder = auto != null ? String(Math.round(auto * 10) / 10) : "تلقائي";
+          if (val) inp.value = Math.round(val) / 10;
+          inp.addEventListener("change", function(){
+            var u2 = selectedUnit(); if (!u2) return;
+            var arr = Array.isArray(u2.doorSizes) ? u2.doorSizes.slice() : [];
+            while (arr.length < (u2.doors || 0)) arr.push(null);
+            var cur = arr[idx] ? { w: arr[idx].w || null, h: arr[idx].h || null } : { w: null, h: null };
+            var v = parseFloat(inp.value);
+            cur[key] = (isFinite(v) && v > 0) ? Math.round(v * 10) : null;
+            arr[idx] = (cur.w || cur.h) ? cur : null;
+            patchUnit(u2.id, { doorSizes: arr.some(function(x){ return !!x; }) ? arr : null });
+          });
+          return inp;
+        }
+        line.appendChild(mkInput(m && m.w, autoW, "w"));
+        var lab2 = document.createElement("span"); lab2.className = "dim"; lab2.textContent = "× ارتفاع";
+        line.appendChild(lab2);
+        line.appendChild(mkInput(m && m.h, autoH, "h"));
+        dm.appendChild(line);
+      })(di4);
+    }
+    if (Array.isArray(u.doorSizes) && u.doorSizes.some(function(x){ return !!x; })){
+      var clr = document.createElement("button"); clr.type = "button"; clr.className = "swatch";
+      clr.textContent = "مسح المقاسات اليدوية (رجوع للتلقائي)";
+      clr.addEventListener("click", function(){ var u2 = selectedUnit(); if (u2) patchUnit(u2.id, { doorSizes: null }); });
+      dm.appendChild(clr);
+    }
     var hasGlass = mats.indexOf("glass") >= 0;
     var gw = $("edGlassWrap"); if (gw) gw.style.display = hasGlass ? "" : "none";
     if (hasGlass){
@@ -7542,7 +7594,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v60.7 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v60.8 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
