@@ -2853,6 +2853,37 @@ function overlapsAt(data, wall, off, width, y0, h0, excludeId, notchDepth){
   });
   return hit;
 }
+// v60.1: like overlapsAt but names what blocks, so the toast can say it
+function overlapBlocker(data, wall, off, width, y0, h0, excludeId, notchDepth){
+  var label = null;
+  data.units.forEach(function(u){
+    if (label || u.wall !== wall) return;
+    if (excludeId && u.id === excludeId) return;
+    var uy = unitY(u);
+    if (y0 < uy + u.height && uy < y0 + h0 && off < u.offset + u.width && off + width > u.offset)
+      label = "وحدة «" + unitLabel(u) + "» على نفس الحيطة";
+  });
+  if (label) return label;
+  var colHit = (data.columns || []).some(function(c){
+    return c.wall === wall && off < c.offset + c.width && off + width > c.offset;
+  });
+  if (colHit && !(notchDepth && columnNotchFor(data, wall, off, width, notchDepth)))
+    return "عمود مبني في الحيطة (الخلع لازم يكون عند طرف الوحدة وبروز العمود أقل من عمقها)";
+  (data.openings || []).forEach(function(o){
+    if (label || o.wall !== wall) return;
+    var oy = openingY0(o);
+    if (y0 < oy + openingH(o) && oy < y0 + h0 && off < o.offset + o.width && off + width > o.offset)
+      label = (o.kind === "door" ? "باب" : "شباك") + " على نفس الحيطة";
+  });
+  if (label) return label;
+  (data.appliances || []).forEach(function(a){
+    if (label || a.wall !== wall) return;
+    var t = applianceType(a.type), ay = applianceMountY(a);
+    if (y0 < ay + t.h && ay < y0 + h0 && off < a.offset + t.w && off + width > a.offset)
+      label = "جهاز «" + t.name + "» على نفس الحيطة";
+  });
+  return label;
+}
 // move already-overlapping units to the first free gap (runs on project load); returns how many moved
 function repairOverlaps(data){
   var moved = 0;
@@ -5521,8 +5552,9 @@ function d2dSaveEditedShape(){
   else if (wall === "left") off = Math.max(0, Math.min(len - uw, minZ));
   else if (wall === "front") off = Math.max(0, Math.min(len - uw, RW - maxX));
   else off = Math.max(0, Math.min(len - uw, RD - maxZ));
-  if (overlapsAt(state.data, wall, off, uw, unitY(u), u.height, u.id)){
-    toast("الشكل الجديد بيتداخل مع وحدة تانية — حرّكه أو صغّره");
+  var blocker = overlapBlocker(state.data, wall, off, uw, unitY(u), u.height, u.id, ud);
+  if (blocker){
+    toast("الشكل الجديد بيتداخل مع " + blocker + " — حرّكه أو صغّره");
     return;
   }
   var doorArr = [];
@@ -7424,7 +7456,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v60 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v60.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
