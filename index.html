@@ -2083,20 +2083,35 @@ function cm(mm){ return NF1.format(mm / 10); }
 function cmNum(mm){ return Math.round((mm / 10) * 10) / 10; }
 
 // ---------------- cutting engine ----------------
-function addCut(list, label, length, count){
+function addSource(piece, srcName, count){
+  if (!srcName) return;
+  if (!piece.sources) piece.sources = [];
+  for (var i=0;i<piece.sources.length;i++)
+    if (piece.sources[i].name === srcName){ piece.sources[i].count += count; return; }
+  piece.sources.push({ name:srcName, count:count });
+}
+function sourcesText(piece){
+  if (!piece.sources || !piece.sources.length) return "";
+  return piece.sources.map(function(s){ return s.name + " ×" + s.count; }).join("، ");
+}
+function addCut(list, label, length, count, srcName){
   if (count <= 0 || length <= 0) return;
   length = Math.round(length);
-  for (var i=0;i<list.length;i++) if (list[i].label===label && list[i].length===length){ list[i].count += count; return; }
-  list.push({ label:label, length:length, count:count });
+  for (var i=0;i<list.length;i++) if (list[i].label===label && list[i].length===length){ list[i].count += count; addSource(list[i], srcName, count); return; }
+  var piece = { label:label, length:length, count:count };
+  addSource(piece, srcName, count);
+  list.push(piece);
 }
-function addSheet(list, label, w, h, count, material){
+function addSheet(list, label, w, h, count, material, srcName){
   if (count <= 0 || w <= 0 || h <= 0) return;
   w = Math.round(w); h = Math.round(h);
   for (var i=0;i<list.length;i++){
     var c = list[i];
-    if (c.label===label && c.w===w && c.h===h && c.material===material){ c.count += count; return; }
+    if (c.label===label && c.w===w && c.h===h && c.material===material){ c.count += count; addSource(c, srcName, count); return; }
   }
-  list.push({ label:label, w:w, h:h, count:count, material:material });
+  var piece = { label:label, w:w, h:h, count:count, material:material };
+  addSource(piece, srcName, count);
+  list.push(piece);
 }
 // v58: accurate cutting for non-rectangular units — drawn/point-edited
 // footprints, notched units (incl. the automatic column notch) and diagonal
@@ -2441,11 +2456,12 @@ function cutProject(data){
   var infill = [], glass = [];
   var hinges=0, handles=0, handleScrews=0, runners=0, legs=0, golaMm=0, baseUnits=0, shelfSupports=0, sinks=0, dishRacks=0, carousels=0, baseLinearMm=0;
   perUnit.forEach(function(c){
+    var srcName = unitLabel(c.unit) + " " + Math.round(c.unit.width / 10);
     ["frame","frameDepth","doors","shelves","drawers","handles"].forEach(function(k){
-      c.sectors[k].forEach(function(p){ addCut(sectors[k], p.label, p.length, p.count); });
+      c.sectors[k].forEach(function(p){ addCut(sectors[k], p.label, p.length, p.count, srcName); });
     });
-    c.infill.forEach(function(s){ addSheet(infill, s.label, s.w, s.h, s.count, s.material); });
-    c.glass.forEach(function(s){ addSheet(glass, s.label, s.w, s.h, s.count, s.material); });
+    c.infill.forEach(function(s){ addSheet(infill, s.label, s.w, s.h, s.count, s.material, srcName); });
+    c.glass.forEach(function(s){ addSheet(glass, s.label, s.w, s.h, s.count, s.material, srcName); });
     hinges += c.hinges; handles += c.handles; handleScrews += c.handleScrews || 0; runners += c.runners; legs += c.legs; shelfSupports += c.shelfSupports;
     if (c.hasSink) sinks += 1;
     dishRacks += c.dishRack || 0; golaMm += c.golaMm || 0; carousels += c.carousels || 0;
@@ -2569,8 +2585,8 @@ function cutListCsv(data){
     if (k === "frameDepth" && cut.frameType === "normal") return;
     rows.push([]);
     rows.push(["قطاع: " + secNames[k] + " — " + cut.dist[k].barCount + " عود (" + secBars[k] + " سم)"]);
-    rows.push(["القطعة", "الطول (سم)", "العدد", "الإجمالي (سم)"]);
-    cut.sectors[k].forEach(function(p){ rows.push([p.label, cmNum(p.length), p.count, cmNum(p.length * p.count)]); });
+    rows.push(["القطعة", "الوحدة", "الطول (سم)", "العدد", "الإجمالي (سم)"]);
+    cut.sectors[k].forEach(function(p){ rows.push([p.label, sourcesText(p), cmNum(p.length), p.count, cmNum(p.length * p.count)]); });
     cut.dist[k].bars.forEach(function(b, bi){
       rows.push(["عود " + (bi + 1), barItemsText(b.items), "", "باقي " + (Math.round(b.left * 10) / 10) + " سم"]);
     });
@@ -2578,8 +2594,8 @@ function cutListCsv(data){
   });
   rows.push([]);
   rows.push(["الحشو والزجاج — ألواح مطلوبة: " + cut.sheetsNeeded + " (" + ded.sheetW + "×" + ded.sheetH + " سم)"]);
-  rows.push(["القطعة", "العرض (سم)", "الطول (سم)", "العدد", "الخامة"]);
-  cut.sheets.forEach(function(s){ rows.push([s.label, cmNum(s.w), cmNum(s.h), s.count, s.material === "glass" ? "زجاج" : swatch(SHEET_TYPES, s.material).name]); });
+  rows.push(["القطعة", "الوحدة", "العرض (سم)", "الطول (سم)", "العدد", "الخامة"]);
+  cut.sheets.forEach(function(s){ rows.push([s.label, sourcesText(s), cmNum(s.w), cmNum(s.h), s.count, s.material === "glass" ? "زجاج" : swatch(SHEET_TYPES, s.material).name]); });
   cut.sheetUnplaced.forEach(function(t){ rows.push(["تحذير: قطعة أكبر من اللوح", t.label, (Math.round(t.w * 10) / 10) + "×" + (Math.round(t.h * 10) / 10) + " سم", "", ""]); });
   rows.push([]);
   rows.push(["التوتال"]);
@@ -4077,9 +4093,9 @@ function renderCut(){
     var barLen = secBars[k];
     html += "<div class='card'><h2>" + secNames[k] + " — " + d.barCount + " عود (" + barLen + " سم)</h2>";
     if (cut.sectors[k].length){
-      html += "<div class='tblwrap'><table><thead><tr><th>القطعة</th><th>الطول (سم)</th><th>العدد</th><th>الإجمالي (سم)</th></tr></thead><tbody>";
+      html += "<div class='tblwrap'><table><thead><tr><th>القطعة</th><th>الوحدة</th><th>الطول (سم)</th><th>العدد</th><th>الإجمالي (سم)</th></tr></thead><tbody>";
       html += cut.sectors[k].map(function(p){
-        return "<tr><td>" + esc(p.label) + "</td><td class='tabnums'>" + cm(p.length) + "</td><td class='tabnums'>" + p.count + "</td><td class='tabnums'>" + cm(p.length * p.count) + "</td></tr>";
+        return "<tr><td>" + esc(p.label) + "</td><td class='small'>" + esc(sourcesText(p)) + "</td><td class='tabnums'>" + cm(p.length) + "</td><td class='tabnums'>" + p.count + "</td><td class='tabnums'>" + cm(p.length * p.count) + "</td></tr>";
       }).join("");
       html += "</tbody></table></div>";
     } else {
@@ -4098,9 +4114,9 @@ function renderCut(){
     html += "</div>";
   });
   html += "<div class='card'><h2>الحشو (ألواح " + ded.sheetW + "×" + ded.sheetH + " سم) — " + cut.sheetsNeeded + " لوح</h2>";
-  html += "<div class='tblwrap'><table><thead><tr><th>القطعة</th><th>المقاس (سم)</th><th>العدد</th><th>الخامة</th></tr></thead><tbody>";
+  html += "<div class='tblwrap'><table><thead><tr><th>القطعة</th><th>الوحدة</th><th>المقاس (سم)</th><th>العدد</th><th>الخامة</th></tr></thead><tbody>";
   html += cut.sheets.map(function(s2){
-    return "<tr><td>" + esc(s2.label) + "</td><td class='tabnums'>" + cm(s2.w) + " × " + cm(s2.h) + "</td><td class='tabnums'>" + s2.count + "</td><td>" + (s2.material === "glass" ? "زجاج" : esc(swatch(SHEET_TYPES, s2.material).name)) + "</td></tr>";
+    return "<tr><td>" + esc(s2.label) + "</td><td class='small'>" + esc(sourcesText(s2)) + "</td><td class='tabnums'>" + cm(s2.w) + " × " + cm(s2.h) + "</td><td class='tabnums'>" + s2.count + "</td><td>" + (s2.material === "glass" ? "زجاج" : esc(swatch(SHEET_TYPES, s2.material).name)) + "</td></tr>";
   }).join("");
   html += "</tbody></table></div>";
   if (cut.sheetUnplaced.length){
@@ -7526,7 +7542,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v60.6 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v60.7 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
