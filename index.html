@@ -4283,7 +4283,9 @@ function renderPlan2D(){
   var gapBand = d2dLayerBand(gapKind), gapDepth = d2dLayerDepth(gapKind);
   var gapTotals = {};
   ["back", "left", "right"].forEach(function(wall){
-    var gaps = freeGaps(d, wall, gapBand.y0, gapBand.h0).filter(function(g){ return g.width >= 200; });
+    // v55.5: totals count EVERY gap (so the summary matches the room report),
+    // but only gaps >= 20 cm are green/usable — smaller ones draw grey
+    var gaps = freeGaps(d, wall, gapBand.y0, gapBand.h0);
     var tot = 0;
     gaps.forEach(function(g){ tot += g.width; });
     gapTotals[wall] = tot;
@@ -4292,9 +4294,10 @@ function renderPlan2D(){
       if (wall === "back") gr = { x: g.off, y: 0, w: g.width, h: gapDepth };
       else if (wall === "left") gr = { x: 0, y: g.off, w: gapDepth, h: g.width };
       else gr = { x: RW - gapDepth, y: RD - g.off - g.width, w: gapDepth, h: g.width };
-      s += '<rect x="' + (ox + gr.x * sc).toFixed(1) + '" y="' + (oy + gr.y * sc).toFixed(1) + '" width="' + (gr.w * sc).toFixed(1) + '" height="' + (gr.h * sc).toFixed(1) + '" fill="#e6f4e6" fill-opacity="0.7" stroke="#2e7d32" stroke-width="1.5" stroke-dasharray="5,3"/>';
+      var usable = g.width >= 200;
+      s += '<rect x="' + (ox + gr.x * sc).toFixed(1) + '" y="' + (oy + gr.y * sc).toFixed(1) + '" width="' + (gr.w * sc).toFixed(1) + '" height="' + (gr.h * sc).toFixed(1) + '" fill="' + (usable ? '#e6f4e6' : '#f0f0f0') + '" fill-opacity="0.7" stroke="' + (usable ? '#2e7d32' : '#9e9e9e') + '" stroke-width="1.5" stroke-dasharray="5,3"/>';
       // v55.4: every gap gets its size — full "فاضي X سم" when wide, just "X سم" when narrow
-      s += '<text x="' + (ox + (gr.x + gr.w / 2) * sc).toFixed(1) + '" y="' + (oy + (gr.y + gr.h / 2) * sc + 4).toFixed(1) + '" text-anchor="middle" font-size="10" fill="#2e7d32" font-weight="bold" pointer-events="none">' + (g.width >= 300 ? 'فاضي ' + (g.width / 10) + ' سم' : (g.width / 10) + ' سم') + '</text>';
+      s += '<text x="' + (ox + (gr.x + gr.w / 2) * sc).toFixed(1) + '" y="' + (oy + (gr.y + gr.h / 2) * sc + 4).toFixed(1) + '" text-anchor="middle" font-size="10" fill="' + (usable ? '#2e7d32' : '#757575') + '" font-weight="bold" pointer-events="none">' + (g.width >= 300 ? 'فاضي ' + (g.width / 10) + ' سم' : (g.width / 10) + ' سم') + '</text>';
     });
   });
   var remainTxt = 'المتبقي (' + (gapKind === "base" ? "سفلية" : gapKind === "wall" ? "علوية" : gapKind === "top" ? "دور علوي" : "طويلة") + '): حيطة الظهر ' + (gapTotals.back / 10) + ' سم • الحيطة الشمال ' + (gapTotals.left / 10) + ' سم • الحيطة اليمين ' + (gapTotals.right / 10) + ' سم';
@@ -4408,13 +4411,15 @@ function d2dRenderElev(){
   // v55.3: remaining free space on this wall, per tier (base / wall / top) —
   // green dashed stretches where a unit of that tier could still go
   [["base", 0, 860], ["wall", 1450, 720], ["top", 2170, 600]].forEach(function(band){
-    var gaps = freeGaps(d, wall, band[1], 900).filter(function(g){ return g.width >= 200; });
+    // v55.5: every gap shows; >= 20 cm is green and usable, smaller ones draw grey
+    var gaps = freeGaps(d, wall, band[1], 900);
     gaps.forEach(function(g){
       var gx = ox + g.off * sc, gy = oy + (RH - band[1] - band[2]) * sc;
       var gw = g.width * sc, gh = band[2] * sc;
-      s += '<rect x="' + gx.toFixed(1) + '" y="' + gy.toFixed(1) + '" width="' + gw.toFixed(1) + '" height="' + gh.toFixed(1) + '" fill="#e6f4e6" fill-opacity="0.6" stroke="#2e7d32" stroke-width="1.5" stroke-dasharray="5,3"/>';
+      var usable = g.width >= 200;
+      s += '<rect x="' + gx.toFixed(1) + '" y="' + gy.toFixed(1) + '" width="' + gw.toFixed(1) + '" height="' + gh.toFixed(1) + '" fill="' + (usable ? '#e6f4e6' : '#f0f0f0') + '" fill-opacity="0.6" stroke="' + (usable ? '#2e7d32' : '#9e9e9e') + '" stroke-width="1.5" stroke-dasharray="5,3"/>';
       // v55.4: every gap gets its size — full "فاضي X سم" when wide, just "X سم" when narrow
-      s += '<text x="' + (gx + gw / 2).toFixed(1) + '" y="' + (gy + gh / 2 + 4).toFixed(1) + '" text-anchor="middle" font-size="10" fill="#2e7d32" font-weight="bold" pointer-events="none">' + (g.width >= 300 ? 'فاضي ' + (g.width / 10) + ' سم' : (g.width / 10) + ' سم') + '</text>';
+      s += '<text x="' + (gx + gw / 2).toFixed(1) + '" y="' + (gy + gh / 2 + 4).toFixed(1) + '" text-anchor="middle" font-size="10" fill="' + (usable ? '#2e7d32' : '#757575') + '" font-weight="bold" pointer-events="none">' + (g.width >= 300 ? 'فاضي ' + (g.width / 10) + ' سم' : (g.width / 10) + ' سم') + '</text>';
     });
   });
   s += '<text x="' + (ox + PW / 2) + '" y="' + (oy + PH + 26) + '" text-anchor="middle" font-size="12">دوس على وحدة عشان تعدّلها — اسحبها يمين/شمال عشان تحرّكها على الحيطة — اسحب المربع البرتقالي اللي فوق عشان تغيّر ارتفاعها — دوس على حيطة فاضية عشان تضيف وحدة</text>';
@@ -4870,11 +4875,13 @@ function d2dDrawCreate(){
     if (!gap || gap.width < 200){ toast("مفيش مكان فاضي للوحدة دي على الحيطة دي — حرّك الرسم لحيطة تانية أو احذف وحدة"); return; }
     off = gap.off;
     if (uw > gap.width){
+      // v55.5: shrink ONLY along the wall (the local x axis) so the shape fits
+      // the remaining gap — the depth stays exactly as drawn (scaling it too
+      // made shallow non-standard units, e.g. 45 -> 33.6 cm, flagged invalid)
       var sc2 = gap.width / uw;
-      local = local.map(function(p){ return [Math.round(p[0] * sc2), Math.round(p[1] * sc2)]; });
-      ud = Math.round(ud * sc2);
+      local = local.map(function(p){ return [Math.round(p[0] * sc2), p[1]]; });
       uw = gap.width;
-      toast("الشكل كان أكبر من الباقي في الحيطة — اتصغّر على قدّ الباقي: " + (gap.width / 10) + " سم");
+      toast("الشكل كان أكبر من الباقي في الحيطة — اتصغّر على قدّ الباقي: " + (gap.width / 10) + " سم (العمق زي ما رسمته)");
     } else {
       toast("المكان اللي رسمت فيه مشغول — اتحطت في أول مكان فاضي على الحيطة");
     }
@@ -6563,7 +6570,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v55.4 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v55.5 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
