@@ -2693,10 +2693,16 @@ function patchUnit(id, patch){
     var probe = {}; for (var k in target) probe[k] = target[k];
     for (var k2 in patch) probe[k2] = patch[k2];
     if (unitDiagonal(probe)) probe.offset = Math.max(0, wallLength(state.data, probe.wall) - probe.width);
-    if (overlapsAt(state.data, probe.wall, probe.offset, probe.width, unitY(probe), probe.height, id, notchDepthOf(probe))){
-      toast("المكان ده مش فاضي — الوحدة هتتداخل مع وحدة أو عمود أو باب/شباك");
-      afterChange();
-      return;
+    // v60.4: re-typing the same offset / re-selecting the same wall is not a
+    // move — never block it because of a pre-existing overlap at that spot
+    var sameSpot = probe.wall === target.wall && probe.offset === target.offset;
+    if (!sameSpot){
+      var blocker = overlapBlocker(state.data, probe.wall, probe.offset, probe.width, unitY(probe), probe.height, id, notchDepthOf(probe));
+      if (blocker){
+        toast("المكان ده مش فاضي — الوحدة هتتداخل مع " + blocker);
+        afterChange();
+        return;
+      }
     }
   }
   state.data.units = state.data.units.map(function(u){
@@ -7475,7 +7481,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v60.3 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v60.4 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
