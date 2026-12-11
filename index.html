@@ -2132,12 +2132,15 @@ function cutUnitPolygon(u, data, ded, poly){
       if (isConv || isDiv) addCut(frameDepth, "عمق — عظم" + (isConv ? " (متقارب)" : " (متباعد)"), e.len - conn2, 2);
       else addCut(frame, "عمق — عظم", e.len - conn2, 2);
     } else if (e.vert){
-      if (isConv || isDiv) addCut(frameDepth, "عمق خلع — عظم (شطف 45°)" + (isConv ? " (متقارب)" : " (متباعد)"), e.len - conn2, 2);
-      else addCut(frame, "عمق خلع — عظم (شطف 45°)", e.len - conn2, 2);
+      // v58.1 (Ahmed): notch-face pieces are cut at the FULL edge length, no
+      // connector deduction — the 45 degree chamfer is done on site
+      // («شطف على الواقع»), respecting the chamfer direction at the L corner.
+      if (isConv || isDiv) addCut(frameDepth, "عمق خلع — عظم (شطف على الواقع)" + (isConv ? " (متقارب)" : " (متباعد)"), e.len, 2);
+      else addCut(frame, "عمق خلع — عظم (شطف على الواقع)", e.len, 2);
     } else if (e.horiz && !e.notchFace){
       addCut(frame, "عرض — عظم" + singleSuffix, e.len - conn2, 2);
     } else if (e.horiz){
-      addCut(frame, "عرض خلع — عظم (شطف 45°)" + singleSuffix, e.len - conn2, 2);
+      addCut(frame, "عرض خلع — عظم (شطف على الواقع)" + singleSuffix, e.len, 2);
     } else {
       addCut(frame, "ضلع مائل — عظم (شطف 45°)" + singleSuffix, e.len - conn2, 2);
     }
@@ -7291,7 +7294,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v58 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v58.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
