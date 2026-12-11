@@ -2755,7 +2755,7 @@ function applyKitchenPreset(presetId){
   if ((state.data.units || []).length && armedPresetId !== presetId){
     armedPresetId = presetId;
     if (armedPresetTimer) clearTimeout(armedPresetTimer);
-    armedPresetTimer = setTimeout(function(){ armedPresetId = null; }, 5000);
+    armedPresetTimer = setTimeout(function(){ armedPresetId = null; }, 10000); // v54.2: 10s window — 5s was too tight for a user who reads the confirm message first
     setStatus("هتستبدل المشروع الحالي بمطبخ «" + p.name + "» الجاهز — دوس على «" + p.name + "» تاني للتأكيد", "err");
     return;
   }
@@ -5714,7 +5714,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v54.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v54.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
