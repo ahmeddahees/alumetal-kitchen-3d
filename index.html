@@ -58,7 +58,8 @@ nav.tabs button[aria-pressed="true"]{background:var(--ink);color:var(--ink-text)
 #clientBanner{display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;background:#1faa55;color:#fff;font-weight:700;border-radius:0 0 12px 12px}
 #clientBanner .btn{background:#fff;color:#14532d;border:0}
 body.client-mode #clientBanner{display:flex}
-body.client-mode .bar,body.client-mode .names,body.client-mode #catCard,body.client-mode #appCard,body.client-mode #editor,body.client-mode #floatPanel,body.client-mode #btnToolsToggle,body.client-mode #btnClient{display:none !important}
+body.client-mode .bar,body.client-mode .names,body.client-mode #vtools,body.client-mode #floatPanel,body.client-mode #btnClient{display:none !important}
+body.client-mode #tab-design .card,body.client-mode #tab-design > p.tiny.dim{display:none !important}
 
 /* generic controls */
 .btn{min-height:42px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:6px 14px;font-size:14px}
@@ -2743,12 +2744,23 @@ function setRoom(patch){
   afterChange();
 }
 // v54: ready-made kitchen — replaces the whole current project (room + units) with
-// a preset layout the user can then edit. Confirms first when the project is not empty.
+// a preset layout the user can then edit. When the project is not empty it asks for a
+// second tap on the same chip (in-page confirm, like clear-all — a native confirm()
+// dialog is auto-dismissed by some browsers and untestable); an empty project applies at once.
+var armedPresetId = null, armedPresetTimer = null;
 function applyKitchenPreset(presetId){
   var p = null;
   for (var i = 0; i < KITCHEN_PRESETS.length; i++) if (KITCHEN_PRESETS[i].id === presetId){ p = KITCHEN_PRESETS[i]; break; }
   if (!p) return;
-  if ((state.data.units || []).length && !confirm("هيستبدل المشروع الحالي كله بمطبخ «" + p.name + "» الجاهز — متأكد؟")) return;
+  if ((state.data.units || []).length && armedPresetId !== presetId){
+    armedPresetId = presetId;
+    if (armedPresetTimer) clearTimeout(armedPresetTimer);
+    armedPresetTimer = setTimeout(function(){ armedPresetId = null; }, 5000);
+    setStatus("هتستبدل المشروع الحالي بمطبخ «" + p.name + "» الجاهز — دوس على «" + p.name + "» تاني للتأكيد", "err");
+    return;
+  }
+  armedPresetId = null;
+  if (armedPresetTimer){ clearTimeout(armedPresetTimer); armedPresetTimer = null; }
   var d = emptyProject();
   d.room.width = p.room.width; d.room.depth = p.room.depth;
   d.units = p.units.map(function(s){
@@ -5702,7 +5714,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v54 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v54.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
