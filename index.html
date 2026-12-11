@@ -4308,8 +4308,8 @@ function d2dRenderElev(){
   var host = $("plan2d"); if (!host) return;
   var d = state.data, wall = d2dElevWall;
   var len = wallLength(d, wall), RH = d.room.height;
-  var esc = 600 / Math.max(len, RH);
-  var ox = 70, oy = 50, PW = Math.round(len * esc), PH = Math.round(RH * esc);
+  var sc = 600 / Math.max(len, RH);
+  var ox = 70, oy = 50, PW = Math.round(len * sc), PH = Math.round(RH * sc);
   var W = PW + 150, H = PH + 120;
   var s = '<svg id="d2dElevSvg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">';
   // wall background + floor + ceiling
@@ -4320,15 +4320,15 @@ function d2dRenderElev(){
   s += '<text x="' + (ox - 8) + '" y="' + (oy + 4) + '" text-anchor="end" font-size="11">' + (RH / 10) + ' سم</text>';
   // height guide lines (145 cm wall-mount, 217 cm top-mount)
   [1450, 2170].forEach(function(hy){
-    var gy = oy + (RH - hy) * esc;
+    var gy = oy + (RH - hy) * sc;
     s += '<line x1="' + ox + '" y1="' + gy.toFixed(1) + '" x2="' + (ox + PW) + '" y2="' + gy.toFixed(1) + '" stroke="#c9bfae" stroke-width="1" stroke-dasharray="4,3"/>';
     s += '<text x="' + (ox + PW + 6) + '" y="' + (gy + 4).toFixed(1) + '" font-size="10" fill="#8a7a63">' + (hy / 10) + ' سم</text>';
   });
   var units = d.units.filter(function(u){ return u.wall === wall; });
   units.forEach(function(u){
     var uy = unitY(u), uh = u.height;
-    var rx = ox + u.offset * esc, ry = oy + (RH - uy - uh) * esc;
-    var rw = u.width * esc, rh = uh * esc;
+    var rx = ox + u.offset * sc, ry = oy + (RH - uy - uh) * sc;
+    var rw = u.width * sc, rh = uh * sc;
     var kind = unitKind(u);
     var fill = kind === "base" ? "#f4e8d8" : kind === "wall" ? "#dfe8f0" : kind === "top" ? "#e8e0f0" : "#e0f0e0";
     var sel = d2dSelId === u.id;
@@ -4412,10 +4412,10 @@ function d2dElevSvgToRoom(evt){
   var p = pt.matrixTransform(m.inverse());
   var d = state.data, wall = d2dElevWall;
   var len = wallLength(d, wall), RH = d.room.height;
-  var esc = 600 / Math.max(len, RH);
+  var sc = 600 / Math.max(len, RH);
   var ox = 70, oy = 50;
   // returns {offset (mm along wall), height (mm above floor)}
-  return { offset: (p.x - ox) / esc, height: RH - (p.y - oy) / esc };
+  return { offset: (p.x - ox) / sc, height: RH - (p.y - oy) / sc };
 }
 function d2dElevPointerDown(evt){
   var rm = d2dElevSvgToRoom(evt); if (!rm) return;
@@ -4674,11 +4674,11 @@ function d2dAddUnit(typeId, wall, offset){
   if (overlapsAt(state.data, wall, off, unit.width, y0, unit.height) || off + unit.width > len){
     // v50 auto-fit: shrink to the largest free gap, like the normal add
     var gap = largestFreeGap(state.data, wall, y0, unit.height);
-    if (!gap || gap.w < 200){ toast("مفيش مكان فاضي هنا — اختار مكان تاني على الحيطة"); return; }
-    unit.width = gap.w;
-    unit.offset = gap.x;
+    if (!gap || gap.width < 200){ toast("مفيش مكان فاضي هنا — اختار مكان تاني على الحيطة"); return; }
+    unit.width = gap.width;
+    unit.offset = gap.off;
     if (unit.cornerL){ unit.armW = Math.min(unit.armW || unit.depth, unit.width); }
-    toast("الوحدة اتضافت بمقاس الباقي من الحيطة: " + (gap.w / 10) + " سم");
+    toast("الوحدة اتضافت بمقاس الباقي من الحيطة: " + (gap.width / 10) + " سم");
   }
   state.data.units.push(unit);
   d2dAdd = null;
@@ -4769,8 +4769,8 @@ function d2dDrawCreate(){
   var y0 = mountYFor(d2dDraw.kind);
   if (overlapsAt(state.data, wall, off, uw, y0, d2dDraw.height)){
     var gap = largestFreeGap(state.data, wall, y0, d2dDraw.height);
-    if (!gap || gap.w < 200){ toast("مفيش مكان فاضي للوحدة دي على الحيطة دي — حرّك الرسم لحيطة تانية أو احذف وحدة"); return; }
-    off = gap.x;
+    if (!gap || gap.width < 200){ toast("مفيش مكان فاضي للوحدة دي على الحيطة دي — حرّك الرسم لحيطة تانية أو احذف وحدة"); return; }
+    off = gap.off;
     toast("المكان اللي رسمت فيه مشغول — اتحطت في أول مكان فاضي على الحيطة");
   }
   var unit = makeCustomUnit({ name: "وحدة مرسومة", kind: d2dDraw.kind, width: uw, height: d2dDraw.height, depth: ud, doors: 0, drawers: 0, shelves: 0, doorStyle: "solid" }, wall, off);
@@ -6457,7 +6457,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v55.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v55.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
