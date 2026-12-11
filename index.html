@@ -2069,7 +2069,147 @@ function addSheet(list, label, w, h, count, material){
   }
   list.push({ label:label, w:w, h:h, count:count, material:material });
 }
+// v58: accurate cutting for non-rectangular units — drawn/point-edited
+// footprints, notched units (incl. the automatic column notch) and diagonal
+// corners. Ahmed's workshop rules (2026-12-11): the L/notch corner joint is
+// 45 degrees; a door is cut exactly at its edge length; frame = one horizontal
+// piece on every polygon edge (top and bottom) plus a vertical post at every
+// vertex; top/bottom infill is cut to the polygon shape.
+function unitPolygon(u){
+  if (u.cornerL || u.corner2d) return null;
+  if (u.footprint && u.footprint.length >= 3)
+    return { pts: u.footprint, doorEdges: (u.doorEdges || []).slice(), drawn: true };
+  var n = getNotch(u);
+  if (unitDiagonal(u) || (n.w > 0 && n.d > 0)){
+    var o = d2dUnitOutlineLocal(u);
+    var de = [];
+    for (var k in o.doorEdges) if (o.doorEdges[k]) de.push(Number(k));
+    return { pts: o.pts, doorEdges: de, drawn: false };
+  }
+  return null;
+}
+function cutUnitPolygon(u, data, ded, poly){
+  var kind = unitKind(u), W = u.width, H = u.height, D = u.depth;
+  var isGola = (data.handleStyle || "bar") === "gola";
+  var hStyle = data.handleStyle || "bar";
+  var conn2 = (ded.connector + ded.extraConnector) * 20;
+  var gap = ded.infillGap * 10;
+  var dwDed = (2.6 + ded.extraDrawerW) * 10;
+  var ddDed = (2 + ded.extraDrawerD) * 10;
+  var sheet = u.sheetOverride || data.sheetType;
+  var frame = [], frameDepth = [], doors = [], shelves = [], drawers = [], handles = [], infill = [], glass = [];
+  var isConv = ded.frameType === "convergent", isDiv = ded.frameType === "divergent";
+  var singleSuffix = (isConv || isDiv) ? " (مفرد)" : "";
+  var pts = poly.pts, n = pts.length;
+  var area2 = 0;
+  for (var i = 0; i < n; i++){ var a = pts[i], b = pts[(i + 1) % n]; area2 += a[0] * b[1] - b[0] * a[1]; }
+  var reflex = [];
+  for (var vi = 0; vi < n; vi++){
+    var p0 = pts[(vi + n - 1) % n], p1 = pts[vi], p2 = pts[(vi + 1) % n];
+    var cross = (p1[0] - p0[0]) * (p2[1] - p1[1]) - (p1[1] - p0[1]) * (p2[0] - p1[0]);
+    reflex[vi] = area2 !== 0 && cross !== 0 && (cross > 0) !== (area2 > 0);
+  }
+  var doorSet = {};
+  poly.doorEdges.forEach(function(ei){ doorSet[ei] = true; });
+  var edges = [];
+  for (var ei2 = 0; ei2 < n; ei2++){
+    var q1 = pts[ei2], q2 = pts[(ei2 + 1) % n];
+    var dx = q2[0] - q1[0], dz = q2[1] - q1[1];
+    edges.push({
+      idx: ei2, len: Math.sqrt(dx * dx + dz * dz),
+      horiz: Math.abs(dz) < 1, vert: Math.abs(dx) < 1,
+      door: !!doorSet[ei2],
+      notchFace: !!(reflex[ei2] || reflex[(ei2 + 1) % n]),
+      back: Math.abs(q1[1]) < 1 && Math.abs(q2[1]) < 1,
+      midX: (q1[0] + q2[0]) / 2
+    });
+  }
+  // frame: a horizontal piece on every edge (top + bottom), a post at every vertex.
+  // Width-like edges are مفرد, depth-like edges follow the متقارب/متباعد choice,
+  // notch faces and diagonal edges are chamfered 45 degrees (Ahmed's rule).
+  edges.forEach(function(e){
+    if (e.vert && !e.notchFace){
+      if (isConv || isDiv) addCut(frameDepth, "عمق — عظم" + (isConv ? " (متقارب)" : " (متباعد)"), e.len - conn2, 2);
+      else addCut(frame, "عمق — عظم", e.len - conn2, 2);
+    } else if (e.vert){
+      if (isConv || isDiv) addCut(frameDepth, "عمق خلع — عظم (شطف 45°)" + (isConv ? " (متقارب)" : " (متباعد)"), e.len - conn2, 2);
+      else addCut(frame, "عمق خلع — عظم (شطف 45°)", e.len - conn2, 2);
+    } else if (e.horiz && !e.notchFace){
+      addCut(frame, "عرض — عظم" + singleSuffix, e.len - conn2, 2);
+    } else if (e.horiz){
+      addCut(frame, "عرض خلع — عظم (شطف 45°)" + singleSuffix, e.len - conn2, 2);
+    } else {
+      addCut(frame, "ضلع مائل — عظم (شطف 45°)" + singleSuffix, e.len - conn2, 2);
+    }
+  });
+  addCut(frame, "ارتفاع — عظم" + singleSuffix, H - conn2, n);
+  var nDiv = unitDividers(u);
+  if (nDiv > 0){
+    addCut(frame, "ارتفاع — فاصل (شطف 45°)", H - conn2, 2 * nDiv);
+    addCut(frame, "عمق — فاصل (شطف 45°)", D - conn2, 2 * nDiv);
+  }
+  // doors: cut exactly at the edge length (Ahmed's rule, no clearance)
+  var doorEdges = edges.filter(function(e){ return e.door; });
+  if (!poly.drawn){
+    // outline door segments run right-to-left in local coords; editor door
+    // order is viewer-left first (small x on the back wall, large x on sides)
+    doorEdges.sort(function(a, b){ return u.wall === "back" ? a.midX - b.midX : b.midX - a.midX; });
+  }
+  var doorCount = doorEdges.length;
+  var rows = (kind === "tall" && doorCount > 1 && !poly.drawn) ? 2 : 1;
+  var doorH = (rows === 2 ? H / 2 : H) - (isGola ? 31.75 : 0);
+  doorEdges.forEach(function(e, di){
+    addCut(doors, "عرض — ضلفة", e.len, rows * 2);
+    addCut(doors, "ارتفاع — ضلفة", doorH, rows * 2);
+    if (doorGlazed(u, di)) addSheet(glass, "زجاج ضلفة", e.len - gap, doorH - gap, rows, "glass");
+    else addSheet(infill, "ضلفة — حشو", e.len - gap, doorH - gap, rows * ded.doorFaces, sheet);
+  });
+  if (u.shelves > 0){
+    edges.forEach(function(e){
+      if (e.vert) addCut(shelves, "عمق — رف (شطف 45°)", e.len - conn2, u.shelves);
+      else if (e.horiz) addCut(shelves, "عرض — رف (شطف 45°)", e.len - conn2, u.shelves);
+      else addCut(shelves, "ضلع مائل — رف (شطف 45°)", e.len - conn2, u.shelves);
+    });
+  }
+  if (u.drawers > 0){
+    addCut(drawers, "عرض — درج", W - dwDed, u.drawers * 2);
+    addCut(drawers, "عمق — درج", D - ddDed, u.drawers * 2);
+  }
+  var twoPull = W > 900 && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather");
+  var drawerHandles = u.drawers * (twoPull ? 2 : 1);
+  var handleCount = isGola ? 0 : doorCount * rows + drawerHandles;
+  var handleScrews = isGola ? 0 : handleCount * (hStyle === "knob" ? 1 : 2);
+  if (!isGola && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather")){
+    doorEdges.forEach(function(e){ addCut(handles, "مقبض — ضلفة", e.len, rows); });
+    if (u.drawers > 0) addCut(handles, "مقبض — درج", W, drawerHandles);
+  }
+  // infill: top/bottom cut to the polygon shape (packed by bounding box);
+  // one closing panel per non-door edge
+  addSheet(infill, "سطح/أرضية — حشو (على شكل الوحدة)", W - conn2 - gap, D - conn2 - gap, 2, sheet);
+  edges.forEach(function(e){
+    if (e.door) return;
+    if (e.back) addSheet(infill, "ضهرية — حشو", e.len - 10, H - 10, 1, sheet);
+    else if (e.notchFace) addSheet(infill, "وجه خلع — حشو", H - conn2 - gap, e.len - conn2 - gap, 1, sheet);
+    else if (e.vert) addSheet(infill, "جانب — حشو", H - conn2 - gap, e.len - conn2 - gap, 1, sheet);
+    else addSheet(infill, "وجه — حشو", H - conn2 - gap, e.len - conn2 - gap, 1, sheet);
+  });
+  if (nDiv > 0) addSheet(infill, "فاصل — حشو", H - conn2 * 2 - gap, D - conn2 - gap, nDiv, sheet);
+  if (u.drawers > 0) addSheet(infill, "أرضية درج — حشو", W - dwDed - 10, D - ddDed - 10, u.drawers, sheet);
+  var profiles = [];
+  [frame, doors, shelves, drawers, handles].forEach(function(sec){ sec.forEach(function(p){ addCut(profiles, p.label, p.length, p.count); }); });
+  var sheets = [];
+  infill.forEach(function(s){ addSheet(sheets, s.label, s.w, s.h, s.count, s.material); });
+  glass.forEach(function(s){ addSheet(sheets, s.label, s.w, s.h, s.count, s.material); });
+  return { unit:u, profiles:profiles, sheets:sheets,
+    sectors:{ frame:frame, frameDepth:frameDepth, doors:doors, shelves:shelves, drawers:drawers, handles:handles },
+    infill:infill, glass:glass,
+    hinges: doorCount * rows * 2, handles: handleCount, handleScrews: handleScrews,
+    runners:u.drawers, legs: kind === "base" ? 4 : 0, golaMm: isGola ? W : 0, shelfSupports:u.shelves * 4,
+    hasSink:unitSink(u), hasStove:unitStove(u), dishRack: unitDishRack(u) ? 1 : 0 };
+}
 function cutUnit(u, data, ded){
+  var poly = unitPolygon(u);
+  if (poly) return cutUnitPolygon(u, data, ded, poly);
   // v48.2.1: deduction engine from the workshop program (PDF "تخصيمات المطابخ").
   // All internal lengths are mm; ded values are cm. Frame pieces are cut 5 cm shorter
   // than the unit (2.5 cm connector on each end) and chamfered 45 degrees.
@@ -7151,7 +7291,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v57 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v58 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
