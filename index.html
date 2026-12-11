@@ -69,6 +69,8 @@ body.client-locked #clientBanner{display:none !important}
 body.client-mode main.wrap{max-width:none;padding:0}
 body.client-mode .viewport{margin-top:0;height:calc(100dvh - 62px);border:0;border-radius:0}
 body.client-locked .viewport{height:100dvh}
+#clientHint{display:none;position:absolute;bottom:14px;left:50%;transform:translateX(-50%);margin:0;padding:7px 16px;border-radius:999px;background:rgba(20,24,30,.62);color:#fff;font-size:13px;font-weight:700;pointer-events:none;white-space:nowrap;z-index:5}
+body.client-mode #clientHint{display:block}
 /* v55: 2D designer — interactive top view */
 #plan2d svg{max-width:100%;height:auto;background:#fff;border:2px solid #333;touch-action:none}
 #plan2d .d2d-unit{cursor:grab}
@@ -285,6 +287,7 @@ main{padding-bottom:40px}
       <p class="vempty hidden" id="emptyHint">الغرفة فاضية — اختار الحائط وضيف أول وحدة من المكتبة تحت، وهتظهر هنا فورًا في الـ 3D.</p>
       <p class="vempty" id="glLoading">جاري تحميل العرض 3D…</p>
       <p class="vempty hidden" id="glFail">تعذّر تشغيل العارض ثلاثي الأبعاد على هذا الجهاز — باقي الأدوات (المكتبة والتقطيع وعرض السعر) شغالة عادي.</p>
+      <p id="clientHint">اسحب للتدوير — ودوس على أي ضلفة أو درج يفتح ويقفل</p>
     </div>
     <p class="tiny dim" style="margin-top:6px">اسحب للتدوير، وقرّب بإصبعين للتكبير، ودوس على أي وحدة عشان تختارها وتعدّلها.</p>
 
@@ -7229,7 +7232,13 @@ var GL3D = (function(){
     }
     if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
     if (videoRec) return;
-    if (document.body.classList.contains("client-mode")) return; // v59: client only watches — no selecting, no opening doors
+    if (document.body.classList.contains("client-mode")){
+      // v59.1: the client can open/close doors and drawers with a tap, so the
+      // viewing is complete — but no selecting units and nothing else.
+      var cpart = pickPart(e);
+      if (cpart) togglePart(cpart);
+      return;
+    }
     var part = pickPart(e);
     var id = part ? part.unitId : pickUnit(e);
     if (part && state.selectedId === id){ togglePart(part); return; } // second tap on the selected unit: open/close just that door/drawer
@@ -7314,7 +7323,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v59 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v59.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
