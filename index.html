@@ -89,6 +89,11 @@ input[type="checkbox"]{width:20px;height:20px;min-height:20px;accent-color:var(-
 
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-top:16px}
 .card h2{font-size:17px;font-weight:900}
+/* v57: collapsible sections (sandwich) — click the section title to open/close it */
+.card>h2.card-head,.card>.head.card-head{cursor:pointer;user-select:none;-webkit-user-select:none;display:flex;align-items:center;gap:8px}
+.card>h2.card-head::after,.card>.head.card-head::after{content:"▾";margin-inline-start:auto;font-size:15px;color:var(--dim);transition:transform .2s;flex:none}
+.card.card-collapsed>h2.card-head::after,.card.card-collapsed>.head.card-head::after{transform:rotate(90deg)}
+.card.card-collapsed>*:not(h2):not(.head){display:none !important}
 .card h3{font-size:14px}
 .dim{color:var(--dim)} .small{font-size:13px} .tiny{font-size:12px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -3524,9 +3529,9 @@ function floatClose(){
   if (!floatMode) return;
   floatHomes();
   var ed = $("editor"), cc = $("catCard"), ac = $("appCard");
-  if (ed.parentNode === $("fpBody")){ _edHome.parent.insertBefore(ed, _edHome.next); ed.classList.add("hidden"); }
-  if (cc.parentNode === $("fpBody")){ _catHome.parent.insertBefore(cc, _catHome.next); }
-  if (ac.parentNode === $("fpBody")){ _appHome.parent.insertBefore(ac, _appHome.next); }
+  if (ed.parentNode === $("fpBody")){ _edHome.parent.insertBefore(ed, _edHome.next); ed.classList.add("hidden"); applyCardState(ed); }
+  if (cc.parentNode === $("fpBody")){ _catHome.parent.insertBefore(cc, _catHome.next); applyCardState(cc); }
+  if (ac.parentNode === $("fpBody")){ _appHome.parent.insertBefore(ac, _appHome.next); applyCardState(ac); }
   $("floatPanel").classList.add("hidden");
   floatMode = null;
   $("btnFloatEdit").setAttribute("aria-pressed", "false");
@@ -3541,11 +3546,13 @@ function floatOpen(mode){
     if (!sel) return;
     body.appendChild($("editor"));
     $("editor").classList.remove("hidden");
+    expandCard($("editor")); // v57: inside the floating panel the card is always open
     $("fpTitle").textContent = "تخصيص: " + unitLabel(sel);
     $("btnFloatEdit").setAttribute("aria-pressed", "true");
   } else {
     body.appendChild($("catCard"));
     body.appendChild($("appCard")); // v35.1: the appliances library lives in its own card — include it, or the panel is incomplete
+    expandCard($("catCard")); expandCard($("appCard")); // v57: always open inside the panel
     $("fpTitle").textContent = "مكتبة الوحدات والأجهزة";
     $("btnFloatCatalog").setAttribute("aria-pressed", "true");
     if (window.GL3D) GL3D.reframe(); // show the whole kitchen while browsing units
@@ -3555,10 +3562,60 @@ function floatOpen(mode){
   floatMode = mode;
 }
 function floatToggle(mode){ if (floatMode === mode) floatClose(); else floatOpen(mode); }
+// v57: collapsible sections — every design-tab card (plus the deduction
+// settings card) opens/closes by clicking its title, sandwich-style, and the
+// open/closed choice is remembered on the device. Cards moved into the
+// floating panel are always expanded there; their saved state returns on close.
+var CARD_STATE_KEY = "alu3d.github.cards.v1";
+var CARD_DEFAULT_OPEN = { "مقاسات الغرفة": true, "wallUnitsTitle": true, "editor": true };
+function loadCardState(){ try { return JSON.parse(localStorage.getItem(CARD_STATE_KEY) || "{}") || {}; } catch(e){ return {}; } }
+function saveCardState(s){ try { localStorage.setItem(CARD_STATE_KEY, JSON.stringify(s)); } catch(e){} }
+function cardHeadOf(card){ return card.querySelector(":scope > h2") || card.querySelector(":scope > .head"); }
+function applyCardState(card){
+  var key = card.dataset.cardKey; if (!key) return;
+  var saved = loadCardState();
+  var open = saved[key] != null ? !!saved[key] : !!CARD_DEFAULT_OPEN[key];
+  card.classList.toggle("card-collapsed", !open);
+  var head = cardHeadOf(card);
+  if (head) head.setAttribute("aria-expanded", open ? "true" : "false");
+}
+function expandCard(card){
+  card.classList.remove("card-collapsed");
+  var head = cardHeadOf(card);
+  if (head) head.setAttribute("aria-expanded", "true");
+}
+function initCollapsibleCards(){
+  var cards = [];
+  var tab = $("tab-design");
+  if (tab) tab.querySelectorAll(".card").forEach(function(c){ cards.push(c); });
+  var ded = $("dedSetCard"); if (ded) cards.push(ded);
+  cards.forEach(function(card){
+    var head = cardHeadOf(card); if (!head) return;
+    var titleEl = head.tagName === "H2" ? head : head.querySelector("h2");
+    var key = card.id || (titleEl && titleEl.id) || (titleEl ? titleEl.textContent.trim() : "");
+    if (!key) return;
+    card.dataset.cardKey = key;
+    head.classList.add("card-head");
+    head.setAttribute("role", "button");
+    head.title = "دوس عشان تفتح أو تقفل القسم";
+    applyCardState(card);
+    head.addEventListener("click", function(e){
+      if (e.target.closest("button")) return; // editor tools stay clickable
+      var nowOpen = card.classList.contains("card-collapsed");
+      card.classList.toggle("card-collapsed", !nowOpen);
+      head.setAttribute("aria-expanded", nowOpen ? "true" : "false");
+      var s = loadCardState(); s[key] = nowOpen; saveCardState(s);
+    });
+  });
+}
+var _lastEdSelId = null;
 function renderEditor(sel){
   var ed = $("editor");
-  if (!sel){ ed.classList.add("hidden"); floatClose(); return; }
+  if (!sel){ ed.classList.add("hidden"); _lastEdSelId = null; floatClose(); return; }
   ed.classList.remove("hidden");
+  // v57: selecting a different unit opens its editor section (transient —
+  // the saved open/closed choice is not overwritten)
+  if (sel.id !== _lastEdSelId){ _lastEdSelId = sel.id; expandCard(ed); }
   if (floatMode === "edit"){ $("fpTitle").textContent = "تخصيص: " + unitLabel(sel); }
   $("edTitle").textContent = "تعديل: " + unitLabel(sel);
   var nameInput = $("edName");
@@ -7094,7 +7151,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v56 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v57 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -7661,6 +7718,7 @@ function wire(){
   function initStep(name, fn){ try { fn(); window.__glDiag.initStep = name + ":ok"; } catch (e) { try { window.__glDiag.initStep = name + ":ERR " + (e && e.message); window.__glDiag.initErr = name + ":" + (e && e.message); } catch (e2) {} } }
   initStep("buildStaticSections", buildStaticSections);
   initStep("wire", wire);
+  initStep("collapsibleCards", initCollapsibleCards);
   initStep("renderInstall", renderInstall);
   // restore the last open draft (saved on this device), else the newest project
   var draft = lsGet(LS_DRAFT, null);
