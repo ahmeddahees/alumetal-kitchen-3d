@@ -647,7 +647,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v73.1</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v74</b></p>
   </footer>
 </main>
 
@@ -4585,6 +4585,30 @@ function renderEditor(sel){
         dm.appendChild(line);
       })(di4);
     }
+    if (u.doors > 0){
+      var h5 = document.createElement("h3"); h5.className = "dim";
+      h5.textContent = "منطقة الضلف (سيب جزء مفتوح لو عايز)";
+      dm.appendChild(h5);
+      var rrow = document.createElement("div"); rrow.className = "swatch-row";
+      [["doorFrom", "بداية الضلف من الشمال (سم)"], ["doorSpan", "عرض منطقة الضلف (سم)"]].forEach(function(f){
+        var lab4 = document.createElement("label"); lab4.className = "dim"; lab4.textContent = f[1] + " ";
+        var inp4 = document.createElement("input"); inp4.type = "number"; inp4.step = "0.5"; inp4.min = "0";
+        inp4.style.width = "70px";
+        inp4.value = u[f[0]] > 0 ? u[f[0]] / 10 : "";
+        inp4.placeholder = f[0] === "doorFrom" ? "0" : String(Math.round(u.width / 10));
+        (function(key){
+          inp4.addEventListener("change", function(){
+            var u2 = selectedUnit(); if (!u2) return;
+            var v4 = parseFloat(inp4.value);
+            var patch = {}; patch[key] = (isFinite(v4) && v4 > 0) ? Math.round(v4 * 10) : null;
+            patchUnit(u2.id, patch);
+          });
+        })(f[0]);
+        lab4.appendChild(inp4);
+        rrow.appendChild(lab4);
+      });
+      dm.appendChild(rrow);
+    }
     if (u.doors > 1){
       var h4 = document.createElement("h3"); h4.className = "dim";
       h4.textContent = "مكان الفواصل (بيقسّم فتحات الضلف في التخصيم)";
@@ -7728,12 +7752,17 @@ var GL3D = (function(){
         grp.add(_holder);
         makeDoor(Math.max(0.05, _armD - 0.03) - 0.006, doorZoneH, 0, doorZoneY, _armRight ? 1 : -1, doorGlazed(u, 1), 1, { parent: _holder, z: 0 }); // v49.2: side door hinged at the FRONT end of the arm (not the back) so it swings out into the room and is clearly visible/tappable; the back hinge put the open panel inside the unit footprint
       } else {
-        var doorW = (W - 0.03) / u.doors;
+        var _span = (u.doorSpan > 0 ? Math.min(W, u.doorSpan * S) : W);
+        var _from = (u.doorFrom > 0 ? u.doorFrom * S : 0);
+        var doorW = (_span - 0.03) / u.doors;
         for (var di = 0; di < u.doors; di++){
-          var cx = -W / 2 + 0.015 + doorW * (di + 0.5);
+          var cx = -W / 2 + _from + 0.015 + doorW * (di + 0.5);
           var hingeSide = u.doors === 1 ? -1 : di < u.doors / 2 ? -1 : 1;
           var glazed = doorGlazed(u, di); // v48.2.1: per-door material
-          makeDoor(doorW - 0.006, doorZoneH, cx, doorZoneY, hingeSide, glazed, di);
+          var _man = Array.isArray(u.doorSizes) ? u.doorSizes[di] : null;
+          var _dw = (_man && _man.w) ? _man.w * S : doorW - 0.006;
+          var _dh = (_man && _man.h) ? _man.h * S : doorZoneH;
+          makeDoor(_dw, _dh, cx, doorZoneY, hingeSide, glazed, di);
         }
       }
     }
@@ -8490,7 +8519,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v73.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v74 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
