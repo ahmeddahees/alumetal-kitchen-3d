@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v71.1</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v71.2</b></p>
   </footer>
 </main>
 
@@ -4439,10 +4439,10 @@ function renderEditor(sel){
   var yField = cmField({ label:"الارتفاع عن الأرض (سم)", getMm:function(){ var u = selectedUnit(); return u ? unitY(u) : 0; }, minMm:0, maxMm:2700, stepCm:1, onCommitMm:function(v){ var u2 = selectedUnit(); if (!u2) return; var maxY = Math.max(0, state.data.room.height - u2.height); patchUnit(id, { y: Math.max(0, Math.min(maxY, v)) }); } });
   off.appendChild(yField); syncers.push(yField);
   var st = $("edSteppers"); st.innerHTML = "";
-  var t1 = stepper({ label:"ضلف", get:function(){ var u = selectedUnit(); return u ? u.doors : 0; }, max:6, onCommit:function(v){ patchUnit(id, { doors: v }); } });
+  var t1 = stepper({ label:"ضلف", get:function(){ var u = selectedUnit(); return u ? u.doors : 0; }, max:6, onCommit:function(v){ patchUnit(id, { doors: v, dividerAfter: null }); } });
   var t2 = stepper({ label:"أدراج", get:function(){ var u = selectedUnit(); return u ? u.drawers : 0; }, max:8, onCommit:function(v){ patchUnit(id, { drawers: v }); } });
   var t3 = stepper({ label:"أرفف", get:function(){ var u = selectedUnit(); return u ? u.shelves : 0; }, max:8, onCommit:function(v){ patchUnit(id, { shelves: v }); } });
-  var t4 = stepper({ label:"فواصل", get:function(){ var u = selectedUnit(); return u ? unitDividers(u) : 0; }, max:6, onCommit:function(v){ patchUnit(id, { dividers: v }); } });
+  var t4 = stepper({ label:"فواصل", get:function(){ var u = selectedUnit(); return u ? unitDividers(u) : 0; }, max:6, onCommit:function(v){ patchUnit(id, { dividers: v, dividerAfter: null }); } });
   st.appendChild(t1); st.appendChild(t2); st.appendChild(t3); st.appendChild(t4);
   syncers.push(t1, t2, t3, t4);
   // v48.2.1: per-door materials (glass/fibre) + glass color/opacity
@@ -7432,7 +7432,8 @@ var GL3D = (function(){
     // Skipped for diagonal and two-door corner units (their L/diagonal geometry has no
     // straight width to split); the cut list still counts their dividers as before.
     if (!unitDiagonal(u) && !u.corner2d){
-      var _nDiv = unitDividers(u);
+      var _bays0 = shelfBaysOf(u);
+      var _nDiv = Math.max(0, _bays0.length - 1);
       var _divMat = new THREE.MeshStandardMaterial({ color: "#9aa4ae", metalness: 0.55, roughness: 0.45 });
       var _bays = shelfBaysOf(u);
       for (var _di = 0; _di < _nDiv; _di++){
@@ -7484,7 +7485,7 @@ var GL3D = (function(){
         box(_shW, _shT, Math.max(0.05, _shs.d * S - 0.05),
           shelfMatOf(u, i - 1) === "glass" ? new THREE.MeshStandardMaterial({ color: "#7fb0c4", transparent: true, opacity: 0.55, roughness: 0.15 })
           : shelfMatOf(u, i - 1) === "fiber" ? new THREE.MeshStandardMaterial({ color: "#c9b18c", roughness: 0.8 })
-          : new THREE.MeshStandardMaterial({ color: "#8b95a1", metalness: 0.6, roughness: 0.4 }), _shX, _shY, 0, false);
+          : sheetMat, _shX, _shY, 0, false); // cladding shelf = white like infill (Ahmed)
       }
     }
     if (unitBroom(u)){
@@ -8398,7 +8399,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v71.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v71.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
