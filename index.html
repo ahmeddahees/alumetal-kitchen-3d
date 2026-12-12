@@ -613,6 +613,7 @@ main{padding-bottom:40px}
         <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="dedUseLeft"> استخدام البواقي المخزنة</label>
         <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="dedRotate"> تدوير القطع على اللوح</label>
         <label class="tiny" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="dedBackShrink"> تصغير الضهرية 1 سم عرض وارتفاع (اختياري)</label>
+        <label class="tiny" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="dedMarble"> يوجد رخام — الوحدة السفلية أرضية فقط من غير سطحية</label>
         <button type="button" class="btn" id="btnDedReset">إعادة الإعدادات الافتراضية</button>
       </div>
       <p class="tiny dim" id="leftStatus" style="margin-top:6px"></p>
@@ -643,7 +644,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v63</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v64</b></p>
   </footer>
 </main>
 
@@ -2011,7 +2012,7 @@ function cornerAngle(u){ var c = u.corner || {}; return (c.angle != null ? c.ang
 function cornerDiagCm(u){ var ax = (u.width - cornerB(u)) / 10, az = (u.depth - cornerD(u)) / 10; var th = cornerAngle(u) * Math.PI / 180; return Math.sqrt(Math.max(0, ax * ax + az * az - 2 * ax * az * Math.cos(th))); }
 var BAR_LENGTH_MM = 6000;
 // v48.2.1: deduction settings from the workshop program (PDF "تخصيمات المطابخ") — all values in cm
-var DED_DEFAULTS = { barLen:600, handleBarLen:300, connector:2.5, extraConnector:0, extraDrawerW:0, extraDrawerD:0, extraWaste:0, useLeftovers:true, minLeftover:50, sheetW:280, sheetH:130, sheetWaste:0.3, infillGap:0.2, doorFaces:1, rotate:true, frameType:"normal", profileSize:null, backShrink:false };
+var DED_DEFAULTS = { barLen:600, handleBarLen:300, connector:2.5, extraConnector:0, extraDrawerW:0, extraDrawerD:0, extraWaste:0, useLeftovers:true, minLeftover:50, sheetW:280, sheetH:130, sheetWaste:0.3, infillGap:0.2, doorFaces:1, rotate:true, frameType:"normal", profileSize:null, backShrink:false, hasMarble:true };
 var LS_DEDSET = "alu3d.github.dedset.v1";
 var LS_LEFT = "alu3d.github.leftovers.v1";
 function dedSet(){ return state.dedSet || DED_DEFAULTS; }
@@ -2311,7 +2312,8 @@ function cutUnitPolygon(u, data, ded, poly){
   }
   // infill: top/bottom cut to the polygon shape (packed by bounding box);
   // one closing panel per non-door edge
-  addSheet(infill, "سطح/أرضية — حشو (على شكل الوحدة)", W - conn2 - gap, D - conn2 - gap, 2, sheet);
+  addSheet(infill, "أرضية — حشو (على شكل الوحدة)", W - conn2 - gap, D - conn2 - gap, 1, sheet);
+  if (!(kind === "base" && ded.hasMarble !== false)) addSheet(infill, "سطحية — حشو (على شكل الوحدة)", W - conn2 - gap, D - conn2 - gap, 1, sheet);
   merged.forEach(function(e){
     if (e.door) return;
     if (e.back) addSheet(infill, "ضهرية — حشو", e.len - 10 - (ded.backShrink ? 10 : 0), H - 10 - (ded.backShrink ? 10 : 0), 1, sheet);
@@ -2428,7 +2430,8 @@ function cutUnit(u, data, ded){
     if (u.drawers > 0 && !fronts) addCut(handles, "مقبض — درج", W - hDed, drawerHandles);
   }
   // infill (الحشو): cladding/fiber sheets, PDF formulas
-  addSheet(infill, "سطح/أرضية — حشو", W - conn2 - gap, D - conn2 - gap, 2, sheet);
+  addSheet(infill, "أرضية — حشو", W - conn2 - gap, D - conn2 - gap, 1, sheet);
+  if (!(kind === "base" && ded.hasMarble !== false)) addSheet(infill, "سطحية — حشو", W - conn2 - gap, D - conn2 - gap, 1, sheet);
   addSheet(infill, "جانب — حشو", H - conn2 - gap, D - conn2 - gap, 2, sheet);
   if (nDiv > 0) addSheet(infill, "فاصل — حشو", H - conn2 * 2 - gap, D - conn2 - gap, nDiv, sheet);
   addSheet(infill, "ضهرية — حشو", W - 10 - (ded.backShrink ? 10 : 0), H - 10 - (ded.backShrink ? 10 : 0), 1, sheet);
@@ -2706,6 +2709,19 @@ function downloadFile(filename, content, mime){
 function downloadCsv(filename, rows){
   downloadFile(filename, "\ufeff" + rows.map(function(r){ return r.map(csvCell).join(","); }).join("\n"), "text/csv;charset=utf-8");
 }
+function unitInfillCounts(c){
+  var out = { bottom:0, top:0, sides:0, dividers:0, back:0, doorInfill:0, drawerBottoms:0 };
+  c.infill.forEach(function(s){
+    if (s.label.indexOf("أرضية درج") === 0) out.drawerBottoms += s.count;
+    else if (s.label.indexOf("أرضية") === 0) out.bottom += s.count;
+    else if (s.label.indexOf("سطحية") === 0) out.top += s.count;
+    else if (s.label.indexOf("جانب") === 0 || s.label.indexOf("وجه") === 0) out.sides += s.count;
+    else if (s.label.indexOf("فاصل") === 0) out.dividers += s.count;
+    else if (s.label.indexOf("ضهرية") === 0) out.back += s.count;
+    else if (s.label.indexOf("ضلفة") === 0) out.doorInfill += s.count;
+  });
+  return out;
+}
 function exportCutPdf(){
   // v62: printable deduction report in the style of Ahmed's cutting PDF
   var data = state.data, cut = cutProject(data), ded = dedSet();
@@ -2821,6 +2837,15 @@ function exportCutPdf(){
     ["مسامير مقابض", cut.handleScrews], ["مجاري أدراج", cut.runners],
     [_li.label, _li.count], ["حوامل أرفف", cut.shelfSupports], ["أحواض", cut.sinks]];
   if (cut.carousels) acc.push(["طقم دوّار (كاروسيل)", cut.carousels]);
+  html += "<section class='card'><div class='chead'><h2>حشو كل وحدة</h2></div>"
+    + "<table><thead><tr><th>الوحدة</th><th>أرضية</th><th>سطحية</th><th>جوانب</th><th>فواصل</th><th>أرفف</th><th>ضهرية</th><th>حشو ضلف</th><th>أرضية درج</th></tr></thead><tbody>"
+    + cut.perUnit.map(function(c){
+        var n = unitInfillCounts(c);
+        return "<tr><td>" + esc(unitLabel(c.unit)) + " " + Math.round(c.unit.width / 10) + "</td><td>" + n.bottom
+          + "</td><td>" + n.top + "</td><td>" + n.sides + "</td><td>" + n.dividers + "</td><td>" + (c.unit.shelves || 0)
+          + "</td><td>" + n.back + "</td><td>" + n.doorInfill + "</td><td>" + n.drawerBottoms + "</td></tr>";
+      }).join("")
+    + "</tbody></table></section>";
   html += "<section class='card'><div class='chead'><h2>الإكسسوارات</h2></div><div class='stats'>"
     + acc.map(function(a){ return "<div class='srow'><span>" + esc(a[0]) + "</span><b>" + a[1] + "</b></div>"; }).join("")
     + "</div></section>";
@@ -4453,6 +4478,7 @@ function syncDedSetInputs(){
   var ul = $("dedUseLeft"); if (ul) ul.checked = !!ded.useLeftovers;
   var rt = $("dedRotate"); if (rt) rt.checked = !!ded.rotate;
   var bs = $("dedBackShrink"); if (bs) bs.checked = !!ded.backShrink;
+  var mb = $("dedMarble"); if (mb) mb.checked = ded.hasMarble !== false;
   var ft = $("dedFrameType"); if (ft) ft.value = ded.frameType || "normal";
   var dmnt = $("dedDoorMount"); if (dmnt && document.activeElement !== dmnt) dmnt.value = state.data.doorMount || "";
   var bp = $("dedBarPreset");
@@ -4552,6 +4578,18 @@ function renderCut(){
     html += "<p class='small' style='color:#b91c1c'>⚠ قطع أكبر من اللوح ولم تُحسب: " + cut.sheetUnplaced.map(function(t){ return esc(t.label) + " " + (Math.round(t.w * 100) / 100) + "×" + (Math.round(t.h * 100) / 100) + " سم"; }).join("، ") + "</p>";
   }
   html += "</div>";
+  html += "<div class='card'><h2>حشو كل وحدة</h2><div class='tblwrap'><table><thead><tr>"
+    + "<th>الوحدة</th><th>أرضية</th><th>سطحية</th><th>جوانب</th><th>فواصل</th><th>أرفف</th><th>ضهرية</th><th>حشو ضلف</th><th>أرضية درج</th>"
+    + "</tr></thead><tbody>";
+  html += cut.perUnit.map(function(c){
+    var n = unitInfillCounts(c);
+    return "<tr><td>" + esc(unitLabel(c.unit)) + " " + Math.round(c.unit.width / 10) + "</td>"
+      + "<td class='tabnums'>" + n.bottom + "</td><td class='tabnums'>" + n.top + "</td>"
+      + "<td class='tabnums'>" + n.sides + "</td><td class='tabnums'>" + n.dividers + "</td>"
+      + "<td class='tabnums'>" + (c.unit.shelves || 0) + "</td><td class='tabnums'>" + n.back + "</td>"
+      + "<td class='tabnums'>" + n.doorInfill + "</td><td class='tabnums'>" + n.drawerBottoms + "</td></tr>";
+  }).join("");
+  html += "</tbody></table></div></div>";
   var _li2 = legInfo(cut, state.prices, data.legStyle);
   var acc = [["مفصلات", cut.hinges],
     (data.handleStyle || "bar") === "gola" ? ["بروفايل جولا", (cut.golaMm / 1000).toFixed(2) + " م"] : ["مقابض (" + handleStyleName(data.handleStyle) + ")", cut.handles],
@@ -7971,7 +8009,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v63 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v64 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -8503,7 +8541,7 @@ function wire(){
     saveDedSet(); afterChange();
     if (_pf.value !== "custom") setStatus("مقاس القطاع " + _pf.value + "×" + _pf.value + " — الخصم الكلي " + (parseFloat(_pf.value) * 2) + " سم من مقاس الوحدة", "ok");
   });
-  [["dedUseLeft","useLeftovers"],["dedRotate","rotate"],["dedBackShrink","backShrink"]].forEach(function(pair){
+  [["dedUseLeft","useLeftovers"],["dedRotate","rotate"],["dedBackShrink","backShrink"],["dedMarble","hasMarble"]].forEach(function(pair){
     var el = $(pair[0]); if (!el) return;
     el.addEventListener("change", function(){ state.dedSet[pair[1]] = !!el.checked; saveDedSet(); afterChange(); });
   });
