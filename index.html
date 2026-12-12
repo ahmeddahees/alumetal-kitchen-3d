@@ -271,7 +271,6 @@ main{padding-bottom:40px}
         <button type="button" class="vbtn" id="btnArrange">ترتيب الوحدات</button>
         <button type="button" class="vbtn" id="btnExportImg">تصدير صورة 3D</button>
         <button type="button" class="vbtn" id="btnExport4k">تصدير 4K</button>
-        <button type="button" class="vbtn" id="btnExportVR">صورة VR 360°</button>
         <button type="button" class="vbtn" id="btnVideo360">🎥 فيديو 360°</button>
         <button type="button" class="vbtn" id="btnGlRetry">تحديث العرض</button>
         <span class="vchip hidden" id="selChip"></span>
@@ -651,7 +650,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v76</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v76.1</b></p>
   </footer>
 </main>
 
@@ -8577,7 +8576,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v76 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v76.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -8688,39 +8687,7 @@ var GL3D = (function(){
   }
   function forceRender(){ try { resize(); rebuild(lastData || state.data, state.selectedId); controls.update(); renderer.render(scene, camera); void mount.offsetWidth; } catch (e) {} }
   function reframe(){ if (lastData) setView(curView, lastData.room); }
-  function exportVR(){
-    try {
-      var cx = curRW / 2, cz = curRD / 2, cy = 1.6;
-      var cubeRT = new THREE.WebGLCubeRenderTarget(2048, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-      var cubeCam = new THREE.CubeCamera(0.05, 200, cubeRT);
-      cubeCam.position.set(cx, cy, cz);
-      var savedBg = scene.background;
-      scene.background = new THREE.Color("#f2efe9");
-      var vis = {};
-      if (curWallMeshes) for (var wk in curWallMeshes) curWallMeshes[wk].forEach(function(m){ vis[m.uuid] = m.visible; m.visible = true; });
-      cubeCam.update(renderer, scene);
-      if (curWallMeshes) for (var wk2 in curWallMeshes) curWallMeshes[wk2].forEach(function(m){ m.visible = vis[m.uuid]; });
-      scene.background = savedBg;
-      var eqScene = new THREE.Scene();
-      var eqCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-      var mat = new THREE.ShaderMaterial({
-        uniforms: { tCube: { value: cubeRT.texture } },
-        vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-        fragmentShader: "varying vec2 vUv; uniform samplerCube tCube; void main(){ float lon = (vUv.x - 0.5) * 6.28318530718; float lat = (vUv.y - 0.5) * 3.14159265359; vec3 dir = vec3(sin(lon) * cos(lat), sin(lat), -cos(lon) * cos(lat)); gl_FragColor = textureCube(tCube, dir); }"
-      });
-      eqScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
-      renderer.setSize(4096, 2048, false);
-      renderer.render(eqScene, eqCam);
-      var url = renderer.domElement.toDataURL("image/jpeg", 0.92);
-      var a = document.createElement("a"); a.href = url; a.download = "kitchen-vr-360.jpg";
-      document.body.appendChild(a); a.click(); a.remove();
-      cubeRT.dispose(); mat.dispose();
-      resize(); renderer.render(scene, camera);
-      setTimeout(function(){ try { resize(); renderer.render(scene, camera); } catch (e2) {} }, 150);
-      return true;
-    } catch (e) { try { resize(); renderer.render(scene, camera); } catch (e2) {} return false; }
-  }
-  return { rebuild: rebuild, resize: resize, setView: setView, reframe: reframe, setDragMode: setDragMode, exportImage: exportImage, exportVR: exportVR, forceRender: forceRender, startVideo360: startVideo360, stopVideo360: stopVideo360, isRecording360: isRecording360 };
+  return { rebuild: rebuild, resize: resize, setView: setView, reframe: reframe, setDragMode: setDragMode, exportImage: exportImage, forceRender: forceRender, startVideo360: startVideo360, stopVideo360: stopVideo360, isRecording360: isRecording360 };
 })();
 
 // ---------------- GitHub package downloads ----------------
@@ -9025,13 +8992,6 @@ function wire(){
     setTimeout(function(){
       if (window.GL3D && GL3D.exportImage(true)) setStatus("اتحفظت صورة 4K (3840×2160) على جهازك — من نفس المنظور الحالي، والضلف زي ما هي، وخلفية فاتحة زي صور العرض", "ok");
       else setStatus("تعذّر تصدير صورة 4K — جرّب تاني بعد ما يظهر الـ 3D", "err");
-    }, 60);
-  });
-  $("btnExportVR").addEventListener("click", function(){
-    setStatus("بجهّز صورة VR 360°… ثواني", "");
-    setTimeout(function(){
-      if (window.GL3D && GL3D.exportVR && GL3D.exportVR()) setStatus("اتحفظت صورة VR 360° (4096×2048) — افتحها بأي عارض 360 أو نضارة VR وهتلاقي نفسك واقف في نص المطبخ", "ok");
-      else setStatus("تعذّر تصدير صورة VR — جرّب تاني بعد ما يظهر الـ 3D", "err");
     }, 60);
   });
   $("btnVideo360").addEventListener("click", function(){
