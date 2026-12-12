@@ -607,6 +607,7 @@ main{padding-bottom:40px}
         <label class="flabel"><span>فرق الحشو (سم)</span><input type="number" id="dedGap" min="0" step="0.1"></label>
         <label class="flabel"><span>أوجه الضلفة</span><input type="number" id="dedFaces" min="1" step="1"></label>
         <label class="flabel"><span>نوع قص العظم</span><select id="dedFrameType"><option value="normal">عادي</option><option value="convergent">متقارب</option><option value="divergent">متباعد</option></select></label>
+        <label class="flabel"><span>تركيب ضلف المطبخ كله</span><select id="dedDoorMount"><option value="">تلقائي (من غير قاعدة)</option><option value="builtin">بلت إن</option><option value="normal">عادي</option></select></label>
       </div>
       <div class="btnrow" style="margin-top:10px">
         <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="dedUseLeft"> استخدام البواقي المخزنة</label>
@@ -2034,6 +2035,43 @@ function doorSizeOf(u, di, autoW, autoH){ // v60.8: manual per-door size (hinge 
   var m = Array.isArray(u.doorSizes) ? u.doorSizes[di] : null;
   return { w: (m && m.w > 0) ? m.w : autoW, h: (m && m.h > 0) ? m.h : autoH };
 }
+function dividerAfterOf(u, doorCount){ // v61: divider positions (after door index); default symmetric, Ahmed adjusts
+  if (Array.isArray(u.dividerAfter))
+    return u.dividerAfter.filter(function(i){ return i >= 0 && i < doorCount - 1; }).sort(function(a,b){ return a-b; });
+  var nDiv = Math.min(unitDividers(u), Math.max(0, doorCount - 1));
+  if (nDiv <= 0 || doorCount <= 1) return [];
+  var groups = nDiv + 1, base = Math.floor(doorCount / groups), extra = doorCount - base * groups;
+  var sizes = []; for (var g = 0; g < groups; g++) sizes.push(base);
+  var order = []; for (var g2 = 0; g2 < groups; g2++) order.push(g2);
+  order.sort(function(a,b){ return Math.abs(a - (groups-1)/2) - Math.abs(b - (groups-1)/2) || a - b; });
+  for (var e = 0; e < extra; e++) sizes[order[e]]++;
+  var out = [], acc = 0;
+  for (var g3 = 0; g3 < groups - 1; g3++){ acc += sizes[g3]; out.push(acc - 1); }
+  return out;
+}
+function doorMountSizes(u, data, segLens, H, conn2, rows, isGola, legacyLens){
+  // v61 Ahmed's rule: project door mount builtin/normal (+per-door override).
+  // width: (opening + 2.3cm) / doors in the opening; an opening is the door
+  // segments between dividers summed. height: frame height piece (builtin)
+  // or that + 2.3cm (normal). No type set = legacy auto size.
+  var n = segLens.length, out = [];
+  var legacyH = (rows === 2 ? H / 2 : H) - (isGola ? 31.75 : 0);
+  var frameH = (rows === 2 ? H / 2 : H) - conn2;
+  var after = dividerAfterOf(u, n);
+  var groups = [], cur = [0];
+  for (var i = 1; i < n; i++){ if (after.indexOf(i - 1) >= 0){ groups.push(cur); cur = []; } cur.push(i); }
+  if (n) groups.push(cur);
+  groups.forEach(function(gr){
+    var opening = gr.reduce(function(s, i){ return s + segLens[i]; }, 0);
+    gr.forEach(function(i){
+      var type = (Array.isArray(u.doorTypes) && u.doorTypes[i]) || data.doorMount || null;
+      if (!type){ out[i] = { w: legacyLens ? legacyLens[i] : segLens[i], h: legacyH }; return; }
+      out[i] = { w: (opening + 23) / gr.length,
+                 h: frameH + (type === "normal" ? 23 : 0) - (isGola ? 31.75 : 0) };
+    });
+  });
+  return out;
+}
 function drawerSizeOf(u, di, autoW, autoD){ // v60.9: manual per-drawer size overrides auto in cutting
   var m = Array.isArray(u.drawerSizes) ? u.drawerSizes[di] : null;
   return { w: (m && m.w > 0) ? m.w : autoW, d: (m && m.d > 0) ? m.d : autoD };
@@ -2235,8 +2273,9 @@ function cutUnitPolygon(u, data, ded, poly){
   var doorCount = doorEdges.length;
   var rows = (kind === "tall" && doorCount > 1 && !poly.drawn) ? 2 : 1;
   var doorH = (rows === 2 ? H / 2 : H) - (isGola ? 31.75 : 0);
+  var mountSizes = doorMountSizes(u, data, doorEdges.map(function(e){ return e.len; }), H, conn2, rows, isGola);
   doorEdges.forEach(function(e, di){
-    var ds = doorSizeOf(u, di, e.len, doorH);
+    var ds = doorSizeOf(u, di, mountSizes[di].w, mountSizes[di].h);
     addCut(doors, "عرض — ضلفة", ds.w, rows * 2);
     addCut(doors, "ارتفاع — ضلفة", ds.h, rows * 2);
     if (doorGlazed(u, di)) addSheet(glass, "زجاج ضلفة", ds.w - gap, ds.h - gap, rows, "glass");
@@ -2260,7 +2299,7 @@ function cutUnitPolygon(u, data, ded, poly){
   var handleCount = isGola ? 0 : doorCount * rows + drawerHandles;
   var handleScrews = isGola ? 0 : handleCount * (hStyle === "knob" ? 1 : 2);
   if (!isGola && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather")){
-    doorEdges.forEach(function(e, di){ addCut(handles, "مقبض — ضلفة", doorSizeOf(u, di, e.len, doorH).w, rows); });
+    doorEdges.forEach(function(e, di){ addCut(handles, "مقبض — ضلفة", doorSizeOf(u, di, mountSizes[di].w, mountSizes[di].h).w, rows); });
     if (u.drawers > 0) addCut(handles, "مقبض — درج", W, drawerHandles);
   }
   // infill: top/bottom cut to the polygon shape (packed by bounding box);
@@ -2335,7 +2374,8 @@ function cutUnit(u, data, ded){
     if (u.corner2d && doorCount === 2){
       // v49: two doors on perpendicular faces at their real widths — front door (W-armW) and side door (armD); v49.1: each arm side sized separately
       var dwF = Math.max(50, W - armW(u)), dwS = Math.max(50, armD(u));
-      var dsF = doorSizeOf(u, 0, dwF, doorH), dsS = doorSizeOf(u, 1, dwS, doorH);
+      var msC = doorMountSizes(u, data, [dwF, dwS], H, conn2, rows, isGola);
+      var dsF = doorSizeOf(u, 0, msC[0].w, msC[0].h), dsS = doorSizeOf(u, 1, msC[1].w, msC[1].h);
       addCut(doors, "عرض — ضلفة أمامية", dsF.w, rows * 2);
       addCut(doors, "عرض — ضلفة جانبية", dsS.w, rows * 2);
       addCut(doors, "ارتفاع — ضلفة", dsF.h, rows * 2);
@@ -2347,8 +2387,11 @@ function cutUnit(u, data, ded){
     } else {
       // door frame: 2 width + 2 height per door, at the typed size
       // (manual per-door size when Ahmed typed one — hinge deductions)
+      var segW = (W - getFixed(u).w) / doorCount;
+      var msR = doorMountSizes(u, data, Array.apply(null, {length: doorCount}).map(function(){ return segW; }), H, conn2, rows, isGola,
+        Array.apply(null, {length: doorCount}).map(function(){ return doorW; }));
       for (var di3 = 0; di3 < doorCount; di3++){
-        var ds3 = doorSizeOf(u, di3, doorW, doorH);
+        var ds3 = doorSizeOf(u, di3, msR[di3].w, msR[di3].h);
         addCut(doors, "عرض — ضلفة", ds3.w, rows * 2);
         addCut(doors, "ارتفاع — ضلفة", ds3.h, rows * 2);
         if (doorGlazed(u, di3)) addSheet(glass, "زجاج ضلفة", ds3.w - gap, ds3.h - gap, rows, "glass");
@@ -2368,7 +2411,11 @@ function cutUnit(u, data, ded){
   }
   // handles on the 300 cm bar (bar-style pulls only; knob/cup/push are counted as pieces)
   if (!isGola && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather")){
-    for (var hi = 0; hi < doorCount; hi++) addCut(handles, "مقبض — ضلفة", doorSizeOf(u, hi, doorW, doorH).w, rows);
+    var msH = (u.corner2d && doorCount === 2)
+      ? doorMountSizes(u, data, [Math.max(50, W - armW(u)), Math.max(50, armD(u))], H, conn2, rows, isGola)
+      : doorMountSizes(u, data, Array.apply(null, {length: doorCount}).map(function(){ return (W - getFixed(u).w) / doorCount; }), H, conn2, rows, isGola,
+          Array.apply(null, {length: doorCount}).map(function(){ return doorW; }));
+    for (var hi = 0; hi < doorCount; hi++) addCut(handles, "مقبض — ضلفة", doorSizeOf(u, hi, msH[hi].w, msH[hi].h).w, rows);
     if (u.drawers > 0) addCut(handles, "مقبض — درج", W, drawerHandles);
   }
   // infill (الحشو): cladding/fiber sheets, PDF formulas
@@ -4024,8 +4071,14 @@ function renderEditor(sel){
     var h3 = document.createElement("h3"); h3.className = "dim";
     h3.textContent = "مقاسات الضلف يدويًا (سم) — سيب الخانة فاضية للتلقائي";
     dm.appendChild(h3);
-    var autoW = u.corner2d && u.doors === 2 ? null : (u.width / u.doors / 10);
-    var autoH = ((unitKind(u) === "tall" && u.doors > 1) ? u.height / 2 : u.height) / 10;
+    var _ded = dedSet();
+    var _rows = (unitKind(u) === "tall" && u.doors > 1) ? 2 : 1;
+    var _segs = (u.corner2d && u.doors === 2)
+      ? [Math.max(50, u.width - armW(u)), Math.max(50, armD(u))]
+      : Array.apply(null, {length: u.doors}).map(function(){ return (u.width - getFixed(u).w) / u.doors; });
+    var _ms = doorMountSizes(u, state.data, _segs, u.height, (_ded.connector + _ded.extraConnector) * 20, _rows,
+      (state.data.handleStyle || "bar") === "gola",
+      Array.apply(null, {length: u.doors}).map(function(){ return u.width / u.doors; }));
     for (var di4 = 0; di4 < (u.doors || 0); di4++){
       (function(idx){
         var m = Array.isArray(u.doorSizes) ? u.doorSizes[idx] : null;
@@ -4050,12 +4103,52 @@ function renderEditor(sel){
           });
           return inp;
         }
-        line.appendChild(mkInput(m && m.w, autoW, "w"));
+        line.appendChild(mkInput(m && m.w, _ms[idx].w / 10, "w"));
         var lab2 = document.createElement("span"); lab2.className = "dim"; lab2.textContent = "× ارتفاع";
         line.appendChild(lab2);
-        line.appendChild(mkInput(m && m.h, autoH, "h"));
+        line.appendChild(mkInput(m && m.h, _ms[idx].h / 10, "h"));
+        var tsel = document.createElement("select");
+        [["", "حسب المطبخ"], ["builtin", "بلت إن"], ["normal", "عادي"]].forEach(function(o){
+          var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; tsel.appendChild(op);
+        });
+        tsel.value = (Array.isArray(u.doorTypes) && u.doorTypes[idx]) || "";
+        tsel.addEventListener("change", function(){
+          var u2 = selectedUnit(); if (!u2) return;
+          var arr = Array.isArray(u2.doorTypes) ? u2.doorTypes.slice() : [];
+          while (arr.length < (u2.doors || 0)) arr.push(null);
+          arr[idx] = tsel.value || null;
+          patchUnit(u2.id, { doorTypes: arr.some(function(x){ return !!x; }) ? arr : null });
+        });
+        line.appendChild(tsel);
         dm.appendChild(line);
       })(di4);
+    }
+    if (u.doors > 1){
+      var h4 = document.createElement("h3"); h4.className = "dim";
+      h4.textContent = "مكان الفواصل (بيقسّم فتحات الضلف في التخصيم)";
+      dm.appendChild(h4);
+      var drow = document.createElement("div"); drow.className = "swatch-row";
+      var curAfter = dividerAfterOf(u, u.doors);
+      for (var ddi = 0; ddi < u.doors - 1; ddi++){
+        (function(idx){
+          var lab = document.createElement("label"); lab.className = "dim";
+          var cb = document.createElement("input"); cb.type = "checkbox";
+          cb.checked = curAfter.indexOf(idx) >= 0;
+          cb.addEventListener("change", function(){
+            var u2 = selectedUnit(); if (!u2) return;
+            var arr = dividerAfterOf(u2, u2.doors).slice();
+            var at = arr.indexOf(idx);
+            if (cb.checked && at < 0) arr.push(idx);
+            if (!cb.checked && at >= 0) arr.splice(at, 1);
+            arr.sort(function(a,b){ return a-b; });
+            patchUnit(u2.id, { dividerAfter: arr, dividers: arr.length });
+          });
+          lab.appendChild(cb);
+          lab.appendChild(document.createTextNode(" فاصل بعد ضلفة " + (idx + 1)));
+          drow.appendChild(lab);
+        })(ddi);
+      }
+      dm.appendChild(drow);
     }
     if (Array.isArray(u.doorSizes) && u.doorSizes.some(function(x){ return !!x; })){
       var clr = document.createElement("button"); clr.type = "button"; clr.className = "swatch";
@@ -4141,6 +4234,7 @@ function syncDedSetInputs(){
   var ul = $("dedUseLeft"); if (ul) ul.checked = !!ded.useLeftovers;
   var rt = $("dedRotate"); if (rt) rt.checked = !!ded.rotate;
   var ft = $("dedFrameType"); if (ft) ft.value = ded.frameType || "normal";
+  var dmnt = $("dedDoorMount"); if (dmnt && document.activeElement !== dmnt) dmnt.value = state.data.doorMount || "";
   var bp = $("dedBarPreset");
   if (bp && document.activeElement !== bp)
     bp.value = (ded.barLen === 600 || ded.barLen === 650 || ded.barLen === 700) ? String(ded.barLen) : "custom";
@@ -7655,7 +7749,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v60.9 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v61 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -8165,6 +8259,10 @@ function wire(){
     });
   });
   var _ft = $("dedFrameType"); if (_ft) _ft.addEventListener("change", function(){ state.dedSet.frameType = _ft.value; saveDedSet(); afterChange(); });
+  var _dm = $("dedDoorMount"); if (_dm) _dm.addEventListener("change", function(){
+    state.data.doorMount = _dm.value || null; afterChange();
+    setStatus(_dm.value ? ("تركيب الضلف بقى " + (_dm.value === "builtin" ? "بلت إن" : "عادي") + " على المطبخ كله — إلا ضلفة مخصصة") : "تركيب الضلف رجع تلقائي", "ok");
+  });
   // v60.5 (Ahmed): profile size drives the connector deduction —
   // 2.5x2.5 deducts 5 cm total, 3x3 deducts 6, 4x4 deducts 8 (PDF rule)
   [["dedBarPreset","barLen","طول العود"],["dedHandlePreset","handleBarLen","طول عود المقابض"]].forEach(function(pair){
