@@ -2122,12 +2122,12 @@ function nextOffset(data, wall, kind, heightMm){
 
 // ---------------- formatting ----------------
 var NF0 = new Intl.NumberFormat("ar-EG", { maximumFractionDigits:0 });
-var NF1 = new Intl.NumberFormat("ar-EG", { maximumFractionDigits:1 });
+var NF1 = new Intl.NumberFormat("ar-EG", { maximumFractionDigits:2 });
 var NF2 = new Intl.NumberFormat("ar-EG", { minimumFractionDigits:2, maximumFractionDigits:2 });
 function fmt(n){ return NF0.format(Math.round(n)); }
 function fmt2(n){ return NF2.format(n); }
 function cm(mm){ return NF1.format(mm / 10); }
-function cmNum(mm){ return Math.round((mm / 10) * 10) / 10; }
+function cmNum(mm){ return Math.round((mm / 10) * 100) / 100; }
 
 // ---------------- cutting engine ----------------
 function addSource(piece, srcName, count){
@@ -2143,7 +2143,7 @@ function sourcesText(piece){
 }
 function addCut(list, label, length, count, srcName){
   if (count <= 0 || length <= 0) return;
-  length = Math.round(length);
+  length = Math.round(length * 2) / 2;
   for (var i=0;i<list.length;i++) if (list[i].label===label && list[i].length===length){ list[i].count += count; addSource(list[i], srcName, count); return; }
   var piece = { label:label, length:length, count:count };
   addSource(piece, srcName, count);
@@ -2151,7 +2151,7 @@ function addCut(list, label, length, count, srcName){
 }
 function addSheet(list, label, w, h, count, material, srcName){
   if (count <= 0 || w <= 0 || h <= 0) return;
-  w = Math.round(w); h = Math.round(h);
+  w = Math.round(w * 2) / 2; h = Math.round(h * 2) / 2;
   for (var i=0;i<list.length;i++){
     var c = list[i];
     if (c.label===label && c.w===w && c.h===h && c.material===material){ c.count += count; addSource(c, srcName, count); return; }
@@ -4088,16 +4088,16 @@ function renderEditor(sel){
         line.appendChild(lab);
         function mkInput(val, auto, key){
           var inp = document.createElement("input");
-          inp.type = "number"; inp.min = "1"; inp.step = "0.1"; inp.style.width = "76px";
-          inp.placeholder = auto != null ? String(Math.round(auto * 10) / 10) : "تلقائي";
-          if (val) inp.value = Math.round(val) / 10;
+          inp.type = "number"; inp.min = "1"; inp.step = "0.05"; inp.style.width = "76px";
+          inp.placeholder = auto != null ? String(Math.round(auto * 100) / 100) : "تلقائي";
+          if (val) inp.value = val / 10;
           inp.addEventListener("change", function(){
             var u2 = selectedUnit(); if (!u2) return;
             var arr = Array.isArray(u2.doorSizes) ? u2.doorSizes.slice() : [];
             while (arr.length < (u2.doors || 0)) arr.push(null);
             var cur = arr[idx] ? { w: arr[idx].w || null, h: arr[idx].h || null } : { w: null, h: null };
             var v = parseFloat(inp.value);
-            cur[key] = (isFinite(v) && v > 0) ? Math.round(v * 10) : null;
+            cur[key] = (isFinite(v) && v > 0) ? Math.round(v * 20) / 2 : null;
             arr[idx] = (cur.w || cur.h) ? cur : null;
             patchUnit(u2.id, { doorSizes: arr.some(function(x){ return !!x; }) ? arr : null });
           });
@@ -4182,16 +4182,16 @@ function renderEditor(sel){
         line.appendChild(lab);
         function mkInput(val, auto, key){
           var inp = document.createElement("input");
-          inp.type = "number"; inp.min = "1"; inp.step = "0.1"; inp.style.width = "76px";
-          inp.placeholder = String(Math.round(auto * 10) / 10);
-          if (val) inp.value = Math.round(val) / 10;
+          inp.type = "number"; inp.min = "1"; inp.step = "0.05"; inp.style.width = "76px";
+          inp.placeholder = String(Math.round(auto * 100) / 100);
+          if (val) inp.value = val / 10;
           inp.addEventListener("change", function(){
             var u2 = selectedUnit(); if (!u2) return;
             var arr = Array.isArray(u2.drawerSizes) ? u2.drawerSizes.slice() : [];
             while (arr.length < (u2.drawers || 0)) arr.push(null);
             var cur = arr[idx] ? { w: arr[idx].w || null, d: arr[idx].d || null } : { w: null, d: null };
             var v = parseFloat(inp.value);
-            cur[key] = (isFinite(v) && v > 0) ? Math.round(v * 10) : null;
+            cur[key] = (isFinite(v) && v > 0) ? Math.round(v * 20) / 2 : null;
             arr[idx] = (cur.w || cur.d) ? cur : null;
             patchUnit(u2.id, { drawerSizes: arr.some(function(x){ return !!x; }) ? arr : null });
           });
@@ -7749,7 +7749,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v61 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v61.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
