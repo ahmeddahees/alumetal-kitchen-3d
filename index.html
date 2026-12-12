@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v67.4</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v68</b></p>
   </footer>
 </main>
 
@@ -2652,9 +2652,46 @@ function packSheets(pieces, sheetW, sheetH, ded){
   }
   return { sheets:best.boards.length, unplaced:unplaced, boards:best.boards };
 }
+function infillCatOf(label){
+  if (label.indexOf("أرضية درج") === 0) return "drawerBottoms";
+  if (label.indexOf("أرضية") === 0) return "bottom";
+  if (label.indexOf("سطحية") === 0) return "top";
+  if (label.indexOf("جانب") === 0 || label.indexOf("وجه") === 0) return "sides";
+  if (label.indexOf("فاصل") === 0) return "dividers";
+  if (label.indexOf("ضهرية") === 0) return "back";
+  if (label.indexOf("ضلفة") === 0) return "doorInfill";
+  return null;
+}
+function applyInfillOverrides(u, c){
+  // v68 (Ahmed): editable infill counts per unit in «حشو كل وحدة»
+  var ov = u.infillCounts;
+  if (!ov) return c;
+  var labels = { bottom:"أرضية — حشو", top:"سطحية — حشو", sides:"جانب — حشو", dividers:"فاصل — حشو",
+                 back:"ضهرية — حشو", doorInfill:"ضلفة — حشو", drawerBottoms:"أرضية درج — حشو" };
+  Object.keys(labels).forEach(function(cat){
+    if (ov[cat] == null) return;
+    var want = Math.max(0, Math.round(ov[cat]));
+    var pieces = c.infill.filter(function(s){ return infillCatOf(s.label) === cat; });
+    var have = pieces.reduce(function(a, s){ return a + s.count; }, 0);
+    if (want === have) return;
+    if (want > have){
+      var tpl = pieces[0] || c.infill.filter(function(s){ return infillCatOf(s.label) === "bottom"; })[0] || c.infill[0];
+      if (tpl) c.infill.push({ label: labels[cat], w: tpl.w, h: tpl.h, count: want - have, material: tpl.material });
+    } else {
+      var excess = have - want;
+      for (var i = c.infill.length - 1; i >= 0 && excess > 0; i--){
+        if (infillCatOf(c.infill[i].label) !== cat) continue;
+        var take = Math.min(excess, c.infill[i].count);
+        c.infill[i].count -= take; excess -= take;
+        if (c.infill[i].count <= 0) c.infill.splice(i, 1);
+      }
+    }
+  });
+  return c;
+}
 function cutProject(data){
   var ded = dedSet();
-  var perUnit = data.units.filter(function(u){ return u.width > 0 && u.height > 0; }).map(function(u){ return cutUnit(u, data, ded); });
+  var perUnit = data.units.filter(function(u){ return u.width > 0 && u.height > 0; }).map(function(u){ return applyInfillOverrides(u, cutUnit(u, data, ded)); });
   var sectors = { frame:[], frameDepth:[], doors:[], shelves:[], drawers:[], handles:[] };
   var infill = [], glass = [];
   var hinges=0, handles=0, handleScrews=0, runners=0, legs=0, golaMm=0, baseUnits=0, shelfSupports=0, sinks=0, dishRacks=0, carousels=0, baseLinearMm=0;
@@ -4752,11 +4789,14 @@ function renderCut(){
     + "</tr></thead><tbody>";
   html += cut.perUnit.map(function(c){
     var n = unitInfillCounts(c);
+    function cell(cat, val){
+      return "<td><input type='number' min='0' step='1' class='infill-count' data-unit='" + c.unit.id
+        + "' data-cat='" + cat + "' value='" + val + "' style='width:52px;text-align:center'></td>";
+    }
     return "<tr><td>" + esc(unitLabel(c.unit)) + " " + Math.round(c.unit.width / 10) + "</td>"
-      + "<td class='tabnums'>" + n.bottom + "</td><td class='tabnums'>" + n.top + "</td>"
-      + "<td class='tabnums'>" + n.sides + "</td><td class='tabnums'>" + n.dividers + "</td>"
-      + "<td class='tabnums'>" + (c.unit.shelves || 0) + "</td><td class='tabnums'>" + n.back + "</td>"
-      + "<td class='tabnums'>" + n.doorInfill + "</td><td class='tabnums'>" + n.drawerBottoms + "</td></tr>";
+      + cell("bottom", n.bottom) + cell("top", n.top) + cell("sides", n.sides) + cell("dividers", n.dividers)
+      + cell("shelves", c.unit.shelves || 0) + cell("back", n.back)
+      + cell("doorInfill", n.doorInfill) + cell("drawerBottoms", n.drawerBottoms) + "</tr>";
   }).join("");
   html += "</tbody></table></div></div>";
   var _li2 = legInfo(cut, state.prices, data.legStyle);
@@ -4777,6 +4817,18 @@ function renderCut(){
   }).join("");
   html += "</ul></details></div>";
   $("cutBody").innerHTML = html;
+  document.querySelectorAll(".infill-count").forEach(function(inp){
+    inp.addEventListener("change", function(){
+      var u = state.data.units.filter(function(x){ return x.id === inp.getAttribute("data-unit"); })[0];
+      if (!u) return;
+      var v = Math.max(0, Math.round(Number(inp.value) || 0));
+      var cat = inp.getAttribute("data-cat");
+      if (cat === "shelves"){ patchUnit(u.id, { shelves: v }); return; }
+      var ov = Object.assign({}, u.infillCounts || {});
+      ov[cat] = v;
+      patchUnit(u.id, { infillCounts: ov });
+    });
+  });
 }
 function renderQuote(){
   if (!$("quoteBody")) return; // v41: quote section removed
@@ -8184,7 +8236,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v67.4 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v68 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
