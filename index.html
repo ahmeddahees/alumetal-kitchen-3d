@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v67.3</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v67.4</b></p>
   </footer>
 </main>
 
@@ -2013,7 +2013,7 @@ function cornerAngle(u){ var c = u.corner || {}; return (c.angle != null ? c.ang
 function cornerDiagCm(u){ var ax = (u.width - cornerB(u)) / 10, az = (u.depth - cornerD(u)) / 10; var th = cornerAngle(u) * Math.PI / 180; return Math.sqrt(Math.max(0, ax * ax + az * az - 2 * ax * az * Math.cos(th))); }
 var BAR_LENGTH_MM = 6000;
 // v48.2.1: deduction settings from the workshop program (PDF "تخصيمات المطابخ") — all values in cm
-var DED_DEFAULTS = { barLen:600, handleBarLen:300, connector:2.5, extraConnector:0, extraDrawerW:0, extraDrawerD:0, extraWaste:0, useLeftovers:true, minLeftover:50, sheetW:280, sheetH:130, sheetWaste:0.3, infillGap:0.2, doorFaces:1, rotate:true, frameType:"normal", profileSize:null, backShrink:false, hasMarble:true };
+var DED_DEFAULTS = { barLen:600, handleBarLen:300, connector:2.5, extraConnector:0, extraDrawerW:0, extraDrawerD:0, extraWaste:0, useLeftovers:true, minLeftover:50, sheetW:280, sheetH:130, sheetWaste:0.3, infillGap:0.2, doorFaces:1, rotate:true, frameType:"normal", profileSize:null, backShrink:false, hasMarble:true, doorMountDefault:null };
 var LS_DEDSET = "alu3d.github.dedset.v1";
 var LS_LEFT = "alu3d.github.leftovers.v1";
 function dedSet(){ return state.dedSet || DED_DEFAULTS; }
@@ -2067,7 +2067,7 @@ function doorMountSizes(u, data, segLens, H, conn2, rows, isGola, legacyLens){
   groups.forEach(function(gr){
     var opening = gr.reduce(function(s, i){ return s + segLens[i]; }, 0);
     gr.forEach(function(i){
-      var type = (Array.isArray(u.doorTypes) && u.doorTypes[i]) || data.doorMount || null;
+      var type = (Array.isArray(u.doorTypes) && u.doorTypes[i]) || data.doorMount || (typeof state !== "undefined" && state.dedSet && state.dedSet.doorMountDefault) || null; // v67.4: remembered choice applies to new projects too
       if (!type){ out[i] = { w: legacyLens ? legacyLens[i] : segLens[i], h: legacyH }; return; }
       out[i] = { w: (opening + 23) / gr.length,
                  h: frameH + (type === "normal" ? 23 : 0) - (isGola ? 31.75 : 0) };
@@ -3815,7 +3815,7 @@ function projectFileName(){
 function exportProjectFile(){
   var payload = { app: "alumetal-kitchen-3d", format: 1, exportedAt: new Date().toISOString(),
     name: state.projectName || "مشروع مطبخ", clientName: state.clientName || "",
-    data: state.data, prices: state.prices };
+    data: state.data, prices: state.prices, dedSet: state.dedSet }; // v67.4: deduction choices travel with the file
   var json = JSON.stringify(payload);
   var fname = projectFileName();
   // v30.2: offer the share sheet (WhatsApp etc.) only on phones. On desktop/headless
@@ -3844,6 +3844,11 @@ function importProjectFile(file){
     var obj;
     try { obj = JSON.parse(rd.result); } catch (e){ setStatus("الملف ده مش ملف مشروع سليم", "err"); return; }
     if (!obj || !obj.data || !Array.isArray(obj.data.units)){ setStatus("الملف ده مش ملف مشروع من المصمم", "err"); return; }
+    if (obj.dedSet && typeof obj.dedSet === "object"){
+      var _ds = {};
+      for (var _k in DED_DEFAULTS) _ds[_k] = (obj.dedSet[_k] != null) ? obj.dedSet[_k] : DED_DEFAULTS[_k];
+      state.dedSet = _ds; saveDedSet();
+    }
     if (obj.prices && typeof obj.prices === "object"){
       state.prices = Object.assign({}, DEFAULT_PRICES, obj.prices);
       lsSet(LS_PRICES, state.prices);
@@ -4644,7 +4649,7 @@ function syncDedSetInputs(){
   var bs = $("dedBackShrink"); if (bs) bs.checked = !!ded.backShrink;
   var mb = $("dedMarble"); if (mb) mb.checked = ded.hasMarble !== false;
   var ft = $("dedFrameType"); if (ft) ft.value = ded.frameType || "normal";
-  var dmnt = $("dedDoorMount"); if (dmnt && document.activeElement !== dmnt) dmnt.value = state.data.doorMount || "";
+  var dmnt = $("dedDoorMount"); if (dmnt && document.activeElement !== dmnt) dmnt.value = state.data.doorMount || ded.doorMountDefault || "";
   var bp = $("dedBarPreset");
   if (bp && document.activeElement !== bp)
     bp.value = (ded.barLen === 600 || ded.barLen === 650 || ded.barLen === 700) ? String(ded.barLen) : "custom";
@@ -8179,7 +8184,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v67.3 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v67.4 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -8690,7 +8695,8 @@ function wire(){
   });
   var _ft = $("dedFrameType"); if (_ft) _ft.addEventListener("change", function(){ state.dedSet.frameType = _ft.value; saveDedSet(); afterChange(); });
   var _dm = $("dedDoorMount"); if (_dm) _dm.addEventListener("change", function(){
-    state.data.doorMount = _dm.value || null; afterChange();
+    state.data.doorMount = _dm.value || null;
+    state.dedSet.doorMountDefault = _dm.value || null; saveDedSet(); afterChange();
     setStatus(_dm.value ? ("تركيب الضلف بقى " + (_dm.value === "builtin" ? "بلت إن" : "عادي") + " على المطبخ كله — إلا ضلفة مخصصة") : "تركيب الضلف رجع تلقائي", "ok");
   });
   // v60.5 (Ahmed): profile size drives the connector deduction —
