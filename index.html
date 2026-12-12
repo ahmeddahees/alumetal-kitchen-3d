@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v69.3</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v69.4</b></p>
   </footer>
 </main>
 
@@ -2727,7 +2727,7 @@ function cutProject(data){
     c.glass.forEach(function(s){ addSheet(glass, s.label, s.w, s.h, s.count, s.material, srcName); });
     hinges += c.hinges; handles += c.handles; handleScrews += c.handleScrews || 0; runners += c.runners; legs += c.legs; shelfSupports += c.shelfSupports;
     if (c.acc){ if (c.acc.runners) runnersBySize[c.acc.runnerSize] = (runnersBySize[c.acc.runnerSize] || 0) + c.acc.runners; gasArms += c.acc.gasArms; conn25 += c.acc.conn25; conn28 += c.acc.conn28; connDouble += c.acc.connDouble || 0; }
-    c.sectors.doors.forEach(function(p){ brushMm += p.length * 10 * p.count; });
+    c.sectors.doors.forEach(function(p){ brushMm += p.length * p.count; }); // sector lengths are mm
     if (!unitDrawerFronts(c.unit) && c.unit.drawers > 0){
       var fh = c.unit.height / c.unit.drawers;
       brushMm += c.unit.drawers * 2 * (c.unit.width + fh);
@@ -8300,7 +8300,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v69.3 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v69.4 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
