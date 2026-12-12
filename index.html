@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v70.5</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v71</b></p>
   </footer>
 </main>
 
@@ -2089,6 +2089,9 @@ function shelfBaysOf(u){ // v66: openings between dividers, viewer-left first (m
   }
   return bays;
 }
+function shelfMatOf(u, idx){ // v71 (Ahmed): shelf material per shelf
+  return (Array.isArray(u.shelfMats) && u.shelfMats[idx]) || "cladding";
+}
 function shelfSizeOf(u, idx){ // bay width x unit depth, manual override wins
   var bays = shelfBaysOf(u);
   var bay = (Array.isArray(u.shelfBays) && u.shelfBays[idx] != null && bays[u.shelfBays[idx]]) ? bays[u.shelfBays[idx]] : null;
@@ -2350,7 +2353,7 @@ function cutUnitPolygon(u, data, ded, poly){
     if (doorGlazed(u, di)) addSheet(glass, "زجاج ضلفة", ds.w - gap, ds.h - gap, rows, "glass");
     else addSheet(infill, "ضلفة — حشو", ds.w - gap, ds.h - gap, rows * ded.doorFaces, sheet);
   });
-  if (u.shelves > 0 && (u.openEdges || []).length){
+  if (u.shelves > 0 && (u.openEdges || []).length && !u.shelfMats){
     addSheet(glass, "رف زجاج (جنب مفتوح)", W - gap, D - gap, u.shelves, "glass");
   } else if (u.shelves > 0 && !unitCarousel(u)){
     // v66.1: a shelf with a chosen opening or manual size cuts as a rectangle
@@ -2360,7 +2363,12 @@ function cutUnitPolygon(u, data, ded, poly){
     for (var shi = 0; shi < u.shelves; shi++){
       var hasBay = Array.isArray(u.shelfBays) && u.shelfBays[shi] != null;
       var hasMan = Array.isArray(u.shelfSizes) && u.shelfSizes[shi];
-      if (hasBay || hasMan){
+      var smat2 = shelfMatOf(u, shi);
+      if (smat2 === "glass" || smat2 === "fiber"){
+        var shs2 = shelfSizeOf(u, shi);
+        if (smat2 === "glass") addSheet(glass, "رف زجاج", shs2.w - gap, shs2.d - gap, 1, "glass");
+        else addSheet(infill, "رف فايبر", shs2.w - gap, shs2.d - gap, 1, sheet);
+      } else if (hasBay || hasMan){
         var shs = shelfSizeOf(u, shi);
         addCut(shelves, "عرض — رف (شطف 45°)", shs.w, 2);
         addCut(shelves, "عمق — رف (شطف 45°)", shs.d, 2);
@@ -2511,8 +2519,13 @@ function cutUnit(u, data, ded){
     // manual width/depth override per shelf
     for (var shi = 0; shi < u.shelves; shi++){
       var shs = shelfSizeOf(u, shi);
-      addCut(shelves, "عرض — رف (شطف 45°)", shs.w, 2);
-      addCut(shelves, "عمق — رف (شطف 45°)", shs.d, 2);
+      var smat = shelfMatOf(u, shi);
+      if (smat === "glass") addSheet(glass, "رف زجاج", shs.w - gap, shs.d - gap, 1, "glass");
+      else if (smat === "fiber") addSheet(infill, "رف فايبر", shs.w - gap, shs.d - gap, 1, sheet);
+      else {
+        addCut(shelves, "عرض — رف (شطف 45°)", shs.w, 2);
+        addCut(shelves, "عمق — رف (شطف 45°)", shs.d, 2);
+      }
     }
   }
   for (var dri = 0; dri < u.drawers; dri++){
@@ -4698,6 +4711,19 @@ function renderEditor(sel){
           });
           line2.appendChild(inp2);
         });
+        var msel = document.createElement("select");
+        [["cladding", "رف كلادينج"], ["fiber", "رف فايبر"], ["glass", "رف زجاج"]].forEach(function(o){
+          var op2 = document.createElement("option"); op2.value = o[0]; op2.textContent = o[1]; msel.appendChild(op2);
+        });
+        msel.value = shelfMatOf(u, idx);
+        msel.addEventListener("change", function(){
+          var u2 = selectedUnit(); if (!u2) return;
+          var arr = Array.isArray(u2.shelfMats) ? u2.shelfMats.slice() : [];
+          while (arr.length < (u2.shelves || 0)) arr.push(null);
+          arr[idx] = msel.value;
+          patchUnit(u2.id, { shelfMats: arr });
+        });
+        line2.appendChild(msel);
         dm.appendChild(line2);
       })(si);
     }
@@ -7455,7 +7481,10 @@ var GL3D = (function(){
         var _shs = shelfSizeOf(u, i - 1);
         var _shW = Math.max(0.05, _shs.w * S - 0.05);
         var _shX = _shs.bay ? (-W / 2 + (_shs.bay.x0 + _shs.bay.width / 2) * S) : 0;
-        box(_shW, _shT, Math.max(0.05, _shs.d * S - 0.05), new THREE.MeshStandardMaterial({ color: "#8b95a1", metalness: 0.6, roughness: 0.4 }), _shX, _shY, 0, false);
+        box(_shW, _shT, Math.max(0.05, _shs.d * S - 0.05),
+          shelfMatOf(u, i - 1) === "glass" ? new THREE.MeshStandardMaterial({ color: "#7fb0c4", transparent: true, opacity: 0.55, roughness: 0.15 })
+          : shelfMatOf(u, i - 1) === "fiber" ? new THREE.MeshStandardMaterial({ color: "#c9b18c", roughness: 0.8 })
+          : new THREE.MeshStandardMaterial({ color: "#8b95a1", metalness: 0.6, roughness: 0.4 }), _shX, _shY, 0, false);
       }
     }
     if (unitBroom(u)){
@@ -8372,7 +8401,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v70.5 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v71 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
