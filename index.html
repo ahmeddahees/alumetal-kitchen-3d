@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v69.1</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v69.2</b></p>
   </footer>
 </main>
 
@@ -2233,7 +2233,7 @@ function unitAccessories(u, doorTotal, vertices){
     runners: (u.drawers || 0) * 2,
     gasArms: flapDoors * 2,
     conn25: 8 + Math.max(0, (vertices || 4) - 4), // v69.1 (Ahmed): 2.5 connectors are for units only
-    connDouble: doorTotal * 4, // doors + drawer fronts: عضمة ضلفة دبل
+    connDouble: (doorTotal + (unitDrawerFronts(u) ? 0 : (u.drawers || 0))) * 4, // doors + drawer fronts (وش الدرج): عضمة ضلفة دبل
     conn28: (u.drawers || 0) * 4
   };
 }
@@ -8292,7 +8292,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v69.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v69.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
