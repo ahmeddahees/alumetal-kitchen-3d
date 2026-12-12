@@ -625,7 +625,7 @@ main{padding-bottom:40px}
     <div id="cutBody" class="hidden"></div>
     <div class="card">
       <div class="btnrow">
-        <button type="button" class="btn dark" id="btnCutCsv">تحميل جدول التقطيع CSV</button>
+        <button type="button" class="btn dark" id="btnCutCsv">تصدير التخصيمات PDF</button>
         <button type="button" class="btn dark" id="btnSketch">تصدير كروكي PDF للصنايعي</button>
       </div>
     </div>
@@ -2506,6 +2506,8 @@ function packSheets(pieces, sheetW, sheetH, ded){
   });
   items.sort(function(a,b){ return Math.max(b.w,b.h) - Math.max(a.w,a.h); });
   var sheets = 0, rowX = 0, rowH = 0, usedH = 0;
+  var boards = [];
+  function place(it, x, y, o){ while (boards.length < sheets) boards.push([]); boards[sheets - 1].push({ label:it.label, x:x, y:y, w:o[0], h:o[1] }); }
   function orient(it, maxW, maxH){
     if (it.w <= maxW + 1e-9 && it.h <= maxH + 1e-9) return [it.w, it.h];
     if (ded.rotate && it.h <= maxW + 1e-9 && it.w <= maxH + 1e-9) return [it.h, it.w];
@@ -2515,15 +2517,15 @@ function packSheets(pieces, sheetW, sheetH, ded){
     if (sheets === 0){ sheets = 1; rowX = 0; rowH = 0; usedH = 0; }
     var availW = sheetW - rowX - (rowX > 0 ? gap : 0);
     var o = orient(it, availW, sheetH - usedH);
-    if (o){ if (rowX > 0) rowX += gap; rowX += o[0]; rowH = Math.max(rowH, o[1]); return; }
+    if (o){ if (rowX > 0) rowX += gap; place(it, rowX, usedH, o); rowX += o[0]; rowH = Math.max(rowH, o[1]); return; }
     var newUsedH = usedH + rowH + ((usedH > 0 || rowH > 0) ? gap : 0);
     var o2 = orient(it, sheetW, sheetH - newUsedH);
-    if (o2){ usedH = newUsedH; rowX = o2[0]; rowH = o2[1]; return; }
+    if (o2){ usedH = newUsedH; place(it, 0, usedH, o2); rowX = o2[0]; rowH = o2[1]; return; }
     sheets++; usedH = 0; rowX = 0; rowH = 0;
     var o3 = orient(it, sheetW, sheetH);
-    if (o3){ rowX = o3[0]; rowH = o3[1]; }
+    if (o3){ place(it, 0, 0, o3); rowX = o3[0]; rowH = o3[1]; }
   });
-  return { sheets: items.length ? sheets : 0, unplaced: unplaced };
+  return { sheets: items.length ? sheets : 0, unplaced: unplaced, boards: boards };
 }
 function cutProject(data){
   var ded = dedSet();
@@ -2589,7 +2591,7 @@ function cutProject(data){
     totalProfileMm:totalProfileMm, barsNeeded:grandBars, grandBars:grandBars, handleBars:handleBars,
     frameBars:frameBars, frameDepthBars:frameDepthBars, doorBars:doorBars, shelfBars:shelfBars, drawerBars:drawerBars, frameType:ded.frameType,
     usableLeft:usableLeft, totalWaste:totalWaste, savedBars:savedBars, tooLong:tooLong,
-    sheetsNeeded:pack.sheets, sheetUnplaced:pack.unplaced, storedLeft:store, poolLeft:pool,
+    sheetsNeeded:pack.sheets, sheetUnplaced:pack.unplaced, sheetBoards:pack.boards, storedLeft:store, poolLeft:pool,
     sheetAreaM2:sheetArea, glassAreaM2:glassArea, hinges:hinges, handles:handles, handleScrews:handleScrews, runners:runners,
     legs:legs, golaMm:golaMm, baseUnits:baseUnits, shelfSupports:shelfSupports, sinks:sinks, dishRacks:dishRacks, carousels:carousels, baseLinearMeters: baseLinearMm / 1000,
     worktopAreaM2: baseLinearMm / 1000 * 0.6, worktopEdgeM: baseLinearMm / 1000 + 1.2 * wallsWithBase, worktopSeams: worktopSeams,
@@ -2647,6 +2649,157 @@ function downloadFile(filename, content, mime){
 }
 function downloadCsv(filename, rows){
   downloadFile(filename, "\ufeff" + rows.map(function(r){ return r.map(csvCell).join(","); }).join("\n"), "text/csv;charset=utf-8");
+}
+function exportCutPdf(){
+  // v62: printable deduction report in the style of Ahmed's cutting PDF
+  var data = state.data, cut = cutProject(data), ded = dedSet();
+  if (!data.units.length){ setStatus("مفيش وحدات في التصميم عشان تتصدر", "err"); return; }
+  var today = new Date();
+  var dateS = today.getFullYear() + "/" + (today.getMonth() + 1) + "/" + today.getDate();
+  function n2(v){ return String(Math.round(v * 100) / 100); }
+  var secNames = { frame:"قطاع العظم (الفريم والفواصل)", doors:"قطاع الضلف", shelves:"الأرفف", drawers:"الأدراج",
+    handles: (data.handleStyle === "full" ? "قطاع المقابض (بلت إن — أعواد " + ded.handleBarLen + " سم)" : "المقابض") };
+  if (cut.frameType === "convergent" || cut.frameType === "divergent")
+    secNames.frameDepth = cut.frameType === "convergent" ? "عود متقارب (الأعماق فقط)" : "عود متباعد (الأعماق فقط)";
+  var secBars = { frame:ded.barLen, frameDepth:ded.barLen, doors:ded.barLen, shelves:ded.barLen, drawers:ded.barLen, handles:ded.handleBarLen };
+  var order = ["frame","frameDepth","doors","shelves","drawers","handles"].filter(function(k){
+    return !(k === "frameDepth" && cut.frameType === "normal");
+  });
+  var totalRows = order.map(function(k){
+    var name = secNames[k].replace(/^قطاع /, "");
+    return "<div class='trow'><span>" + esc(name) + "</span><b>" + cut.dist[k].barCount + " عود</b></div>";
+  }).join("");
+  totalRows += "<div class='trow grand'><span>إجمالي أعواد الـ" + ded.barLen + " سم</span><b>" + cut.grandBars + " عود</b></div>";
+  totalRows += "<div class='trow'><span>إجمالي أعواد المقابض " + ded.handleBarLen + " سم</span><b>" + cut.handleBars + " عود</b></div>";
+  totalRows += "<p class='tnote'>إجمالي الباقي الصالح " + n2(cut.usableLeft) + " سم، وإجمالي هالك الأسطوانة " + n2(cut.totalWaste) + " سم.</p>";
+  var html = "";
+  order.forEach(function(k){
+    var d = cut.dist[k], pieces = cut.sectors[k];
+    var pieceCount = pieces.reduce(function(s,p){ return s + p.count; }, 0);
+    html += "<section class='card'><div class='chead'><h2>" + esc(secNames[k]) + "</h2><span class='pill'>" + d.barCount + " عود</span></div>";
+    html += "<div class='chips'>"
+      + "<div class='chip'><span>عدد القطع</span><b>" + pieceCount + "</b></div>"
+      + "<div class='chip'><span>الأعواد المطلوبة</span><b>" + d.barCount + "</b></div>"
+      + "<div class='chip'><span>الباقي الصالح</span><b>" + n2(d.usableLeft) + " سم</b></div>"
+      + "<div class='chip'><span>هالك الأسطوانة</span><b>" + n2(d.waste) + " سم</b></div></div>";
+    if (pieces.length){
+      html += "<table><thead><tr><th>القطعة</th><th>الوحدة</th><th>الكمية</th><th>الطول (سم)</th></tr></thead><tbody>";
+      html += pieces.map(function(p){
+        return "<tr><td>" + esc(p.label) + "</td><td>" + esc(sourcesText(p)) + "</td><td>" + p.count + "</td><td>" + n2(p.length / 10) + "</td></tr>";
+      }).join("");
+      html += "</tbody></table>";
+    } else html += "<p class='dim'>مفيش قطع في القطاع ده.</p>";
+    if (d.bars.length){
+      html += "<h3>توزيع الأعواد</h3><p class='dim small'>الباقي في كل عود هو الباقي الصالح بعد خصم هالك الأسطوانة.</p>";
+      html += d.bars.map(function(b, bi){
+        var lens = b.items.map(function(it){ return n2(it.len); }).join(" + ");
+        return "<div class='bar'><span class='bname'>عود " + (bi + 1) + "</span><span class='blens'>" + lens + "</span><span class='bleft'>باقي " + n2(b.left) + " سم</span></div>";
+      }).join("");
+    }
+    if (d.tooLong.length)
+      html += "<p class='warn'>⚠ قطع أطول من العود (" + secBars[k] + " سم) ولم تُحسب: "
+        + d.tooLong.map(function(t){ return esc(t.label) + " " + n2(t.len) + " سم"; }).join("، ") + "</p>";
+    html += "</section>";
+  });
+  // infill sheets
+  var sheetPieces = cut.sheets.filter(function(s){ return s.material !== "glass"; });
+  var glassCount = cut.sheets.filter(function(s){ return s.material === "glass"; })
+    .reduce(function(s,p){ return s + p.count; }, 0);
+  var infillCount = sheetPieces.reduce(function(s,p){ return s + p.count; }, 0);
+  var boardArea = ded.sheetW * ded.sheetH;
+  var usedArea = sheetPieces.reduce(function(s,p){ return s + (p.w / 10) * (p.h / 10) * p.count; }, 0);
+  var wasteArea = Math.max(0, cut.sheetsNeeded * boardArea - usedArea);
+  var wastePct = cut.sheetsNeeded ? (wasteArea / (cut.sheetsNeeded * boardArea) * 100) : 0;
+  html += "<section class='card'><div class='chead'><h2>حشو الكالدينج / الفايبر</h2></div>";
+  html += "<p class='dim small'>اللوح " + ded.sheetW + "×" + ded.sheetH + " سم، والقطع بتتوزع عليه بأقل خسارة."
+    + (ded.rotate ? " الرسم بيلف القطعة 90° لو ده بيقلل الهالك." : " تدوير القطع ممنوع.")
+    + " هالك القص " + ded.sheetWaste + " سم لكل قصة.</p>";
+  html += "<div class='stats'>"
+    + "<div class='srow'><span>عدد قطع الحشو</span><b>" + infillCount + "</b></div>"
+    + "<div class='srow'><span>عدد الألواح</span><b>" + cut.sheetsNeeded + " لوح</b></div>"
+    + "<div class='srow'><span>هالك الألواح</span><b>" + n2(wasteArea) + " سم² (" + n2(wastePct) + "٪)</b></div>"
+    + (glassCount ? "<div class='srow'><span>ضلف زجاج مستبعدة من الألواح</span><b>" + glassCount + " ضلفة</b></div>" : "")
+    + "</div>";
+  html += "<table><thead><tr><th>القطعة</th><th>الوحدة</th><th>العرض (سم)</th><th>الطول (سم)</th><th>العدد</th></tr></thead><tbody>";
+  html += cut.sheets.map(function(s){
+    return "<tr><td>" + esc(s.label) + (s.material === "glass" ? " (زجاج)" : "") + "</td><td>" + esc(sourcesText(s))
+      + "</td><td>" + n2(s.w / 10) + "</td><td>" + n2(s.h / 10) + "</td><td>" + s.count + "</td></tr>";
+  }).join("");
+  html += "</tbody></table>";
+  if (cut.sheetUnplaced.length)
+    html += "<p class='warn'>⚠ قطع أكبر من اللوح ولم تُحسب: "
+      + cut.sheetUnplaced.map(function(t){ return esc(t.label) + " " + n2(t.w) + "×" + n2(t.h) + " سم"; }).join("، ") + "</p>";
+  // sheet layout diagrams
+  var palette = ["#dcebe2","#f3e2c7","#dbe4f0","#f0dbe4","#e6f0db","#efe6f5","#f5eedd","#ddeef0"];
+  var labelColor = {}, ci = 0;
+  function colorOf(label){ if (!labelColor[label]) labelColor[label] = palette[ci++ % palette.length]; return labelColor[label]; }
+  if (cut.sheetBoards && cut.sheetBoards.length){
+    html += "<h3>توزيع الحشو على الألواح</h3>";
+    var legend = {};
+    cut.sheetBoards.forEach(function(board){ board.forEach(function(p){ legend[p.label] = colorOf(p.label); }); });
+    html += "<div class='legend'>" + Object.keys(legend).map(function(l){
+      return "<span><i style='background:" + legend[l] + "'></i>" + esc(l) + "</span>";
+    }).join("") + "</div>";
+    cut.sheetBoards.forEach(function(board, bi){
+      var bUsed = board.reduce(function(s,p){ return s + p.w * p.h; }, 0);
+      var bWaste = Math.max(0, boardArea - bUsed);
+      var scale = 100 / ded.sheetW;
+      html += "<div class='board-head'><b>لوح " + (bi + 1) + " — " + ded.sheetW + "×" + ded.sheetH + "</b>"
+        + "<span>باقي " + n2(bWaste) + " سم² (" + n2(bWaste / boardArea * 100) + "٪)</span></div>";
+      html += "<div class='board' style='aspect-ratio:" + ded.sheetW + "/" + ded.sheetH + "'>";
+      board.forEach(function(p){
+        html += "<div class='piece' style='left:" + (p.x * scale) + "%;top:" + (p.y / ded.sheetH * 100)
+          + "%;width:" + (p.w * scale) + "%;height:" + (p.h / ded.sheetH * 100) + "%;background:" + colorOf(p.label) + "'>"
+          + "<span>" + n2(p.w) + "×" + n2(p.h) + "</span></div>";
+      });
+      html += "</div>";
+    });
+  }
+  html += "</section>";
+  var _li = legInfo(cut, state.prices, data.legStyle);
+  var acc = [["مفصلات", cut.hinges],
+    (data.handleStyle || "bar") === "gola" ? ["بروفايل جولا", (cut.golaMm / 1000).toFixed(2) + " م"]
+      : ["مقابض (" + handleStyleName(data.handleStyle) + ")", cut.handles],
+    ["مسامير مقابض", cut.handleScrews], ["مجاري أدراج", cut.runners],
+    [_li.label, _li.count], ["حوامل أرفف", cut.shelfSupports], ["أحواض", cut.sinks]];
+  if (cut.carousels) acc.push(["طقم دوّار (كاروسيل)", cut.carousels]);
+  html += "<section class='card'><div class='chead'><h2>الإكسسوارات</h2></div><div class='stats'>"
+    + acc.map(function(a){ return "<div class='srow'><span>" + esc(a[0]) + "</span><b>" + a[1] + "</b></div>"; }).join("")
+    + "</div></section>";
+  var css = "*{box-sizing:border-box}body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;background:#f3efe7;color:#1d2b26;margin:0;padding:22px;direction:rtl}"
+    + "h1{font-size:22px;margin:0 0 2px}.date{color:#6b7a72;font-size:12px;margin-bottom:14px}"
+    + ".card{background:#fff;border:1px solid #e3ddd0;border-radius:14px;padding:16px 18px;margin:0 auto 16px;max-width:820px}"
+    + ".total{background:#0b4f3a;color:#fff;border:none}.total h2{margin:0 0 10px;font-size:16px}"
+    + ".trow{display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.18);font-size:14px}"
+    + ".trow.grand{font-weight:800;font-size:16px}.trow.grand b{color:#f2b04a}.tnote{color:#cfe3da;font-size:12px;margin:10px 0 0}"
+    + ".chead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.chead h2{font-size:16px;margin:0}"
+    + ".pill{background:#d97706;color:#fff;border-radius:999px;padding:3px 14px;font-weight:700;font-size:13px}"
+    + ".chips{display:flex;gap:8px;margin-bottom:12px}.chip{flex:1;background:#eef3f0;border-radius:10px;padding:8px;text-align:center}"
+    + ".chip span{display:block;font-size:11px;color:#6b7a72}.chip b{font-size:14px}"
+    + "table{width:100%;border-collapse:collapse;font-size:13px}th{color:#6b7a72;font-weight:600;text-align:right;padding:6px 4px;border-bottom:1px solid #e3ddd0}"
+    + "td{padding:6px 4px;border-bottom:1px solid #f0ead9}td:last-child,th:last-child{text-align:left}"
+    + "h3{font-size:14px;margin:16px 0 4px}.dim{color:#6b7a72}.small{font-size:12px}.warn{color:#b91c1c;font-size:12px}"
+    + ".bar{display:flex;gap:10px;align-items:baseline;padding:5px 2px;border-bottom:1px dashed #d8e2dc;font-size:13px}"
+    + ".bname{font-weight:700;white-space:nowrap}.blens{flex:1;direction:ltr;text-align:right}.bleft{color:#0b7a55;white-space:nowrap}"
+    + ".stats{margin:10px 0}.srow{display:flex;justify-content:space-between;padding:6px 2px;border-bottom:1px solid #f0ead9;font-size:14px}"
+    + ".legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;margin:8px 0}.legend i{display:inline-block;width:12px;height:12px;border:1px solid #b9c4bc;border-radius:3px;margin-left:5px;vertical-align:-2px}"
+    + ".board-head{display:flex;justify-content:space-between;font-size:13px;margin:16px 0 6px}.board-head span{color:#0b7a55}"
+    + ".board{position:relative;width:100%;border:2px solid #9db3a8;border-radius:6px;background:#fbfaf6;overflow:hidden}"
+    + ".piece{position:absolute;border:1px solid #8fa89a;display:flex;align-items:center;justify-content:center;overflow:hidden}"
+    + ".piece span{font-size:10px;color:#33513f;direction:ltr;white-space:nowrap}"
+    + "@media print{body{background:#fff;padding:0}.card{break-inside:avoid;border-color:#ddd}}"
+    + "@page{size:A4;margin:12mm}";
+  var doc = "<!DOCTYPE html><html lang='ar' dir='rtl'><head><meta charset='utf-8'><title>نتايج التقطيع — "
+    + esc(state.projectName || "مطبخ") + "</title><style>" + css + "</style></head><body>"
+    + "<div style='max-width:820px;margin:0 auto'><h1>نتايج التقطيع</h1>"
+    + "<div class='date'>" + esc(state.projectName || "") + (state.clientName ? " — العميل: " + esc(state.clientName) : "")
+    + " · التاريخ: " + dateS + "</div></div>"
+    + "<section class='card total'><h2>التوتال الكامل</h2>" + totalRows + "</section>"
+    + html
+    + "<script>setTimeout(function(){ window.print(); }, 400);<" + "/script></body></html>";
+  var w = window.open("", "_blank");
+  if (!w){ setStatus("المتصفح منع فتح نافذة الطباعة — فعّل النوافذ المنبثقة", "err"); return; }
+  w.document.write(doc); w.document.close();
 }
 function cutListCsv(data){
   var cut = cutProject(data);
@@ -7757,7 +7910,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v61.3 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v62 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -8314,9 +8467,7 @@ function wire(){
   var _lc = $("btnLeftClear"); if (_lc) _lc.addEventListener("click", function(){ saveLeftovers([]); setStatus("اتمسح مخزن البواقي", "ok"); afterChange(); });
   $("btnPlanPdf").addEventListener("click", function(){ exportPlanPdf(); });
   $("btnPlan2d").addEventListener("click", d2dToggle);
-  $("btnCutCsv").addEventListener("click", function(){
-    downloadCsv("cutlist-" + (state.projectName || "kitchen") + ".csv", cutListCsv(state.data));
-  });
+  $("btnCutCsv").addEventListener("click", function(){ exportCutPdf(); });
   var _bq = $("btnQuoteCsv"); if (_bq) _bq.addEventListener("click", function(){
     var quote = quoteProject(state.data, state.prices);
     var cut = cutProject(state.data);
