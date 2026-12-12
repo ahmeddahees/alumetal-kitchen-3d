@@ -460,6 +460,7 @@ main{padding-bottom:40px}
       </label>
       <div id="edDoorMats" style="margin-top:10px"></div>
       <div id="edDrawerSizes" style="margin-top:10px"></div>
+      <div id="edShelfHeights" style="margin-top:10px"></div>
       <div class="grid2" style="margin-top:8px" id="edGlassWrap">
         <label class="flabel"><span>لون الزجاج</span>
           <select id="edGlassColor">
@@ -644,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v64.1</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v65</b></p>
   </footer>
 </main>
 
@@ -4464,6 +4465,47 @@ function renderEditor(sel){
       dm.appendChild(clr);
     }
   })();
+  // v65: shelf heights (cm from unit bottom), empty = evenly spaced
+  (function(){
+    var dm = $("edShelfHeights"); if (!dm) return; dm.innerHTML = "";
+    var u = selectedUnit(); if (!u || !(u.shelves > 0) || unitCarousel(u)) return;
+    var h = document.createElement("h3"); h.className = "dim";
+    h.textContent = "ارتفاعات الأرفف من تحت الوحدة (سم) — سيب الخانة فاضية للتلقائي";
+    dm.appendChild(h);
+    for (var si = 0; si < u.shelves; si++){
+      (function(idx){
+        var m = Array.isArray(u.shelfHeights) ? u.shelfHeights[idx] : null;
+        var auto = (u.height / 10) * (idx + 1) / (u.shelves + 1);
+        var line = document.createElement("div"); line.className = "swatch-row";
+        var lab = document.createElement("span"); lab.className = "dim";
+        lab.textContent = "رف " + (idx + 1) + ": ارتفاعه";
+        line.appendChild(lab);
+        var inp = document.createElement("input");
+        inp.type = "number"; inp.min = "1"; inp.step = "0.5"; inp.style.width = "76px";
+        inp.placeholder = String(Math.round(auto * 10) / 10);
+        if (m) inp.value = m / 10;
+        inp.addEventListener("change", function(){
+          var u2 = selectedUnit(); if (!u2) return;
+          var arr = Array.isArray(u2.shelfHeights) ? u2.shelfHeights.slice() : [];
+          while (arr.length < (u2.shelves || 0)) arr.push(null);
+          var v = parseFloat(inp.value);
+          arr[idx] = (isFinite(v) && v > 0) ? Math.round(v * 10) : null;
+          patchUnit(u2.id, { shelfHeights: arr.some(function(x){ return !!x; }) ? arr : null });
+        });
+        line.appendChild(inp);
+        var lab2 = document.createElement("span"); lab2.className = "dim";
+        lab2.textContent = "سم من تحت";
+        line.appendChild(lab2);
+        dm.appendChild(line);
+      })(si);
+    }
+    if (Array.isArray(u.shelfHeights) && u.shelfHeights.some(function(x){ return !!x; })){
+      var clr = document.createElement("button"); clr.type = "button"; clr.className = "swatch";
+      clr.textContent = "مسح ارتفاعات الأرفف (رجوع للتلقائي)";
+      clr.addEventListener("click", function(){ var u2 = selectedUnit(); if (u2) patchUnit(u2.id, { shelfHeights: null }); });
+      dm.appendChild(clr);
+    }
+  })();
   if (unitDiagonal(sel)) buildCornerPanel(sel); else { var cp = $("cornerPanel"); if (cp) cp.innerHTML = ""; }
 }
 
@@ -7101,7 +7143,10 @@ var GL3D = (function(){
     } else if (u.shelves > 0){
       var _shT = unitOpenShelves(u) ? 0.032 : 0.014; // open shelves read as thick boards
       for (var i = 1; i <= u.shelves; i++){
-        box(W - 0.05, _shT, D - 0.05, sheetMat, 0, y0 + (bodyH * i) / (u.shelves + 1), 0, false);
+        var _shY = (Array.isArray(u.shelfHeights) && u.shelfHeights[i - 1])
+          ? y0 + Math.min(bodyH - 0.02, Math.max(0.02, u.shelfHeights[i - 1] * S))
+          : y0 + (bodyH * i) / (u.shelves + 1);
+        box(W - 0.05, _shT, D - 0.05, sheetMat, 0, _shY, 0, false);
       }
     }
     if (unitBroom(u)){
@@ -8018,7 +8063,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v64.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v65 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
