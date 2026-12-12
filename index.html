@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v70</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v70.1</b></p>
   </footer>
 </main>
 
@@ -7280,7 +7280,7 @@ var GL3D = (function(){
       });
       _shape.closePath();
       var _open = u.openEdges || [];
-      if (_open.length){
+      if (_open.length || u.shelves > 0){ // v70.1: shelves need a hollow body too
         [legH, legH + bodyH - 0.018].forEach(function(yy){
           var g2 = new THREE.ExtrudeGeometry(_shape, { depth: 0.018, bevelEnabled: false });
           g2.rotateX(-Math.PI / 2);
@@ -7305,8 +7305,9 @@ var GL3D = (function(){
         for (var si2 = 1; si2 <= nSh; si2++){
           var g3 = new THREE.ExtrudeGeometry(_shape, { depth: 0.008, bevelEnabled: false });
           g3.rotateX(-Math.PI / 2);
-          var m3 = new THREE.Mesh(g3, glassMat);
-          m3.position.y = legH + bodyH * si2 / (nSh + 1);
+          var m3 = new THREE.Mesh(g3, _open.length ? glassMat : sheetMat);
+          var _shH = (Array.isArray(u.shelfHeights) && u.shelfHeights[si2 - 1]) ? u.shelfHeights[si2 - 1] * S : bodyH * si2 / (nSh + 1);
+          m3.position.y = legH + Math.max(0.03, Math.min(bodyH - 0.03, _shH));
           grp.add(m3);
         }
       } else {
@@ -8369,7 +8370,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v70 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v70.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
