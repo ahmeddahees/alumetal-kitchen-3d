@@ -268,6 +268,7 @@ main{padding-bottom:40px}
         <button type="button" class="vbtn" id="btnDelSel">حذف المختارة</button>
         <button type="button" class="vbtn hidden" id="btnFloatEdit">⚙ تخصيص</button>
         <button type="button" class="vbtn" id="btnFloatCatalog">▦ الوحدات</button>
+        <button type="button" class="vbtn" id="btnArrange">ترتيب الوحدات</button>
         <button type="button" class="vbtn" id="btnExportImg">تصدير صورة 3D</button>
         <button type="button" class="vbtn" id="btnExport4k">تصدير 4K</button>
         <button type="button" class="vbtn" id="btnVideo360">🎥 فيديو 360°</button>
@@ -439,6 +440,8 @@ main{padding-bottom:40px}
       </div>
       <div style="display:flex;gap:16px;margin-top:4px">
         <label class="checkrow"><input type="checkbox" id="edDishRack"> فيها مطبقية (رف أطباق ستانلس)</label>
+        <label class="checkrow"><input type="checkbox" id="edLocked"> 🔒 قفل الوحدة</label>
+        <button type="button" class="swatch" id="btnSaveTemplate">حفظ كقالب</button>
         <label class="field">مكان المطبقية<select id="edDishBay"></select></label>
       </div>
       <div class="grid3" style="margin-top:8px" id="edDims"></div>
@@ -647,7 +650,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v74</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v75</b></p>
   </footer>
 </main>
 
@@ -3239,6 +3242,7 @@ function runSyncers(){ syncers.forEach(function(w){ if (w._sync) w._sync(); }); 
 function patchUnit(id, patch){
   var target = null;
   state.data.units.forEach(function(x){ if (x.id === id) target = x; });
+  if (target && target.locked && patch.locked == null){ toast("الوحدة مقفولة — افتح القفل من محررها الأول"); return; }
   if (target && (patch.offset != null || patch.wall != null)){
     var probe = {}; for (var k in target) probe[k] = target[k];
     for (var k2 in patch) probe[k2] = patch[k2];
@@ -4075,6 +4079,40 @@ function buildStaticSections(){
     cat.appendChild(h);
     cat.appendChild(grid);
   });
+  // v75: saved unit templates
+  (function(){
+    var list = [];
+    try { list = JSON.parse(localStorage.getItem("alu3d.github.templates.v1") || "[]"); } catch(e){}
+    if (!list.length) return;
+    var h = document.createElement("button");
+    h.type = "button"; h.className = "cat-group-h"; h.setAttribute("aria-expanded", "true");
+    h.innerHTML = "<span class='cat-arrow'>▾</span> قوالب محفوظة <span class='dim'>(" + list.length + ")</span>";
+    var grid = document.createElement("div"); grid.className = "cat-grid";
+    list.forEach(function(tpl, ti){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "cat-btn";
+      b.innerHTML = "<span><b>" + esc(tpl.name) + "</b><br><span class='tabnums'>قالب محفوظ</span></span>";
+      b.addEventListener("click", function(){
+        var unit = JSON.parse(JSON.stringify(tpl.unit));
+        unit.id = newUid(); unit.wall = state.activeWall;
+        var off = firstFreeOffset(state.data, unit.wall, unitY(unit), unit.height, unit.width);
+        if (off < 0){ toast("مفيش مكان فاضي للقالب على الحيطة دي"); return; }
+        unit.offset = off;
+        state.data.units.push(unit);
+        state.selectedId = unit.id;
+        afterChange();
+        toast("اتضافت وحدة من قالب «" + tpl.name + "»");
+      });
+      grid.appendChild(b);
+    });
+    h.addEventListener("click", function(){
+      var hidden = grid.classList.toggle("hidden");
+      h.setAttribute("aria-expanded", hidden ? "false" : "true");
+      h.querySelector(".cat-arrow").textContent = hidden ? "▸" : "▾";
+    });
+    cat.appendChild(h);
+    cat.appendChild(grid);
+  })();
   // appliances grid + list
   var ag = $("applianceGrid"); if (ag){ ag.innerHTML = "";
     APPLIANCES.forEach(function(t){
@@ -4391,6 +4429,7 @@ function renderEditor(sel){
   $("edSheet").value = sel.sheetOverride || "";
   $("edWall").value = sel.wall;
   $("edDishRack").checked = unitDishRack(sel);
+  $("edLocked").checked = !!sel.locked;
   (function(){
     var sb = $("edSinkBay"); sb.innerHTML = "";
     var bays = shelfBaysOf(sel);
@@ -4890,7 +4929,25 @@ function renderCut(){
   if (cut.frameType === "convergent" || cut.frameType === "divergent"){
     stats.splice(1, 0, [cut.frameType === "convergent" ? "أعواد متقارب (العمق)" : "أعواد متباعد (العمق)", String(cut.frameDepthBars)]);
   }
-  $("cutStats").innerHTML = stats.map(function(s2){
+  var _warns = [];
+  data.units.forEach(function(u){
+    var bays = shelfBaysOf(u);
+    if (Array.isArray(u.doorSizes)) u.doorSizes.forEach(function(m, di){
+      if (m && m.w && bays[di] && m.w > bays[di].width + 30)
+        _warns.push(unitLabel(u) + ": ضلفة " + (di + 1) + " اليدوية " + Math.round(m.w / 10) + " سم أكبر من فتحتها " + Math.round(bays[di].width / 10) + " سم");
+    });
+    if (Array.isArray(u.shelfSizes)) u.shelfSizes.forEach(function(m, si){
+      if (m && m.w && m.w > u.width) _warns.push(unitLabel(u) + ": رف " + (si + 1) + " أعرض من الوحدة");
+      if (m && m.d && m.d > u.depth) _warns.push(unitLabel(u) + ": رف " + (si + 1) + " أعمق من الوحدة");
+    });
+    if (Array.isArray(u.dividerPos)) u.dividerPos.forEach(function(p, di2){
+      if (p <= 0 || p >= u.width) _warns.push(unitLabel(u) + ": فاصل " + (di2 + 1) + " بره عرض الوحدة");
+    });
+    if ((u.doorFrom || 0) + (u.doorSpan || 0) > u.width)
+      _warns.push(unitLabel(u) + ": منطقة الضلف أطول من عرض الوحدة");
+  });
+  var _warnHtml = _warns.length ? "<div class='stat' style='grid-column:1/-1;border-color:var(--danger)'><p class='sl' style='color:var(--danger)'>⚠️ تنبيهات مقاسات</p><p class='sv' style='font-size:14px'>" + _warns.map(esc).join("<br>") + "</p></div>" : "";
+  $("cutStats").innerHTML = _warnHtml + stats.map(function(s2){
     return "<div class='stat'><p class='sl'>" + s2[0] + "</p><p class='sv tabnums'>" + s2[1] + "</p></div>";
   }).join("");
   var empty = data.units.length === 0;
@@ -8519,7 +8576,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v74 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v75 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -8821,6 +8878,41 @@ function wire(){
   $("viewPersp").addEventListener("click", function(){ if (window.GL3D) GL3D.setView("perspective", state.data.room); });
   $("btnFloatEdit").addEventListener("click", function(){ floatToggle("edit"); });
   $("btnFloatCatalog").addEventListener("click", function(){ floatToggle("catalog"); });
+  $("btnArrange").addEventListener("click", function(){
+    ["back","left","right","front"].forEach(function(wall){
+      ["base","wall","top","tall"].forEach(function(kind){
+        var list = state.data.units.filter(function(u){ return u.wall === wall && unitKind(u) === kind && !u.locked; })
+          .sort(function(a,b){ return a.offset - b.offset; });
+        var locked = state.data.units.filter(function(u){ return u.wall === wall && unitKind(u) === kind && u.locked; });
+        var pos = 0;
+        list.forEach(function(u){
+          var guard = 0;
+          while (locked.some(function(l){ return pos < l.offset + l.width && pos + u.width > l.offset; }) && guard++ < 20){
+            var hit = locked.filter(function(l){ return pos < l.offset + l.width && pos + u.width > l.offset; })[0];
+            pos = hit.offset + hit.width;
+          }
+          u.offset = pos;
+          pos += u.width;
+        });
+      });
+    });
+    afterChange();
+    toast("اترتّبت الوحدات جنب بعض على كل حيطة (المقفولة ثابتة)");
+  });
+  document.addEventListener("keydown", function(e){
+    var tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+    var u = selectedUnit(); if (!u) return;
+    var step = e.shiftKey ? 50 : 10;
+    if (e.key === "ArrowLeft"){ patchUnit(u.id, { offset: Math.max(0, u.offset - step) }); e.preventDefault(); }
+    else if (e.key === "ArrowRight"){ patchUnit(u.id, { offset: u.offset + step }); e.preventDefault(); }
+    else if (e.key === "Delete" || e.key === "Backspace"){
+      if (u.locked){ toast("الوحدة مقفولة"); return; }
+      state.data.units = state.data.units.filter(function(x){ return x.id !== u.id; });
+      state.selectedId = null; afterChange(); toast("اتحذفت الوحدة");
+    }
+    else if ((e.ctrlKey || e.metaKey) && (e.key === "d" || e.key === "D")){ duplicateUnit(u); e.preventDefault(); }
+  });
   $("fpClose").addEventListener("click", floatClose);
   $("viewFront").addEventListener("click", function(){ if (window.GL3D) GL3D.setView("front", state.data.room); });
   $("viewTop").addEventListener("click", function(){ if (window.GL3D) GL3D.setView("top", state.data.room); });
@@ -8960,6 +9052,17 @@ function wire(){
   $("edStove").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { stove: $("edStove").checked }); });
   $("edDishRack").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { dishRack: $("edDishRack").checked }); });
   $("edDishBay").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { dishBay: $("edDishBay").value === "" ? null : Number($("edDishBay").value) }); });
+  $("edLocked").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { locked: $("edLocked").checked }); });
+  $("btnSaveTemplate").addEventListener("click", function(){
+    var u = selectedUnit(); if (!u) return;
+    var list = [];
+    try { list = JSON.parse(localStorage.getItem("alu3d.github.templates.v1") || "[]"); } catch(e){}
+    var copy = JSON.parse(JSON.stringify(u)); delete copy.id; delete copy.offset; delete copy.locked;
+    list.push({ name: unitLabel(u) + " " + Math.round(u.width / 10) + "×" + Math.round(u.height / 10), unit: copy });
+    localStorage.setItem("alu3d.github.templates.v1", JSON.stringify(list));
+    toast("اتحفظ قالب «" + list[list.length - 1].name + "» — هتلاقيه في قائمة الوحدات");
+    buildStaticSections();
+  });
   $("edStyle").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { doorStyle: $("edStyle").value, doorMats: null }); }); // v48.2.1: style change clears per-door overrides
   $("edSheet").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { sheetOverride: $("edSheet").value || null }); });
   $("edGlassColor").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { glassColor: $("edGlassColor").value }); }); // v48.2.1
