@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v70.2</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v70.3</b></p>
   </footer>
 </main>
 
@@ -7305,7 +7305,7 @@ var GL3D = (function(){
         for (var si2 = 1; si2 <= nSh; si2++){
           var g3 = new THREE.ExtrudeGeometry(_shape, { depth: 0.008, bevelEnabled: false });
           g3.rotateX(-Math.PI / 2);
-          var m3 = new THREE.Mesh(g3, _open.length ? glassMat : sheetMat);
+          var m3 = new THREE.Mesh(g3, glassMat); // drawn-unit shelves are glass
           var _shH = (Array.isArray(u.shelfHeights) && u.shelfHeights[si2 - 1]) ? u.shelfHeights[si2 - 1] * S : bodyH * si2 / (nSh + 1);
           m3.position.y = legH + Math.max(0.03, Math.min(bodyH - 0.03, _shH));
           grp.add(m3);
@@ -7407,9 +7407,11 @@ var GL3D = (function(){
     // straight width to split); the cut list still counts their dividers as before.
     if (!unitDiagonal(u) && !u.corner2d){
       var _nDiv = unitDividers(u);
+      var _divMat = new THREE.MeshStandardMaterial({ color: "#9aa4ae", metalness: 0.55, roughness: 0.45 });
+      var _bays = shelfBaysOf(u);
       for (var _di = 0; _di < _nDiv; _di++){
-        var _dx = -W / 2 + W * (_di + 1) / (_nDiv + 1);
-        box(panel, bodyH - 2 * panel, D - 2 * panel, sheetMat, _dx, yc, 0);
+        var _dx = (_bays.length > _di + 1) ? (-W / 2 + _bays[_di + 1].x0 * S) : (-W / 2 + W * (_di + 1) / (_nDiv + 1));
+        box(0.028, bodyH - 2 * panel, D - 2 * panel, _divMat, _dx, yc, 0);
       }
     }
     var frontZ = D / 2;
@@ -8370,7 +8372,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v70.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v70.3 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
