@@ -647,7 +647,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v72.1</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v72.2</b></p>
   </footer>
 </main>
 
@@ -6496,7 +6496,7 @@ function d2dSaveEditedShape(){
     dividers: unitDividers(u), dividerAfter: u.dividerAfter || null,
     width: uw, depth: ud, offset: off,
     notch: { w: 0, d: 0, side: "left" }, diagonal: false,
-    drawers: 0, sink: false, stove: false, dishRack: unitDishRack(u), oven: false, ovenMw: false, washing: false, baluhat: false
+    drawers: 0, sink: unitSink(u), stove: unitStove(u), dishRack: unitDishRack(u), oven: false, ovenMw: false, washing: false, baluhat: false
   });
   d2dDraw = null;
   d2dSelId = u.id; state.selectedId = u.id;
@@ -8437,7 +8437,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v72.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v72.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
