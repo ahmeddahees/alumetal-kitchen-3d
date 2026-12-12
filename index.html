@@ -644,7 +644,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v64</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v64.1</b></p>
   </footer>
 </main>
 
@@ -2565,11 +2565,20 @@ function packSheets(pieces, sheetW, sheetH, ded){
     function(a,b){ return (b.w + b.h) - (a.w + a.h); }
   ];
   var best = null;
-  orders.forEach(function(cmp){
-    var r = tryPack(items.slice().sort(cmp));
+  function consider(r){
     if (!best || r.boards.length < best.boards.length
         || (r.boards.length === best.boards.length && r.maxFree > best.maxFree)) best = r;
-  });
+  }
+  orders.forEach(function(cmp){ consider(tryPack(items.slice().sort(cmp))); });
+  var seed = 1234567;
+  function rnd(){ seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+  for (var trial = 0; trial < 24 && best.boards.length > 1; trial++){
+    var shuffled = items.slice().sort(function(a, b){ return b.w * b.h - a.w * a.h; });
+    for (var si = shuffled.length - 1; si > 0; si--){
+      if (rnd() < 0.35){ var sj = Math.floor(rnd() * (si + 1)); var tmp = shuffled[si]; shuffled[si] = shuffled[sj]; shuffled[sj] = tmp; }
+    }
+    consider(tryPack(shuffled));
+  }
   return { sheets:best.boards.length, unplaced:unplaced, boards:best.boards };
 }
 function cutProject(data){
@@ -2616,7 +2625,7 @@ function cutProject(data){
   // v63: optional suggestion — would shrinking back panels 1cm save a sheet?
   var backTip = null;
   if (!ded.backShrink && pack.sheets > 1 && infill.some(function(s){ return s.label.indexOf("ضهرية") === 0; })){
-    [["العرض", 10, 0], ["الارتفاع", 0, 10], ["العرض والارتفاع", 10, 10]].forEach(function(v){
+    [["العرض والارتفاع", 10, 10]].forEach(function(v){
       var alt = infill.map(function(s){
         return s.label.indexOf("ضهرية") === 0
           ? { label:s.label, w:Math.max(10, s.w - v[1]), h:Math.max(10, s.h - v[2]), count:s.count, material:s.material }
@@ -8009,7 +8018,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v64 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v64.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
