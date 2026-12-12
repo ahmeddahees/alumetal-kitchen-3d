@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v69.5</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v70</b></p>
   </footer>
 </main>
 
@@ -2350,7 +2350,9 @@ function cutUnitPolygon(u, data, ded, poly){
     if (doorGlazed(u, di)) addSheet(glass, "زجاج ضلفة", ds.w - gap, ds.h - gap, rows, "glass");
     else addSheet(infill, "ضلفة — حشو", ds.w - gap, ds.h - gap, rows * ded.doorFaces, sheet);
   });
-  if (u.shelves > 0 && !unitCarousel(u)){
+  if (u.shelves > 0 && (u.openEdges || []).length){
+    addSheet(glass, "رف زجاج (جنب مفتوح)", W - gap, D - gap, u.shelves, "glass");
+  } else if (u.shelves > 0 && !unitCarousel(u)){
     // v66.1: a shelf with a chosen opening or manual size cuts as a rectangle
     // (opening width x depth, chamfer 45) like rectangular units; an
     // uncustomized shelf keeps following the polygon edges (v58 rule)
@@ -7277,12 +7279,44 @@ var GL3D = (function(){
         if (i === 0) _shape.moveTo(_lx, -_lz); else _shape.lineTo(_lx, -_lz);
       });
       _shape.closePath();
-      var _geo = new THREE.ExtrudeGeometry(_shape, { depth: bodyH, bevelEnabled: false });
-      _geo.rotateX(-Math.PI / 2);
-      var _mesh = new THREE.Mesh(_geo, sheetMat);
-      _mesh.position.y = legH;
-      _mesh.castShadow = true; _mesh.receiveShadow = true;
-      grp.add(_mesh);
+      var _open = u.openEdges || [];
+      if (_open.length){
+        [legH, legH + bodyH - 0.018].forEach(function(yy){
+          var g2 = new THREE.ExtrudeGeometry(_shape, { depth: 0.018, bevelEnabled: false });
+          g2.rotateX(-Math.PI / 2);
+          var m2 = new THREE.Mesh(g2, sheetMat);
+          m2.position.y = yy; m2.castShadow = true; m2.receiveShadow = true;
+          grp.add(m2);
+        });
+        u.footprint.forEach(function(p, ei){
+          if (_open.indexOf(ei) >= 0 || (u.doorEdges || []).indexOf(ei) >= 0) return;
+          var q = u.footprint[(ei + 1) % u.footprint.length];
+          var ax = p[0] * S - W / 2, az = p[1] * S - D / 2;
+          var bx = q[0] * S - W / 2, bz = q[1] * S - D / 2;
+          var len = Math.hypot(bx - ax, bz - az);
+          if (len < 0.02) return;
+          var panelMesh = new THREE.Mesh(new THREE.BoxGeometry(len, bodyH, 0.018), sheetMat);
+          panelMesh.position.set((ax + bx) / 2, yc, (az + bz) / 2);
+          panelMesh.rotation.y = -Math.atan2(bz - az, bx - ax);
+          panelMesh.castShadow = true; panelMesh.receiveShadow = true;
+          grp.add(panelMesh);
+        });
+        var nSh = u.shelves > 0 ? u.shelves : 3;
+        for (var si2 = 1; si2 <= nSh; si2++){
+          var g3 = new THREE.ExtrudeGeometry(_shape, { depth: 0.008, bevelEnabled: false });
+          g3.rotateX(-Math.PI / 2);
+          var m3 = new THREE.Mesh(g3, glassMat);
+          m3.position.y = legH + bodyH * si2 / (nSh + 1);
+          grp.add(m3);
+        }
+      } else {
+        var _geo = new THREE.ExtrudeGeometry(_shape, { depth: bodyH, bevelEnabled: false });
+        _geo.rotateX(-Math.PI / 2);
+        var _mesh = new THREE.Mesh(_geo, sheetMat);
+        _mesh.position.y = legH;
+        _mesh.castShadow = true; _mesh.receiveShadow = true;
+        grp.add(_mesh);
+      }
       var _cx = 0, _cz = 0;
       u.footprint.forEach(function(p){ _cx += p[0]; _cz += p[1]; });
       _cx /= u.footprint.length; _cz /= u.footprint.length;
