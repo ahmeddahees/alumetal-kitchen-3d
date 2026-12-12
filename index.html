@@ -434,6 +434,7 @@ main{padding-bottom:40px}
       </div>
       <div id="edFlags" style="display:flex;gap:16px;margin-top:4px">
         <label class="checkrow"><input type="checkbox" id="edSink"> فيها حوض</label>
+        <label class="field">مكان الحوض والحنفية<select id="edSinkBay"></select></label>
         <label class="checkrow"><input type="checkbox" id="edStove"> فيها بوتاجاز</label>
       </div>
       <div style="display:flex;gap:16px;margin-top:4px">
@@ -646,7 +647,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v72</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v72.1</b></p>
   </footer>
 </main>
 
@@ -4384,6 +4385,18 @@ function renderEditor(sel){
   $("edWall").value = sel.wall;
   $("edDishRack").checked = unitDishRack(sel);
   (function(){
+    var sb = $("edSinkBay"); sb.innerHTML = "";
+    var bays = shelfBaysOf(sel);
+    var o0 = document.createElement("option"); o0.value = ""; o0.textContent = "في النص"; sb.appendChild(o0);
+    bays.forEach(function(b, bi){
+      var o = document.createElement("option"); o.value = bi;
+      o.textContent = "فتحة " + (bi + 1) + " (" + Math.round(b.width / 10) + " سم)";
+      sb.appendChild(o);
+    });
+    sb.value = (sel.sinkBay != null && bays[sel.sinkBay]) ? String(sel.sinkBay) : "";
+    sb.disabled = !unitSink(sel);
+  })();
+  (function(){
     var db = $("edDishBay"); db.innerHTML = "";
     var bays = shelfBaysOf(sel);
     var o0 = document.createElement("option"); o0.value = ""; o0.textContent = "بعرض الوحدة كامل"; db.appendChild(o0);
@@ -7709,16 +7722,20 @@ var GL3D = (function(){
     }
     if (isBase && !hasStove) box(W + 0.012, 0.028, D + 0.02, topMat, 0, H + 0.014, 0.006);
     if (hasSink){
-      var basin = new THREE.Mesh(new THREE.BoxGeometry(W * 0.62, 0.16, D * 0.62), darkMat);
-      basin.position.set(0, H - 0.05, 0); grp.add(basin);
-      var rim = new THREE.Mesh(new THREE.BoxGeometry(W * 0.68, 0.012, D * 0.68), chromeMat);
-      rim.position.set(0, H + 0.026, 0); grp.add(rim);
+      var _sbays = shelfBaysOf(u);
+      var _sbay = (u.sinkBay != null && _sbays[u.sinkBay]) ? _sbays[u.sinkBay] : null;
+      var _sx = _sbay ? (-W / 2 + (_sbay.x0 + _sbay.width / 2) * S) : 0;
+      var _sw = _sbay ? Math.min(W * 0.62, _sbay.width * S - 0.06) : W * 0.62;
+      var basin = new THREE.Mesh(new THREE.BoxGeometry(_sw, 0.16, D * 0.62), darkMat);
+      basin.position.set(_sx, H - 0.05, 0); grp.add(basin);
+      var rim = new THREE.Mesh(new THREE.BoxGeometry(_sw + 0.05, 0.012, D * 0.68), chromeMat);
+      rim.position.set(_sx, H + 0.026, 0); grp.add(rim);
       var faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.025, 0.26, 14), chromeMat);
-      faucet.position.set(0, H + 0.15, -D / 2 + 0.09); faucet.castShadow = true; grp.add(faucet);
+      faucet.position.set(_sx, H + 0.15, -D / 2 + 0.09); faucet.castShadow = true; grp.add(faucet);
       var arm = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.24, 10), chromeMat);
-      arm.rotation.x = Math.PI / 2; arm.position.set(0, H + 0.27, -D / 2 + 0.2); grp.add(arm);
+      arm.rotation.x = Math.PI / 2; arm.position.set(_sx, H + 0.27, -D / 2 + 0.2); grp.add(arm);
       var spout = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.09, 10), chromeMat);
-      spout.position.set(0, H + 0.23, -D / 2 + 0.31); grp.add(spout);
+      spout.position.set(_sx, H + 0.23, -D / 2 + 0.31); grp.add(spout);
     }
     if (hasStove){
       var top = new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, 0.012, D - 0.02), mat("#101114", 0.3, 0.3));
@@ -8420,7 +8437,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v72 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v72.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -8857,6 +8874,7 @@ function wire(){
   $("edName").addEventListener("input", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { customName: $("edName").value }); });
   $("edKind").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { customKind: $("edKind").value }); });
   $("edSink").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { sink: $("edSink").checked }); });
+  $("edSinkBay").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { sinkBay: $("edSinkBay").value === "" ? null : Number($("edSinkBay").value) }); });
   $("edStove").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { stove: $("edStove").checked }); });
   $("edDishRack").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { dishRack: $("edDishRack").checked }); });
   $("edDishBay").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { dishBay: $("edDishBay").value === "" ? null : Number($("edDishBay").value) }); });
