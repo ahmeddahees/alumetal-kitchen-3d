@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v66.1</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v67</b></p>
   </footer>
 </main>
 
@@ -2195,7 +2195,17 @@ function addSheet(list, label, w, h, count, material, srcName){
 // piece on every polygon edge (top and bottom) plus a vertical post at every
 // vertex; top/bottom infill is cut to the polygon shape.
 function unitPolygon(u){
-  if (u.cornerL || u.corner2d) return null;
+  if (u.cornerL || u.corner2d){
+    // v67: L corner cut to its real shape — main box W x D plus arm
+    // armW x armD protruding at the front; door edges are the front
+    // segment (W-armW) and, for two-door corners, the arm inner face (armD)
+    var aw = Math.min(armW(u), u.width), ad = armD(u);
+    var pts = [[0,0],[u.width,0],[u.width,u.depth],[aw,u.depth],[aw,u.depth+ad],[0,u.depth+ad]];
+    var de = [];
+    if ((u.doors || 0) >= 1) de.push(2);
+    if (u.corner2d && (u.doors || 0) >= 2) de.push(3);
+    return { pts: pts, doorEdges: de, drawn: false, cornerL: true };
+  }
   if (u.footprint && u.footprint.length >= 3)
     return { pts: u.footprint, doorEdges: (u.doorEdges || []).slice(), drawn: true };
   var n = getNotch(u);
@@ -2301,7 +2311,8 @@ function cutUnitPolygon(u, data, ded, poly){
   var doorCount = doorEdges.length;
   var rows = (kind === "tall" && doorCount > 1 && !poly.drawn) ? 2 : 1;
   var doorH = (rows === 2 ? H / 2 : H) - (isGola ? 31.75 : 0);
-  var mountSizes = doorMountSizes(u, data, doorEdges.map(function(e){ return e.len; }), H, conn2, rows, isGola);
+  var _uMount = (poly.cornerL && u.corner2d) ? Object.assign({}, u, { dividerAfter:[0] }) : u;
+  var mountSizes = doorMountSizes(_uMount, data, doorEdges.map(function(e){ return e.len; }), H, conn2, rows, isGola);
   doorEdges.forEach(function(e, di){
     var ds = doorSizeOf(u, di, mountSizes[di].w, mountSizes[di].h);
     addCut(doors, "عرض — ضلفة", ds.w, rows * 2);
@@ -2346,8 +2357,9 @@ function cutUnitPolygon(u, data, ded, poly){
   }
   // infill: top/bottom cut to the polygon shape (packed by bounding box);
   // one closing panel per non-door edge
-  addSheet(infill, "أرضية — حشو (على شكل الوحدة)", W - conn2 - gap, D - conn2 - gap, 1, sheet);
-  if (!(kind === "base" && ded.hasMarble !== false)) addSheet(infill, "سطحية — حشو (على شكل الوحدة)", W - conn2 - gap, D - conn2 - gap, 1, sheet);
+  var _polyD = poly.cornerL ? D + armD(u) : D;
+  addSheet(infill, "أرضية — حشو (على شكل الوحدة)", W - conn2 - gap, _polyD - conn2 - gap, 1, sheet);
+  if (!(kind === "base" && ded.hasMarble !== false)) addSheet(infill, "سطحية — حشو (على شكل الوحدة)", W - conn2 - gap, _polyD - conn2 - gap, 1, sheet);
   merged.forEach(function(e){
     if (e.door) return;
     if (e.back) addSheet(infill, "ضهرية — حشو", e.len - 10 - (ded.backShrink ? 10 : 0), H - 10 - (ded.backShrink ? 10 : 0), 1, sheet);
@@ -8146,7 +8158,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v66.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v67 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
