@@ -2425,7 +2425,7 @@ function cutUnitPolygon(u, data, ded, poly){
     }
   }
   for (var dri = 0; dri < u.drawers; dri++){
-    var drs = drawerSizeOf(u, dri, W - dwDed, D - ddDed);
+    var drs = drawerSizeOf(u, dri, W - conn2 - dwDed, D - ddDed);
     addCut(drawers, "عرض — درج", drs.w, 2);
     addCut(drawers, "عمق — درج", drs.d, 2);
   }
@@ -2453,7 +2453,7 @@ function cutUnitPolygon(u, data, ded, poly){
   });
   if (nDiv > 0) addSheet(infill, "فاصل — حشو", H - conn2 * 2 - gap, D - conn2 - gap, nDiv, sheet);
   for (var dri2 = 0; dri2 < u.drawers; dri2++){
-    var drs2 = drawerSizeOf(u, dri2, W - dwDed, D - ddDed);
+    var drs2 = drawerSizeOf(u, dri2, W - conn2 - dwDed, D - ddDed);
     addSheet(infill, "أرضية درج — حشو", drs2.w - 10, drs2.d - 10, 1, sheet);
   }
   var profiles = [];
@@ -2555,7 +2555,7 @@ function cutUnit(u, data, ded){
     }
   }
   for (var dri = 0; dri < u.drawers; dri++){
-    var drs = drawerSizeOf(u, dri, W - dwDed, D - ddDed);
+    var drs = drawerSizeOf(u, dri, W - conn2 - dwDed, D - ddDed);
     addCut(drawers, "عرض — درج", drs.w, 2);
     addCut(drawers, "عمق — درج", drs.d, 2);
   }
@@ -2576,7 +2576,7 @@ function cutUnit(u, data, ded){
   if (nDiv > 0) addSheet(infill, "فاصل — حشو", H - conn2 * 2 - gap, D - conn2 - gap, nDiv, sheet);
   addSheet(infill, "ضهرية — حشو", W - 10 - (ded.backShrink ? 10 : 0), H - 10 - (ded.backShrink ? 10 : 0), 1, sheet);
   for (var dri2 = 0; dri2 < u.drawers; dri2++){
-    var drs2 = drawerSizeOf(u, dri2, W - dwDed, D - ddDed);
+    var drs2 = drawerSizeOf(u, dri2, W - conn2 - dwDed, D - ddDed);
     addSheet(infill, "أرضية درج — حشو", drs2.w - 10, drs2.d - 10, 1, sheet);
   }
   var profiles = [];
@@ -4734,7 +4734,7 @@ function renderEditor(sel){
     var dm = $("edDrawerSizes"); if (!dm) return; dm.innerHTML = "";
     var u = selectedUnit(); if (!u || !(u.drawers > 0)) return;
     var ded = dedSet();
-    var autoW = (u.width - (26 + ded.extraDrawerW * 10)) / 10;
+    var autoW = (u.width - (ded.connector + ded.extraConnector) * 20 - (26 + ded.extraDrawerW * 10)) / 10;
     var autoD = (u.depth - (20 + ded.extraDrawerD * 10)) / 10;
     var h = document.createElement("h3"); h.className = "dim";
     h.textContent = "مقاسات الأدراج يدويًا (سم) — سيب الخانة فاضية للتلقائي";
@@ -8589,7 +8589,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v78 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v79 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
