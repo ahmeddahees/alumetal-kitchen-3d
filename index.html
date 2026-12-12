@@ -3015,7 +3015,7 @@ function exportCutPdf(){
       var bUsed = board.reduce(function(s,p){ return s + p.w * p.h; }, 0);
       var bWaste = Math.max(0, boardArea - bUsed);
       var scale = 100 / ded.sheetW;
-      html += "<div class='board-head'><b>لوح " + (bi + 1) + " — " + ded.sheetW + "×" + ded.sheetH + "</b>"
+      html += "<div class='board-wrap'><div class='board-head'><b>لوح " + (bi + 1) + " — " + ded.sheetW + "×" + ded.sheetH + "</b>"
         + "<span>باقي " + n2(bWaste) + " سم² (" + n2(bWaste / boardArea * 100) + "٪)</span></div>";
       html += "<div class='board' style='aspect-ratio:" + ded.sheetW + "/" + ded.sheetH + "'>";
       board.forEach(function(p){
@@ -3023,7 +3023,7 @@ function exportCutPdf(){
           + "%;width:" + (p.w * scale) + "%;height:" + (p.h / ded.sheetH * 100) + "%;background:" + colorOf(p.label) + "'>"
           + "<span>" + n2(p.w) + "×" + n2(p.h) + "</span></div>";
       });
-      html += "</div>";
+      html += "</div></div>";
     });
   }
   html += "</section>";
@@ -3073,7 +3073,7 @@ function exportCutPdf(){
     + ".board{position:relative;width:100%;border:2px solid #9db3a8;border-radius:6px;background:#fbfaf6;overflow:hidden}"
     + ".piece{position:absolute;border:1px solid #8fa89a;display:flex;align-items:center;justify-content:center;overflow:hidden}"
     + ".piece span{font-size:10px;color:#33513f;direction:ltr;white-space:nowrap}"
-    + "@media print{body{background:#fff;padding:0}.card{break-inside:avoid;border-color:#ddd}}"
+    + "@media print{body{background:#fff;padding:0}.card{border-color:#ddd}.board-wrap{break-inside:avoid;page-break-inside:avoid}.legend{break-after:avoid}tr{break-inside:avoid}thead{display:table-header-group}.chead{break-after:avoid}}"
     + "@page{size:A4;margin:12mm}";
   var doc = "<!DOCTYPE html><html lang='ar' dir='rtl'><head><meta charset='utf-8'><title>نتايج التقطيع — "
     + esc(state.projectName || "مطبخ") + "</title><style>" + css + "</style></head><body>"
