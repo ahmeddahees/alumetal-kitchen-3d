@@ -647,7 +647,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v72.2</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v73</b></p>
   </footer>
 </main>
 
@@ -2081,6 +2081,13 @@ function doorMountSizes(u, data, segLens, H, conn2, rows, isGola, legacyLens){
   return out;
 }
 function shelfBaysOf(u){ // v66: openings between dividers, viewer-left first (mm)
+  if (Array.isArray(u.dividerPos) && u.dividerPos.length && u.dividerPos.length === unitDividers(u)){
+    var pos = u.dividerPos.slice().sort(function(a,b){ return a-b; });
+    var bays2 = [], prev = 0;
+    pos.forEach(function(p){ bays2.push({ x0: prev, width: p - prev }); prev = p; });
+    bays2.push({ x0: prev, width: u.width - prev });
+    return bays2;
+  }
   var doors = u.doors || 0;
   if (!doors) return [{ x0:0, width:u.width }];
   var seg = (u.width - getFixed(u).w) / doors;
@@ -4596,7 +4603,7 @@ function renderEditor(sel){
             if (cb.checked && at < 0) arr.push(idx);
             if (!cb.checked && at >= 0) arr.splice(at, 1);
             arr.sort(function(a,b){ return a-b; });
-            patchUnit(u2.id, { dividerAfter: arr, dividers: arr.length });
+            patchUnit(u2.id, { dividerAfter: arr, dividers: arr.length, dividerPos: null });
           });
           lab.appendChild(cb);
           lab.appendChild(document.createTextNode(" فاصل بعد ضلفة " + (idx + 1)));
@@ -4604,6 +4611,34 @@ function renderEditor(sel){
         })(ddi);
       }
       dm.appendChild(drow);
+      if (curAfter.length){
+        var prow = document.createElement("div"); prow.className = "swatch-row";
+        var _baysNow = shelfBaysOf(u);
+        curAfter.forEach(function(afterIdx, di5){
+          var lab3 = document.createElement("label"); lab3.className = "dim";
+          lab3.textContent = "فاصل " + (di5 + 1) + " على بُعد ";
+          var inp3 = document.createElement("input"); inp3.type = "number"; inp3.step = "0.5"; inp3.min = "5";
+          inp3.style.width = "70px";
+          var curPos = (Array.isArray(u.dividerPos) && u.dividerPos[di5]) ? u.dividerPos[di5] : (_baysNow[di5 + 1] ? _baysNow[di5 + 1].x0 : 0);
+          inp3.value = Math.round(curPos / 10 * 10) / 10;
+          (function(idx5){
+            inp3.addEventListener("change", function(){
+              var u2 = selectedUnit(); if (!u2) return;
+              var bays3 = shelfBaysOf(u2);
+              var arr3 = [];
+              for (var q = 0; q < unitDividers(u2); q++)
+                arr3.push((Array.isArray(u2.dividerPos) && u2.dividerPos[q]) ? u2.dividerPos[q] : (bays3[q + 1] ? bays3[q + 1].x0 : 0));
+              var v3 = parseFloat(inp3.value);
+              if (isFinite(v3) && v3 > 0) arr3[idx5] = Math.round(v3 * 10);
+              patchUnit(u2.id, { dividerPos: arr3 });
+            });
+          })(di5);
+          lab3.appendChild(inp3);
+          lab3.appendChild(document.createTextNode(" سم من الشمال"));
+          prow.appendChild(lab3);
+        });
+        dm.appendChild(prow);
+      }
     }
     if (Array.isArray(u.doorSizes) && u.doorSizes.some(function(x){ return !!x; })){
       var clr = document.createElement("button"); clr.type = "button"; clr.className = "swatch";
@@ -8437,7 +8472,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v72.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v73 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
