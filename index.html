@@ -438,6 +438,7 @@ main{padding-bottom:40px}
       </div>
       <div style="display:flex;gap:16px;margin-top:4px">
         <label class="checkrow"><input type="checkbox" id="edDishRack"> فيها مطبقية (رف أطباق ستانلس)</label>
+        <label class="field">مكان المطبقية<select id="edDishBay"></select></label>
       </div>
       <div class="grid3" style="margin-top:8px" id="edDims"></div>
       <div class="grid2" style="margin-top:8px" id="edOffsetWrap"></div>
@@ -645,7 +646,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v71.4</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v72</b></p>
   </footer>
 </main>
 
@@ -4383,6 +4384,18 @@ function renderEditor(sel){
   $("edWall").value = sel.wall;
   $("edDishRack").checked = unitDishRack(sel);
   (function(){
+    var db = $("edDishBay"); db.innerHTML = "";
+    var bays = shelfBaysOf(sel);
+    var o0 = document.createElement("option"); o0.value = ""; o0.textContent = "بعرض الوحدة كامل"; db.appendChild(o0);
+    bays.forEach(function(b, bi){
+      var o = document.createElement("option"); o.value = bi;
+      o.textContent = "فتحة " + (bi + 1) + " (" + Math.round(b.width / 10) + " سم)";
+      db.appendChild(o);
+    });
+    db.value = (sel.dishBay != null && bays[sel.dishBay]) ? String(sel.dishBay) : "";
+    db.disabled = !unitDishRack(sel);
+  })();
+  (function(){
     var n = getNotch(sel), f = getFixed(sel);
     function setVal(id, v){ var el = $(id); if (document.activeElement !== el) el.value = v; }
     setVal("edNotchW", n.w / 10); setVal("edNotchD", n.d / 10); $("edNotchSide").value = n.side;
@@ -7744,20 +7757,25 @@ var GL3D = (function(){
     }
     if (unitDishRack(u)){
       var rackY = y0 + bodyH * 0.52;
+      var _dbays = shelfBaysOf(u);
+      var _dbay = (u.dishBay != null && _dbays[u.dishBay]) ? _dbays[u.dishBay] : null;
+      var _rw = _dbay ? _dbay.width * S : W;
+      var _rx = _dbay ? (-W / 2 + (_dbay.x0 + _dbay.width / 2) * S) : 0;
       [-0.09, 0.09].forEach(function(dz){
-        var rail = new THREE.Mesh(new THREE.BoxGeometry(W - 0.08, 0.012, 0.012), chromeMat);
-        rail.position.set(0, rackY, dz); grp.add(rail);
+        var rail = new THREE.Mesh(new THREE.BoxGeometry(_rw - 0.08, 0.012, 0.012), chromeMat);
+        rail.position.set(_rx, rackY, dz); grp.add(rail);
       });
       var plateMat = new THREE.MeshStandardMaterial({ color: "#f4f2ee", roughness: 0.25, metalness: 0.05 });
-      for (var pi = 0; pi < 7; pi++){
+      var _nPlates = Math.max(2, Math.min(7, Math.floor((_rw - 0.1) / 0.09)));
+      for (var pi = 0; pi < _nPlates; pi++){
         var plate = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.008, 24), plateMat);
         plate.rotation.x = Math.PI / 2 - 0.18;
-        plate.position.set(-W / 2 + 0.09 + pi * Math.min(0.09, (W - 0.18) / 6), rackY + 0.09, 0);
+        plate.position.set(_rx - _rw / 2 + 0.09 + pi * Math.min(0.09, (_rw - 0.18) / Math.max(1, _nPlates - 1)), rackY + 0.09, 0);
         plate.castShadow = true; grp.add(plate);
       }
       for (var bi = 0; bi < 3; bi++){
         var bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.045, 20), plateMat);
-        bowl.position.set(-W / 2 + 0.12 + bi * 0.14, y0 + bodyH * 0.3, 0); grp.add(bowl);
+        bowl.position.set(_rx - _rw / 2 + 0.12 + bi * Math.min(0.14, (_rw - 0.2) / 2), y0 + bodyH * 0.3, 0); grp.add(bowl);
       }
     }
     if (u.cornerL){
@@ -8402,7 +8420,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v71.4 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v72 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -8841,6 +8859,7 @@ function wire(){
   $("edSink").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { sink: $("edSink").checked }); });
   $("edStove").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { stove: $("edStove").checked }); });
   $("edDishRack").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { dishRack: $("edDishRack").checked }); });
+  $("edDishBay").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { dishBay: $("edDishBay").value === "" ? null : Number($("edDishBay").value) }); });
   $("edStyle").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { doorStyle: $("edStyle").value, doorMats: null }); }); // v48.2.1: style change clears per-door overrides
   $("edSheet").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { sheetOverride: $("edSheet").value || null }); });
   $("edGlassColor").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { glassColor: $("edGlassColor").value }); }); // v48.2.1
