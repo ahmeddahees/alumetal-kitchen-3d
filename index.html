@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v69.2</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v69.3</b></p>
   </footer>
 </main>
 
@@ -2717,7 +2717,7 @@ function cutProject(data){
   var sectors = { frame:[], frameDepth:[], doors:[], shelves:[], drawers:[], handles:[] };
   var infill = [], glass = [];
   var hinges=0, handles=0, handleScrews=0, runners=0, legs=0, golaMm=0, baseUnits=0, shelfSupports=0, sinks=0, dishRacks=0, carousels=0, baseLinearMm=0;
-  var runnersBySize = {}, gasArms = 0, conn25 = 0, conn28 = 0, connDouble = 0;
+  var runnersBySize = {}, gasArms = 0, conn25 = 0, conn28 = 0, connDouble = 0, brushMm = 0;
   perUnit.forEach(function(c){
     var srcName = unitLabel(c.unit) + " " + Math.round(c.unit.width / 10);
     ["frame","frameDepth","doors","shelves","drawers","handles"].forEach(function(k){
@@ -2727,6 +2727,11 @@ function cutProject(data){
     c.glass.forEach(function(s){ addSheet(glass, s.label, s.w, s.h, s.count, s.material, srcName); });
     hinges += c.hinges; handles += c.handles; handleScrews += c.handleScrews || 0; runners += c.runners; legs += c.legs; shelfSupports += c.shelfSupports;
     if (c.acc){ if (c.acc.runners) runnersBySize[c.acc.runnerSize] = (runnersBySize[c.acc.runnerSize] || 0) + c.acc.runners; gasArms += c.acc.gasArms; conn25 += c.acc.conn25; conn28 += c.acc.conn28; connDouble += c.acc.connDouble || 0; }
+    c.sectors.doors.forEach(function(p){ brushMm += p.length * 10 * p.count; });
+    if (!unitDrawerFronts(c.unit) && c.unit.drawers > 0){
+      var fh = c.unit.height / c.unit.drawers;
+      brushMm += c.unit.drawers * 2 * (c.unit.width + fh);
+    }
     if (c.hasSink) sinks += 1;
     dishRacks += c.dishRack || 0; golaMm += c.golaMm || 0; carousels += c.carousels || 0;
     if (unitKind(c.unit) === "base"){ baseLinearMm += c.unit.width; baseUnits += 1; }
@@ -2795,6 +2800,7 @@ function cutProject(data){
     sheetAreaM2:sheetArea, glassAreaM2:glassArea, hinges:hinges, handles:handles, handleScrews:handleScrews, runners:runners,
     legs:legs, golaMm:golaMm, baseUnits:baseUnits, shelfSupports:shelfSupports, sinks:sinks, dishRacks:dishRacks, carousels:carousels, baseLinearMeters: baseLinearMm / 1000,
     runnersBySize:runnersBySize, gasArms:gasArms, conn25:conn25, conn28:conn28, connDouble:connDouble,
+    brushM: brushMm / 1000, brushTotalM: Math.ceil((brushMm / 1000 + 0.5) * 2) / 2,
     worktopAreaM2: baseLinearMm / 1000 * 0.6, worktopEdgeM: baseLinearMm / 1000 + 1.2 * wallsWithBase, worktopSeams: worktopSeams,
     worktopCutoutsSink: sinks, worktopCutoutsStove: stoves,
     backsplashAreaM2: baseLinearMm / 1000 * ((data.backsplashH || 60) / 100),
@@ -2978,7 +2984,8 @@ function exportCutPdf(){
       : ["مقابض (" + handleStyleName(data.handleStyle) + ")", cut.handles],
     ["مسامير مقابض", cut.handleScrews],
     [_li.label, _li.count], ["حوامل أرفف", cut.shelfSupports], ["أحواض", cut.sinks],
-    ["عضمات 2.5 (وحدات)", cut.conn25], ["عضمة ضلفة دبل", cut.connDouble], ["عضمات 2×8", cut.conn28]];
+    ["عضمات 2.5 (وحدات)", cut.conn25], ["عضمة ضلفة دبل", cut.connDouble], ["عضمات 2×8", cut.conn28],
+    ["فرش 7×7 (شامل نص متر احتياطي)", cut.brushTotalM.toFixed(1) + " م"]];
   Object.keys(cut.runnersBySize).sort(function(a, b){ return a - b; }).forEach(function(s){
     acc.push(["مجاري أدراج " + s + " سم", cut.runnersBySize[s]]);
   });
@@ -4834,7 +4841,8 @@ function renderCut(){
     (data.handleStyle || "bar") === "gola" ? ["بروفايل جولا", (cut.golaMm / 1000).toFixed(2) + " م"] : ["مقابض (" + handleStyleName(data.handleStyle) + ")", cut.handles],
     ["مسامير مقابض", cut.handleScrews],
     [_li2.label, _li2.count], ["حوامل أرفف", cut.shelfSupports], ["أحواض", cut.sinks],
-    ["عضمات 2.5 (وحدات)", cut.conn25], ["عضمة ضلفة دبل", cut.connDouble], ["عضمات 2×8", cut.conn28]];
+    ["عضمات 2.5 (وحدات)", cut.conn25], ["عضمة ضلفة دبل", cut.connDouble], ["عضمات 2×8", cut.conn28],
+    ["فرش 7×7 (شامل نص متر احتياطي)", cut.brushTotalM.toFixed(1) + " م"]];
   Object.keys(cut.runnersBySize).sort(function(a, b){ return a - b; }).forEach(function(s){
     acc.push(["مجاري أدراج " + s + " سم", cut.runnersBySize[s]]);
   });
@@ -8292,7 +8300,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v69.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v69.3 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
