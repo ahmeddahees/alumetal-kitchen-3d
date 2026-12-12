@@ -647,7 +647,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v73</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v73.1</b></p>
   </footer>
 </main>
 
@@ -6456,8 +6456,6 @@ function d2dEditUnitShape(u){
   renderPlan2D();
   var dropped = [];
   if (u.drawers > 0) dropped.push("الأدراج");
-  if (u.sink) dropped.push("الحوض");
-  if (u.stove) dropped.push("المسطح");
   if (unitOven(u) || unitOvenMw(u)) dropped.push("الفرن");
   setStatus("بتعدّل شكل «" + unitLabel(u) + "» — دوس على أي ضلع عشان تضيف نقطة في النص وتسحبها (كده تعمل خلع في أي حتة)، ودوس «حفظ الشكل» لما تخلص" + (dropped.length ? " — ملحوظة: لما تحفظ، " + dropped.join(" و") + " هيتشالوا لأن الشكل المرسوم مش بيعرضهم" : ""), "ok");
 }
@@ -6521,8 +6519,6 @@ function d2dSaveEditedShape(){
   for (var k2 in (d2dDraw.openEdges || {})) if (d2dDraw.openEdges[k2]) openArr.push(Number(k2));
   var dropped = [];
   if (u.drawers > 0) dropped.push("الأدراج");
-  if (u.sink) dropped.push("الحوض");
-  if (u.stove) dropped.push("المسطح");
   if (unitOven(u) || unitOvenMw(u)) dropped.push("الفرن");
   patchUnit(u.id, {
     type: "custom", customName: unitLabel(u), customKind: unitKind(u),
@@ -7430,6 +7426,28 @@ var GL3D = (function(){
         grp.add(holder);
         makeDoor(len - 0.006, bodyH, 0, 0, 1, doorGlazed(u, di), di, { parent: holder, z: 0 });
       });
+      if (isBase){
+        var _wt = new THREE.Mesh(new THREE.ExtrudeGeometry(_shape, { depth: 0.028, bevelEnabled: false }), topMat);
+        _wt.geometry.rotateX(-Math.PI / 2);
+        _wt.position.y = legH + bodyH; _wt.castShadow = true; _wt.receiveShadow = true;
+        grp.add(_wt);
+      }
+      if (hasSink){
+        var _sb2 = shelfBaysOf(u);
+        var _sbb = (u.sinkBay != null && _sb2[u.sinkBay]) ? _sb2[u.sinkBay] : null;
+        var _sx2 = _sbb ? (-W / 2 + (_sbb.x0 + _sbb.width / 2) * S) : 0;
+        var _sw2 = _sbb ? Math.min(W * 0.62, _sbb.width * S - 0.06) : W * 0.62;
+        var _basin = new THREE.Mesh(new THREE.BoxGeometry(_sw2, 0.16, D * 0.62), darkMat);
+        _basin.position.set(_sx2, H - 0.05, 0); grp.add(_basin);
+        var _rim = new THREE.Mesh(new THREE.BoxGeometry(_sw2 + 0.05, 0.012, D * 0.68), chromeMat);
+        _rim.position.set(_sx2, H + 0.026, 0); grp.add(_rim);
+        var _faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.025, 0.26, 14), chromeMat);
+        _faucet.position.set(_sx2, H + 0.15, -D / 2 + 0.09); _faucet.castShadow = true; grp.add(_faucet);
+        var _arm = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.24, 10), chromeMat);
+        _arm.rotation.x = Math.PI / 2; _arm.position.set(_sx2, H + 0.27, -D / 2 + 0.2); grp.add(_arm);
+        var _spout = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.09, 10), chromeMat);
+        _spout.position.set(_sx2, H + 0.23, -D / 2 + 0.31); grp.add(_spout);
+      }
       var RW = data.room.width * S, RD = data.room.depth * S;
       if (u.wall === "back"){ grp.position.set(u.offset * S + W / 2, mountY, D / 2); }
       else if (u.wall === "left"){ grp.rotation.y = Math.PI / 2; grp.position.set(D / 2, mountY, u.offset * S + W / 2); }
