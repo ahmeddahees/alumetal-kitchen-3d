@@ -5456,6 +5456,13 @@ function renderPlan(){
         if (armRight) pts = [[0,0],[u.width,0],[u.width,u.depth+aDm],[u.width-aWm,u.depth+aDm],[u.width-aWm,u.depth],[0,u.depth]];
         else pts = [[0,0],[u.width,0],[u.width,u.depth],[aWm,u.depth],[aWm,u.depth+aDm],[0,u.depth+aDm]];
         sTop += '<polygon points="' + pts.map(function(q){ return f1(ox+q[0]*scP) + ',' + f1(oy+q[1]*scP); }).join(' ') + '" fill="#fff" stroke="#333" stroke-width="1.5"/>';
+        var _cnt = getNotch(u);
+        if (_cnt.w > 0 && _cnt.d > 0){
+          var _cx = _cnt.side === "right" ? ox+(u.width-_cnt.w)*scP : ox+_cnt.w*scP;
+          var _ce = _cnt.side === "right" ? ox+u.width*scP : ox;
+          sTop += '<path d="M ' + f1(_cx) + ' ' + f1(oy) + ' L ' + f1(_cx) + ' ' + f1(oy+_cnt.d*scP) + ' L ' + f1(_ce) + ' ' + f1(oy+_cnt.d*scP) + '" stroke="#c0392b" stroke-width="1.6" fill="none"/>';
+          sTop += '<text x="' + f1((_cx+_ce)/2) + '" y="' + f1(oy+_cnt.d*scP/2+3) + '" text-anchor="middle" font-size="10" fill="#c0392b" font-weight="bold">خلع ' + (_cnt.w/10) + '×' + (_cnt.d/10) + '</text>';
+        }
         var fd0 = armRight ? 0 : aWm, fd1 = armRight ? (u.width-aWm) : u.width;
         sTop += '<line x1="' + f1(ox+fd0*scP) + '" y1="' + f1(oy+u.depth*scP) + '" x2="' + f1(ox+fd1*scP) + '" y2="' + f1(oy+u.depth*scP) + '" stroke="#333" stroke-width="3"/>';
         sTop += '<line x1="' + f1(ox+innerX*scP) + '" y1="' + f1(oy+u.depth*scP) + '" x2="' + f1(ox+innerX*scP) + '" y2="' + f1(oy+(u.depth+aDm)*scP) + '" stroke="#333" stroke-width="3"/>';
@@ -5533,6 +5540,8 @@ function renderPlan(){
         sTop3 += dimHk(ox3, ox3+u.width*sc3, oy3+u.depth*sc3+16, (u.width/10) + "");
         var nx0 = nr ? ox3+(u.width-_nt.w)*sc3 : ox3, nx1 = nr ? ox3+u.width*sc3 : ox3+_nt.w*sc3;
         sTop3 += dimHk(nx0, nx1, oy3-8, (_nt.w/10) + "");
+        var rx0 = nr ? ox3 : ox3+_nt.w*sc3, rx1 = nr ? ox3+(u.width-_nt.w)*sc3 : ox3+u.width*sc3;
+        sTop3 += dimHk(rx0, rx1, oy3-8, ((u.width-_nt.w)/10) + "");
         sTop3 += dimVk(ox3+u.width*sc3+12, oy3, oy3+_nt.d*sc3, (_nt.d/10) + "");
         sTop3 += dimVk(ox3+u.width*sc3+12, oy3+_nt.d*sc3, oy3+u.depth*sc3, ((u.depth-_nt.d)/10) + "");
         sTop3 += dimVk(ox3-12, oy3, oy3+u.depth*sc3, (u.depth/10) + "");
@@ -8619,7 +8628,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v81 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v82 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
