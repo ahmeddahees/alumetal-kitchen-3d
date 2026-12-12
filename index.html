@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v67.2</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v67.3</b></p>
   </footer>
 </main>
 
@@ -2286,12 +2286,13 @@ function cutUnitPolygon(u, data, ded, poly){
       // v58.1 (Ahmed): notch-face pieces are cut at the FULL edge length, no
       // connector deduction — the 45 degree chamfer is done on site
       // («شطف على الواقع»), respecting the chamfer direction at the L corner.
-      if (isConv || isDiv) addCut(frameDepth, "عمق خلع — عظم (شطف على الواقع)" + (isConv ? " (متقارب)" : " (متباعد)"), e.len, 2);
-      else addCut(frame, "عمق خلع — عظم (شطف على الواقع)", e.len, 2);
+      var _flen = poly.cornerL ? e.len + conn2 / 2 : e.len; // v67.3 (Ahmed): L corner frame faces +2.5 like the shelf
+      if (isConv || isDiv) addCut(frameDepth, "عمق خلع — عظم (شطف على الواقع)" + (isConv ? " (متقارب)" : " (متباعد)"), _flen, 2);
+      else addCut(frame, "عمق خلع — عظم (شطف على الواقع)", _flen, 2);
     } else if (e.horiz && !e.notchFace){
       addCut(frame, "عرض — عظم" + singleSuffix, e.len - conn2, 2);
     } else if (e.horiz){
-      addCut(frame, "عرض خلع — عظم (شطف على الواقع)" + singleSuffix, e.len, 2);
+      addCut(frame, "عرض خلع — عظم (شطف على الواقع)" + singleSuffix, poly.cornerL ? e.len + conn2 / 2 : e.len, 2);
     } else {
       addCut(frame, "ضلع مائل — عظم (شطف 45°)" + singleSuffix, e.len - conn2, 2);
     }
@@ -2350,7 +2351,7 @@ function cutUnitPolygon(u, data, ded, poly){
         var _conn = conn2 / 2, _len;
         if (e.notchFace) _len = e.len + _conn;
         else if (e.horiz && Math.max(e.z1, e.z2) >= _maxZ - 1 && e.len < W - 1) _len = e.len - _conn;
-        else if (e.vert && !poly.cornerL && e.len >= D - 1 && Math.min(e.z1, e.z2) < 1) _len = e.len;
+        else if (e.vert && !poly.cornerL && !unitDiagonal(u) && e.len >= D - 1 && Math.min(e.z1, e.z2) < 1) _len = e.len; // v67.3: diagonal full side deducts 5 (80->75)
         else if (e.vert && e.len < D - 1 && !_notchVerts[e.v1] && !_notchVerts[e.v2]) _len = e.len - _conn;
         else _len = e.len - conn2;
         if (e.notchFace) addCut(shelves, (e.vert ? "عمق" : "عرض") + " خلع — رف (شطف على الواقع)", _len, plainShelves);
@@ -8178,7 +8179,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v67.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v67.3 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
