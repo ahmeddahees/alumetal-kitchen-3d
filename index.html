@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v70.4</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v70.5</b></p>
   </footer>
 </main>
 
@@ -7303,9 +7303,9 @@ var GL3D = (function(){
         });
         var nSh = u.shelves > 0 ? u.shelves : 3;
         for (var si2 = 1; si2 <= nSh; si2++){
-          var g3 = new THREE.ExtrudeGeometry(_shape, { depth: 0.008, bevelEnabled: false });
+          var g3 = new THREE.ExtrudeGeometry(_shape, { depth: 0.012, bevelEnabled: false });
           g3.rotateX(-Math.PI / 2);
-          var m3 = new THREE.Mesh(g3, glassMat); // drawn-unit shelves are glass
+          var m3 = new THREE.Mesh(g3, new THREE.MeshStandardMaterial({ color: "#7fb0c4", transparent: true, opacity: 0.55, roughness: 0.15, metalness: 0.1 })); // drawn-unit glass shelves, visible tint
           var _shH = (Array.isArray(u.shelfHeights) && u.shelfHeights[si2 - 1]) ? u.shelfHeights[si2 - 1] * S : bodyH * si2 / (nSh + 1);
           m3.position.y = legH + Math.max(0.03, Math.min(bodyH - 0.03, _shH));
           grp.add(m3);
@@ -8372,7 +8372,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v70.4 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v70.5 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
