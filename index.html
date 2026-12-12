@@ -5518,10 +5518,33 @@ function renderPlan(){
         s += '<text x="' + f1(mx) + '" y="' + f1(my + 13) + '" text-anchor="middle" font-size="10" fill="#333" font-weight="bold">' + (u.depth / 10) + '</text>';
       }
       s += '</svg>';
+      if (_nt.w > 0 && _nt.d > 0){
+        // v81: top view of the notched unit, detailed like the corner top view
+        var PW3 = 220, PH3 = 170, pmL3 = 40, pmT3 = 24, pmR3 = 46, pmB3 = 28;
+        var sc3 = Math.min((PW3 - pmL3 - pmR3) / u.width, (PH3 - pmT3 - pmB3) / u.depth);
+        var ox3 = pmL3, oy3 = pmT3;
+        var nr = _nt.side === "right";
+        var pts3 = nr
+          ? [[0,0],[u.width-_nt.w,0],[u.width-_nt.w,_nt.d],[u.width,_nt.d],[u.width,u.depth],[0,u.depth]]
+          : [[_nt.w,0],[u.width,0],[u.width,u.depth],[0,u.depth],[0,_nt.d],[_nt.w,_nt.d]];
+        var sTop3 = '<svg width="' + PW3 + '" height="' + PH3 + '" viewBox="0 0 ' + PW3 + ' ' + PH3 + '" style="background:#fff">';
+        sTop3 += '<polygon points="' + pts3.map(function(q){ return f1(ox3+q[0]*sc3) + ',' + f1(oy3+q[1]*sc3); }).join(' ') + '" fill="#fff" stroke="#333" stroke-width="1.5"/>';
+        sTop3 += '<line x1="' + f1(ox3) + '" y1="' + f1(oy3+u.depth*sc3) + '" x2="' + f1(ox3+u.width*sc3) + '" y2="' + f1(oy3+u.depth*sc3) + '" stroke="#333" stroke-width="3"/>';
+        sTop3 += dimHk(ox3, ox3+u.width*sc3, oy3+u.depth*sc3+16, (u.width/10) + "");
+        var nx0 = nr ? ox3+(u.width-_nt.w)*sc3 : ox3, nx1 = nr ? ox3+u.width*sc3 : ox3+_nt.w*sc3;
+        sTop3 += dimHk(nx0, nx1, oy3-8, (_nt.w/10) + "");
+        sTop3 += dimVk(ox3+u.width*sc3+12, oy3, oy3+_nt.d*sc3, (_nt.d/10) + "");
+        sTop3 += dimVk(ox3+u.width*sc3+12, oy3+_nt.d*sc3, oy3+u.depth*sc3, ((u.depth-_nt.d)/10) + "");
+        sTop3 += dimVk(ox3-12, oy3, oy3+u.depth*sc3, (u.depth/10) + "");
+        sTop3 += '<text x="' + f1((nx0+nx1)/2) + '" y="' + f1(oy3+_nt.d*sc3/2+3) + '" text-anchor="middle" font-size="10" fill="#c0392b" font-weight="bold">خلع</text>';
+        sTop3 += '</svg>';
+        s = '<div class="unit-views">' + sTop3 + s + '</div>';
+        cornerArm = cornerArm || { aWm: 0, aDm: 0 };
+      }
       }
       out += '<div class="unit-card' + (cornerArm ? ' unit-card-wide' : '') + '"><h4>' + esc(unitLabel(u)) + ' — ' + esc(wallName(u.wall)) + '</h4>' +
         '<p>على بُعد ' + (u.offset / 10) + ' سم من بداية الحيطة</p>' + s +
-        '<p><b>العرض ' + (u.width / 10) + ' × الارتفاع ' + (u.height / 10) + ' × العمق ' + (u.depth / 10) + ' سم' + (cornerArm ? ' — الذراع ' + (cornerArm.aWm / 10) + ' × ' + (cornerArm.aDm / 10) + ' سم' : '') + '</b></p></div>';
+        '<p><b>العرض ' + (u.width / 10) + ' × الارتفاع ' + (u.height / 10) + ' × العمق ' + (u.depth / 10) + ' سم' + (cornerArm && cornerArm.aWm ? ' — الذراع ' + (cornerArm.aWm / 10) + ' × ' + (cornerArm.aDm / 10) + ' سم' : '') + '</b></p></div>';
     });
     out += '</div>';
     return out;
@@ -8596,7 +8619,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v80 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v81 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
