@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v66</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v66.1</b></p>
   </footer>
 </main>
 
@@ -2091,7 +2091,7 @@ function shelfBaysOf(u){ // v66: openings between dividers, viewer-left first (m
 }
 function shelfSizeOf(u, idx){ // bay width x unit depth, manual override wins
   var bays = shelfBaysOf(u);
-  var bay = (Array.isArray(u.shelfBays) && u.shelfBays[idx] != null) ? bays[u.shelfBays[idx]] : null;
+  var bay = (Array.isArray(u.shelfBays) && u.shelfBays[idx] != null && bays[u.shelfBays[idx]]) ? bays[u.shelfBays[idx]] : null;
   var m = Array.isArray(u.shelfSizes) ? u.shelfSizes[idx] : null;
   return { w:(m && m.w) || (bay ? bay.width : u.width),
            d:(m && m.d) || u.depth, bay:bay };
@@ -2310,11 +2310,23 @@ function cutUnitPolygon(u, data, ded, poly){
     else addSheet(infill, "ضلفة — حشو", ds.w - gap, ds.h - gap, rows * ded.doorFaces, sheet);
   });
   if (u.shelves > 0 && !unitCarousel(u)){
-    merged.forEach(function(e){
-      // PDF: shelf pieces are cut at the full edge length, no deduction
-      if (e.vert) addCut(shelves, "عمق — رف (شطف 45°)", e.len, u.shelves);
-      else if (e.horiz) addCut(shelves, "عرض — رف (شطف 45°)", e.len, u.shelves);
-      else addCut(shelves, "ضلع مائل — رف (شطف 45°)", e.len, u.shelves);
+    // v66.1: a shelf with a chosen opening or manual size cuts as a rectangle
+    // (opening width x depth, chamfer 45) like rectangular units; an
+    // uncustomized shelf keeps following the polygon edges (v58 rule)
+    var plainShelves = 0;
+    for (var shi = 0; shi < u.shelves; shi++){
+      var hasBay = Array.isArray(u.shelfBays) && u.shelfBays[shi] != null;
+      var hasMan = Array.isArray(u.shelfSizes) && u.shelfSizes[shi];
+      if (hasBay || hasMan){
+        var shs = shelfSizeOf(u, shi);
+        addCut(shelves, "عرض — رف (شطف 45°)", shs.w, 2);
+        addCut(shelves, "عمق — رف (شطف 45°)", shs.d, 2);
+      } else plainShelves++;
+    }
+    if (plainShelves > 0) merged.forEach(function(e){
+      if (e.vert) addCut(shelves, "عمق — رف (شطف 45°)", e.len, plainShelves);
+      else if (e.horiz) addCut(shelves, "عرض — رف (شطف 45°)", e.len, plainShelves);
+      else addCut(shelves, "ضلع مائل — رف (شطف 45°)", e.len, plainShelves);
     });
   }
   for (var dri = 0; dri < u.drawers; dri++){
@@ -8134,7 +8146,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v66 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v66.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
