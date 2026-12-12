@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v71</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v71.1</b></p>
   </footer>
 </main>
 
@@ -7506,10 +7506,7 @@ var GL3D = (function(){
     }
     // v34: neutral lit interior behind glass doors, like the reference photo's glowing glass cabinets (v48.2.4: was warm 0xffc98a)
     if ((isWall || isTop) && (u.doorStyle === "glass" || u.doorStyle === "mixed")){
-      var glow = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.06, bodyH - 0.06),
-        new THREE.MeshBasicMaterial({ color: 0xf5f7fa }));
-      glow.position.set(0, yc, -D / 2 + 0.02);
-      grp.add(glow);
+      /* v71.1: glow plane removed — interior was washed out white */
     }
     var hasDrawers = u.drawers > 0;
     var drawerZoneH = hasDrawers && u.doors > 0 ? Math.min(0.17, bodyH * 0.25) : 0;
@@ -8401,7 +8398,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v71 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v71.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
