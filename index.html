@@ -2447,7 +2447,7 @@ function cutUnitPolygon(u, data, ded, poly){
   merged.forEach(function(e){
     if (e.door) return;
     if (e.back) addSheet(infill, "ضهرية — حشو", e.len - 10 - (ded.backShrink ? 10 : 0), H - 10 - (ded.backShrink ? 10 : 0), 1, sheet);
-    else if (e.notchFace) addSheet(infill, "وجه خلع — حشو", H - conn2 - gap, e.len - conn2 - gap, 1, sheet);
+    else if (e.notchFace) addSheet(infill, "ضهرية — حشو", e.len - 10 - (ded.backShrink ? 10 : 0), H - 10 - (ded.backShrink ? 10 : 0), 1, sheet); // v80 (Ahmed): notch faces are backs — (len-1) x (H-1)
     else if (e.vert) addSheet(infill, "جانب — حشو", H - conn2 - gap, e.len - conn2 - gap, 1, sheet);
     else addSheet(infill, "وجه — حشو", H - conn2 - gap, e.len - conn2 - gap, 1, sheet);
   });
@@ -5494,6 +5494,13 @@ function renderPlan(){
         s += '<polygon points="' + f1(px + wPx) + ',' + f1(py) + ' ' + f1(px + wPx + dOff) + ',' + f1(py - dOff) + ' ' + f1(px + wPx + dOff) + ',' + f1(py + hPx - dOff) + ' ' + f1(px + wPx) + ',' + f1(py + hPx) + '" fill="#c8c8c8" stroke="#333" stroke-width="1.2"/>';
       }
       s += '<rect x="' + px.toFixed(1) + '" y="' + py.toFixed(1) + '" width="' + wPx.toFixed(1) + '" height="' + hPx.toFixed(1) + '" fill="#fff" stroke="#333" stroke-width="1.5"/>';
+      var _nt = getNotch(u);
+      if (_nt.w > 0 && _nt.d > 0 && dOff >= 3){
+        var _nx = _nt.side === "right" ? px + wPx - _nt.w * sc2 : px + _nt.w * sc2;
+        var _nz = _nt.d * sc2 * 0.8;
+        s += '<path d="M ' + f1(_nx) + ' ' + f1(py) + ' L ' + f1(_nx + _nz) + ' ' + f1(py - _nz) + ' L ' + f1(_nt.side === "right" ? px + wPx + _nz : px + _nz) + ' ' + f1(py - _nz) + '" stroke="#c0392b" stroke-width="1.6" fill="none"/>';
+        s += '<text x="' + f1(_nx) + '" y="' + f1(py - _nz - 4) + '" text-anchor="middle" font-size="10" fill="#c0392b" font-weight="bold">خلع ' + (_nt.w / 10) + '×' + (_nt.d / 10) + '</text>';
+      }
       s += unitFrontParts(px, py, wPx, hPx, u);
       if (unitSink(u)){
         var fx = px + wPx / 2;
@@ -8589,7 +8596,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v79 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v80 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
