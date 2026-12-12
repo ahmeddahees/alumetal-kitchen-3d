@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v65</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v66</b></p>
   </footer>
 </main>
 
@@ -2075,6 +2075,27 @@ function doorMountSizes(u, data, segLens, H, conn2, rows, isGola, legacyLens){
   });
   return out;
 }
+function shelfBaysOf(u){ // v66: openings between dividers, viewer-left first (mm)
+  var doors = u.doors || 0;
+  if (!doors) return [{ x0:0, width:u.width }];
+  var seg = (u.width - getFixed(u).w) / doors;
+  var after = dividerAfterOf(u, doors);
+  var bays = [], start = 0;
+  for (var i = 0; i < doors; i++){
+    if (after.indexOf(i) >= 0 || i === doors - 1){
+      bays.push({ x0:start * seg, width:(i - start + 1) * seg });
+      start = i + 1;
+    }
+  }
+  return bays;
+}
+function shelfSizeOf(u, idx){ // bay width x unit depth, manual override wins
+  var bays = shelfBaysOf(u);
+  var bay = (Array.isArray(u.shelfBays) && u.shelfBays[idx] != null) ? bays[u.shelfBays[idx]] : null;
+  var m = Array.isArray(u.shelfSizes) ? u.shelfSizes[idx] : null;
+  return { w:(m && m.w) || (bay ? bay.width : u.width),
+           d:(m && m.d) || u.depth, bay:bay };
+}
 function unitDrawerFronts(u){ // drawer unit whose "doors" are drawer fronts: cut + handle, but NO hinges
   var t = unitType(u.type);
   return u.drawers > 0 && u.doors > 0 && t.doors === 0 && t.drawers > 0;
@@ -2411,9 +2432,13 @@ function cutUnit(u, data, ded){
     }
   }
   if (u.shelves > 0 && !unitCarousel(u)){
-    // PDF: shelf width and depth are cut FULL, no connector deduction
-    addCut(shelves, "عرض — رف (شطف 45°)", W, u.shelves * 2);
-    addCut(shelves, "عمق — رف (شطف 45°)", D, u.shelves * 2);
+    // v66: shelf width = its opening width, depth = unit depth, chamfer 45;
+    // manual width/depth override per shelf
+    for (var shi = 0; shi < u.shelves; shi++){
+      var shs = shelfSizeOf(u, shi);
+      addCut(shelves, "عرض — رف (شطف 45°)", shs.w, 2);
+      addCut(shelves, "عمق — رف (شطف 45°)", shs.d, 2);
+    }
   }
   for (var dri = 0; dri < u.drawers; dri++){
     var drs = drawerSizeOf(u, dri, W - dwDed, D - ddDed);
@@ -4470,7 +4495,7 @@ function renderEditor(sel){
     var dm = $("edShelfHeights"); if (!dm) return; dm.innerHTML = "";
     var u = selectedUnit(); if (!u || !(u.shelves > 0) || unitCarousel(u)) return;
     var h = document.createElement("h3"); h.className = "dim";
-    h.textContent = "ارتفاعات الأرفف من تحت الوحدة (سم) — سيب الخانة فاضية للتلقائي";
+    h.textContent = "أماكن ومقاسات الأرفف — الارتفاع من تحت الوحدة (سم)، وسيب الخانة فاضية للتلقائي";
     dm.appendChild(h);
     for (var si = 0; si < u.shelves; si++){
       (function(idx){
@@ -4497,6 +4522,49 @@ function renderEditor(sel){
         lab2.textContent = "سم من تحت";
         line.appendChild(lab2);
         dm.appendChild(line);
+        // v66: which opening the shelf sits in + optional manual width/depth
+        var line2 = document.createElement("div"); line2.className = "swatch-row";
+        var bays = shelfBaysOf(u);
+        var bsel = document.createElement("select");
+        var o0 = document.createElement("option"); o0.value = "";
+        o0.textContent = "بعرض الوحدة كامل"; bsel.appendChild(o0);
+        bays.forEach(function(b, bi){
+          var op = document.createElement("option"); op.value = String(bi);
+          op.textContent = "فتحة " + (bi + 1) + " (" + Math.round(b.width / 10) + " سم)";
+          bsel.appendChild(op);
+        });
+        bsel.value = (Array.isArray(u.shelfBays) && u.shelfBays[idx] != null) ? String(u.shelfBays[idx]) : "";
+        bsel.addEventListener("change", function(){
+          var u2 = selectedUnit(); if (!u2) return;
+          var arr = Array.isArray(u2.shelfBays) ? u2.shelfBays.slice() : [];
+          while (arr.length < (u2.shelves || 0)) arr.push(null);
+          arr[idx] = bsel.value === "" ? null : parseInt(bsel.value, 10);
+          patchUnit(u2.id, { shelfBays: arr.some(function(x){ return x != null; }) ? arr : null });
+        });
+        line2.appendChild(bsel);
+        var cur = shelfSizeOf(u, idx);
+        var man = Array.isArray(u.shelfSizes) ? u.shelfSizes[idx] : null;
+        [["w", cur.w, "عرض"], ["d", cur.d, "عمق"]].forEach(function(cfg){
+          var lab3 = document.createElement("span"); lab3.className = "dim";
+          lab3.textContent = cfg[2];
+          line2.appendChild(lab3);
+          var inp2 = document.createElement("input");
+          inp2.type = "number"; inp2.min = "1"; inp2.step = "0.05"; inp2.style.width = "70px";
+          inp2.placeholder = String(Math.round(cfg[1] / 10 * 100) / 100);
+          if (man && man[cfg[0]]) inp2.value = man[cfg[0]] / 10;
+          inp2.addEventListener("change", function(){
+            var u2 = selectedUnit(); if (!u2) return;
+            var arr = Array.isArray(u2.shelfSizes) ? u2.shelfSizes.slice() : [];
+            while (arr.length < (u2.shelves || 0)) arr.push(null);
+            var c2 = arr[idx] ? { w: arr[idx].w || null, d: arr[idx].d || null } : { w: null, d: null };
+            var v = parseFloat(inp2.value);
+            c2[cfg[0]] = (isFinite(v) && v > 0) ? Math.round(v * 20) / 2 : null;
+            arr[idx] = (c2.w || c2.d) ? c2 : null;
+            patchUnit(u2.id, { shelfSizes: arr.some(function(x){ return !!x; }) ? arr : null });
+          });
+          line2.appendChild(inp2);
+        });
+        dm.appendChild(line2);
       })(si);
     }
     if (Array.isArray(u.shelfHeights) && u.shelfHeights.some(function(x){ return !!x; })){
@@ -7146,7 +7214,10 @@ var GL3D = (function(){
         var _shY = (Array.isArray(u.shelfHeights) && u.shelfHeights[i - 1])
           ? y0 + Math.min(bodyH - 0.02, Math.max(0.02, u.shelfHeights[i - 1] * S))
           : y0 + (bodyH * i) / (u.shelves + 1);
-        box(W - 0.05, _shT, D - 0.05, sheetMat, 0, _shY, 0, false);
+        var _shs = shelfSizeOf(u, i - 1);
+        var _shW = Math.max(0.05, _shs.w * S - 0.05);
+        var _shX = _shs.bay ? (-W / 2 + (_shs.bay.x0 + _shs.bay.width / 2) * S) : 0;
+        box(_shW, _shT, Math.max(0.05, _shs.d * S - 0.05), sheetMat, _shX, _shY, 0, false);
       }
     }
     if (unitBroom(u)){
@@ -8063,7 +8134,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v65 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v66 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
