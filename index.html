@@ -5916,8 +5916,8 @@ function d2dRenderDraw(){
   for (var i = 0; i < pts.length; i++){
     var a = pts[i], b = pts[(i + 1) % pts.length];
     if (!d2dDraw.done && i === pts.length - 1) break;
-    var isDoor = !!d2dDraw.doorEdges[i];
-    s += '<line class="d2d-edge" data-e="' + i + '" x1="' + (ox + a[0] * sc).toFixed(1) + '" y1="' + (oy + a[1] * sc).toFixed(1) + '" x2="' + (ox + b[0] * sc).toFixed(1) + '" y2="' + (oy + b[1] * sc).toFixed(1) + '" stroke="' + (isDoor ? '#e85d26' : '#333') + '" stroke-width="' + (isDoor ? 6 : 2) + '" style="cursor:pointer"/>';
+    var isDoor = !!d2dDraw.doorEdges[i]; var isOpen = !!(d2dDraw.openEdges && d2dDraw.openEdges[i]);
+    s += '<line class="d2d-edge" data-e="' + i + '" x1="' + (ox + a[0] * sc).toFixed(1) + '" y1="' + (oy + a[1] * sc).toFixed(1) + '" x2="' + (ox + b[0] * sc).toFixed(1) + '" y2="' + (oy + b[1] * sc).toFixed(1) + '" stroke="' + (isOpen ? '#1a9c4b' : isDoor ? '#e85d26' : '#333') + '" stroke-width="' + (isDoor || isOpen ? 6 : 2) + '"' + (isOpen ? ' stroke-dasharray="8 5"' : '') + '" style="cursor:pointer"/>';
     // v55.3: the edge length, live, right on the line (cm)
     var elen = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 10 * 10) / 10;
     var emx = (a[0] + b[0]) / 2, emy = (a[1] + b[1]) / 2;
@@ -5936,7 +5936,8 @@ function d2dRenderDraw(){
     (d2dDraw.done ? '' : '<button type="button" class="btn primary" id="d2dCloseShape">إغلاق الشكل</button>') +
     (d2dDraw.done && d2dDraw.editMode ? '<button type="button" class="btn primary" id="d2dSaveShape">💾 حفظ الشكل</button>' : '') +
     (d2dDraw.done && !d2dDraw.editMode ? '<button type="button" class="btn primary" id="d2dCreateUnit">إنشاء الوحدة</button>' : '') +
-    (d2dDraw.done && d2dDraw.editMode ? '<button type="button" class="btn" id="d2dModeToggle">' + (d2dDraw.markDoors ? '✏️ تعديل النقاط' : '🚪 تعليم الضلف') + '</button>' : '') +
+    (d2dDraw.done ? '<button type="button" class="btn" id="d2dModeToggle">' + (d2dDraw.markDoors ? '✏️ تعديل النقاط' : '🚪 تعليم الضلف') + '</button>' : '') +
+    (d2dDraw.done ? '<button type="button" class="btn" id="d2dOpenToggle">' + (d2dDraw.markOpen ? '✏️ تعديل النقاط' : '🟢 تعليم جنب مفتوح') + '</button>' : '') +
     (d2dDraw.done && !d2dDraw.editMode ? '<button type="button" class="btn" id="d2dReopenShape">↩ تعديل النقاط</button>' : '') +
     (d2dDraw.selIdx != null ? '<button type="button" class="btn" id="d2dDeletePoint">🗑 حذف النقطة ' + (d2dDraw.selIdx + 1) + '</button>' : '') +
     '<button type="button" class="btn" id="d2dCancelDraw">' + (d2dDraw.editMode ? 'إلغاء التعديل' : 'إلغاء الرسم') + '</button></div>' +
@@ -5960,7 +5961,9 @@ function d2dRenderDraw(){
   var sv = $("d2dSaveShape");
   if (sv) sv.addEventListener("click", d2dSaveEditedShape);
   var mt = $("d2dModeToggle");
-  if (mt) mt.addEventListener("click", function(){ d2dDraw.markDoors = !d2dDraw.markDoors; d2dDraw.selIdx = null; renderPlan2D(); });
+  if (mt) mt.addEventListener("click", function(){ d2dDraw.markDoors = !d2dDraw.markDoors; if (d2dDraw.markDoors) d2dDraw.markOpen = false; d2dDraw.selIdx = null; renderPlan2D(); });
+  var ot = $("d2dOpenToggle");
+  if (ot) ot.addEventListener("click", function(){ d2dDraw.markOpen = !d2dDraw.markOpen; if (d2dDraw.markOpen) d2dDraw.markDoors = false; d2dDraw.selIdx = null; renderPlan2D(); });
   var ro = $("d2dReopenShape");
   if (ro) ro.addEventListener("click", function(){ d2dDraw.done = false; d2dDraw.selIdx = null; renderPlan2D(); });
   var dp = $("d2dDeletePoint");
@@ -5982,7 +5985,7 @@ function d2dDrawPointerDown(evt){
     // INSERTS a point there (so a notch can be drawn in the middle); door
     // marking is a separate toggle (markDoors). In new-draw mode, or when
     // markDoors is on, a click toggles the edge as a door (existing behavior).
-    if (d2dDraw.editMode && !d2dDraw.markDoors){
+    if (d2dDraw.editMode && !d2dDraw.markDoors && !d2dDraw.markOpen){
       var ptsE = d2dDraw.pts, giE = -1, gdE = 1e9;
       for (var je = 0; je < ptsE.length; je++){
         var ddE = Math.hypot(rm.x - ptsE[je][0], rm.y - ptsE[je][1]);
@@ -6024,7 +6027,14 @@ function d2dDrawPointerDown(evt){
       if (dd < bestD){ bestD = dd; best = i; }
     }
     if (best >= 0 && bestD < 200){
-      d2dDraw.doorEdges[best] = !d2dDraw.doorEdges[best];
+      if (!d2dDraw.openEdges) d2dDraw.openEdges = {};
+      if (d2dDraw.markOpen){
+        d2dDraw.openEdges[best] = !d2dDraw.openEdges[best];
+        if (d2dDraw.openEdges[best]) d2dDraw.doorEdges[best] = false;
+      } else {
+        d2dDraw.doorEdges[best] = !d2dDraw.doorEdges[best];
+        if (d2dDraw.doorEdges[best]) d2dDraw.openEdges[best] = false;
+      }
       renderPlan2D();
     }
     return;
@@ -6347,7 +6357,9 @@ function d2dEditUnitShape(u){
     doorObj = o.doorEdges;
   }
   var roomPts = outline.map(function(p){ var r = d2dFootprintPoint(u, p); return [r.x, r.y]; });
-  d2dDraw = { pts: roomPts, doorEdges: doorObj, done: true, kind: unitKind(u), height: u.height, selIdx: null, editUnitId: u.id, editMode: true, markDoors: false };
+  var openObj = {};
+    (u.openEdges || []).forEach(function(e){ openObj[e] = true; });
+    d2dDraw = { pts: roomPts, doorEdges: doorObj, openEdges: openObj, done: true, kind: unitKind(u), height: u.height, selIdx: null, editUnitId: u.id, editMode: true, markDoors: false, markOpen: false };
   d2dSelId = u.id; state.selectedId = u.id;
   renderPlan2D();
   var dropped = [];
@@ -6371,6 +6383,15 @@ function d2dInsertPoint(edgeIdx, pt){
     else nd[ei] = true;
   }
   d2dDraw.doorEdges = nd;
+  var oldOpen = d2dDraw.openEdges || {}, no = {};
+  for (var e2 in oldOpen){
+    if (!oldOpen[e2]) continue;
+    var ei2 = Number(e2);
+    if (ei2 === edgeIdx){ no[ei2] = true; no[ei2 + 1] = true; }
+    else if (ei2 > edgeIdx) no[ei2 + 1] = true;
+    else no[ei2] = true;
+  }
+  d2dDraw.openEdges = no;
   d2dDraw.selIdx = edgeIdx + 1;
 }
 // v55.7: save the edited outline back onto the unit (as a custom footprint).
@@ -6404,6 +6425,8 @@ function d2dSaveEditedShape(){
   }
   var doorArr = [];
   for (var k in d2dDraw.doorEdges) if (d2dDraw.doorEdges[k]) doorArr.push(Number(k));
+  var openArr = [];
+  for (var k2 in (d2dDraw.openEdges || {})) if (d2dDraw.openEdges[k2]) openArr.push(Number(k2));
   var dropped = [];
   if (u.drawers > 0) dropped.push("الأدراج");
   if (u.sink) dropped.push("الحوض");
@@ -6411,7 +6434,8 @@ function d2dSaveEditedShape(){
   if (unitOven(u) || unitOvenMw(u)) dropped.push("الفرن");
   patchUnit(u.id, {
     type: "custom", customName: unitLabel(u), customKind: unitKind(u),
-    footprint: local, doorEdges: doorArr, doors: doorArr.length,
+    footprint: local, doorEdges: doorArr, openEdges: openArr, doors: doorArr.length,
+    shelves: openArr.length && !(u.shelves > 0) ? 3 : u.shelves,
     dividers: Math.max(0, doorArr.length - 1),
     width: uw, depth: ud, offset: off,
     notch: { w: 0, d: 0, side: "left" }, diagonal: false,
@@ -6424,7 +6448,7 @@ function d2dSaveEditedShape(){
 }
 var d2dDraw = null;
 function d2dStartDraw(){
-  d2dDraw = { pts: [], doorEdges: {}, done: false, kind: "base", height: 860, selIdx: null };
+  d2dDraw = { pts: [], doorEdges: {}, openEdges: {}, done: false, kind: "base", height: 860, selIdx: null, markOpen: false };
   renderPlan2D();
   setStatus("ارسم الوحدة: دوس على الشبكة عشان تحط نقاط الشكل (كل 5 سم) — وبعد ما تخلص دوس «إغلاق الشكل»", "ok");
 }
@@ -6512,6 +6536,9 @@ function d2dDrawCreate(){
   unit.footprint = local;
   unit.doorEdges = [];
   for (var k in d2dDraw.doorEdges) if (d2dDraw.doorEdges[k]) unit.doorEdges.push(Number(k));
+  unit.openEdges = [];
+  for (var k3 in (d2dDraw.openEdges || {})) if (d2dDraw.openEdges[k3]) unit.openEdges.push(Number(k3));
+  if (unit.openEdges.length && !(unit.shelves > 0)) unit.shelves = 3;
   unit.doors = unit.doorEdges.length;
   unit.dividers = Math.max(0, unit.doors - 1);
   state.data.units.push(unit);
@@ -8308,7 +8335,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v69.5 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v70 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
