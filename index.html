@@ -134,6 +134,14 @@ input[type="checkbox"]{width:20px;height:20px;min-height:20px;accent-color:var(-
 @media (max-width:700px){
   .float-panel{top:auto;left:10px;right:10px;bottom:10px;width:auto;height:62%}
 }
+/* v77: on wide screens the settings panel sits BESIDE the 3D box (panel right,
+   3D left in RTL) instead of covering it — more room for both */
+@media (min-width:900px){
+  .vp-row{display:flex;gap:12px;align-items:stretch}
+  .vp-row .viewport{flex:1;min-width:0;margin-top:12px}
+  .vp-row .float-panel{position:static;width:400px;flex:none;margin-top:12px;height:auto;max-height:62vh}
+  .vp-row .float-panel.hidden{display:none}
+}
 .vtools-body{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .vtools.collapsed .vtools-body{display:none}
 .vbtn{min-height:38px;border:0;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;padding:4px 12px;font-size:12px;font-weight:700}
@@ -276,8 +284,7 @@ main{padding-bottom:40px}
         <span class="vchip hidden" id="selChip"></span>
         </span>
       </div>
-      <div class="viewport" id="viewport">
-      <div id="glmount" style="position:absolute;inset:0"></div>
+      <div class="vp-row">
       <div class="float-panel hidden" id="floatPanel">
         <div class="fp-head">
           <strong id="fpTitle">الوحدات</strong>
@@ -285,11 +292,14 @@ main{padding-bottom:40px}
         </div>
         <div class="fp-body" id="fpBody"></div>
       </div>
+      <div class="viewport" id="viewport">
+      <div id="glmount" style="position:absolute;inset:0"></div>
       <p class="vempty hidden" id="emptyHint">الغرفة فاضية — اختار الحائط وضيف أول وحدة من المكتبة تحت، وهتظهر هنا فورًا في الـ 3D.</p>
       <p class="vempty" id="glLoading">جاري تحميل العرض 3D…</p>
       <p class="vempty hidden" id="glFail">تعذّر تشغيل العارض ثلاثي الأبعاد على هذا الجهاز — باقي الأدوات (المكتبة والتقطيع وعرض السعر) شغالة عادي.</p>
       <p id="clientHint">اسحب للتدوير — ودوس على أي ضلفة أو درج يفتح ويقفل</p>
-    </div>
+      </div>
+      </div>
     <p class="tiny dim" style="margin-top:6px">اسحب للتدوير، وقرّب بإصبعين للتكبير، ودوس على أي وحدة عشان تختارها وتعدّلها.</p>
 
     <!-- room -->
@@ -650,7 +660,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v76.1</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v77</b></p>
   </footer>
 </main>
 
@@ -4332,6 +4342,7 @@ function floatClose(){
   if (ac.parentNode === $("fpBody")){ _appHome.parent.insertBefore(ac, _appHome.next); applyCardState(ac); }
   $("floatPanel").classList.add("hidden");
   floatMode = null;
+  if (window.GL3D) setTimeout(function(){ GL3D.resize(); }, 30);
   $("btnFloatEdit").setAttribute("aria-pressed", "false");
   $("btnFloatCatalog").setAttribute("aria-pressed", "false");
 }
@@ -4358,6 +4369,7 @@ function floatOpen(mode){
   $("floatPanel").classList.remove("hidden");
   $("fpBody").scrollTop = 0;
   floatMode = mode;
+  if (window.GL3D) setTimeout(function(){ GL3D.resize(); }, 30);
 }
 function floatToggle(mode){ if (floatMode === mode) floatClose(); else floatOpen(mode); }
 // v57: collapsible sections — every design-tab card (plus the deduction
@@ -8576,7 +8588,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v76.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v77 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
