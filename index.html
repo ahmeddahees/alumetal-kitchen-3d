@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v67</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v67.1</b></p>
   </footer>
 </main>
 
@@ -2249,6 +2249,7 @@ function cutUnitPolygon(u, data, ded, poly){
       horiz: Math.abs(dz) < 1, vert: Math.abs(dx) < 1,
       door: !!doorSet[ei2],
       notchFace: !!(reflex[ei2] || reflex[(ei2 + 1) % n]),
+      startReflex: !!reflex[ei2], endReflex: !!reflex[(ei2 + 1) % n],
       back: Math.abs(q1[1]) < 1 && Math.abs(q2[1]) < 1,
       midX: (q1[0] + q2[0]) / 2
     });
@@ -2261,16 +2262,16 @@ function cutUnitPolygon(u, data, ded, poly){
     var last = merged[merged.length - 1];
     if (last && (e.horiz || e.vert) && last.horiz === e.horiz && last.vert === e.vert &&
         !last.notchFace && !e.notchFace && last.back === e.back){
-      last.len += e.len; last.door = last.door || e.door;
+      last.len += e.len; last.door = last.door || e.door; last.endReflex = e.endReflex;
     } else {
-      merged.push({ len:e.len, horiz:e.horiz, vert:e.vert, door:e.door, notchFace:e.notchFace, back:e.back });
+      merged.push({ len:e.len, horiz:e.horiz, vert:e.vert, door:e.door, notchFace:e.notchFace, back:e.back, startReflex:e.startReflex, endReflex:e.endReflex });
     }
   });
   if (merged.length > 1){
     var _f = merged[0], _l = merged[merged.length - 1];
     if ((_f.horiz || _f.vert) && _f.horiz === _l.horiz && _f.vert === _l.vert &&
         !_f.notchFace && !_l.notchFace && _f.back === _l.back){
-      _f.len += _l.len; _f.door = _f.door || _l.door; merged.pop();
+      _f.len += _l.len; _f.door = _f.door || _l.door; _f.startReflex = _l.startReflex; merged.pop();
     }
   }
   // frame: a horizontal piece on every edge (top + bottom), a post at every vertex.
@@ -2335,9 +2336,16 @@ function cutUnitPolygon(u, data, ded, poly){
       } else plainShelves++;
     }
     if (plainShelves > 0) merged.forEach(function(e){
-      if (e.vert) addCut(shelves, "عمق — رف (شطف 45°)", e.len, plainShelves);
-      else if (e.horiz) addCut(shelves, "عرض — رف (شطف 45°)", e.len, plainShelves);
-      else addCut(shelves, "ضلع مائل — رف (شطف 45°)", e.len, plainShelves);
+      // v67.1 (Ahmed): shelf pieces are connector-deducted like the frame,
+      // once per shelf — 2.5 cm at each ordinary end, no deduction at the
+      // notch-corner end; notch faces stay full length «شطف على الواقع»
+      var _ded = e.notchFace ? 0 : (conn2 / 2) * (2 - (e.startReflex ? 1 : 0) - (e.endReflex ? 1 : 0));
+      if (!e.notchFace && e.vert && e.len < D - 1) _ded = conn2 / 2; // partial side beside a notch: one connector only (Ahmed: 39 -> 36.5)
+      var _len = e.len - _ded;
+      if (e.notchFace) addCut(shelves, (e.vert ? "عمق" : "عرض") + " خلع — رف (شطف على الواقع)", _len, plainShelves);
+      else if (e.vert) addCut(shelves, "عمق — رف (شطف 45°)", _len, plainShelves);
+      else if (e.horiz) addCut(shelves, "عرض — رف (شطف 45°)", _len, plainShelves);
+      else addCut(shelves, "ضلع مائل — رف (شطف 45°)", _len, plainShelves);
     });
   }
   for (var dri = 0; dri < u.drawers; dri++){
@@ -8158,7 +8166,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v67 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v67.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
