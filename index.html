@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v70.3</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v70.4</b></p>
   </footer>
 </main>
 
@@ -7455,7 +7455,7 @@ var GL3D = (function(){
         var _shs = shelfSizeOf(u, i - 1);
         var _shW = Math.max(0.05, _shs.w * S - 0.05);
         var _shX = _shs.bay ? (-W / 2 + (_shs.bay.x0 + _shs.bay.width / 2) * S) : 0;
-        box(_shW, _shT, Math.max(0.05, _shs.d * S - 0.05), sheetMat, _shX, _shY, 0, false);
+        box(_shW, _shT, Math.max(0.05, _shs.d * S - 0.05), new THREE.MeshStandardMaterial({ color: "#8b95a1", metalness: 0.6, roughness: 0.4 }), _shX, _shY, 0, false);
       }
     }
     if (unitBroom(u)){
@@ -8372,7 +8372,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v70.3 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v70.4 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
