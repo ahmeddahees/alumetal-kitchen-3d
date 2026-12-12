@@ -612,6 +612,7 @@ main{padding-bottom:40px}
       <div class="btnrow" style="margin-top:10px">
         <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="dedUseLeft"> استخدام البواقي المخزنة</label>
         <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="dedRotate"> تدوير القطع على اللوح</label>
+        <label class="tiny" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="dedBackShrink"> تصغير الضهرية 1 سم عرض وارتفاع (اختياري)</label>
         <button type="button" class="btn" id="btnDedReset">إعادة الإعدادات الافتراضية</button>
       </div>
       <p class="tiny dim" id="leftStatus" style="margin-top:6px"></p>
@@ -642,7 +643,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v62.2</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v63</b></p>
   </footer>
 </main>
 
@@ -2010,7 +2011,7 @@ function cornerAngle(u){ var c = u.corner || {}; return (c.angle != null ? c.ang
 function cornerDiagCm(u){ var ax = (u.width - cornerB(u)) / 10, az = (u.depth - cornerD(u)) / 10; var th = cornerAngle(u) * Math.PI / 180; return Math.sqrt(Math.max(0, ax * ax + az * az - 2 * ax * az * Math.cos(th))); }
 var BAR_LENGTH_MM = 6000;
 // v48.2.1: deduction settings from the workshop program (PDF "تخصيمات المطابخ") — all values in cm
-var DED_DEFAULTS = { barLen:600, handleBarLen:300, connector:2.5, extraConnector:0, extraDrawerW:0, extraDrawerD:0, extraWaste:0, useLeftovers:true, minLeftover:50, sheetW:280, sheetH:130, sheetWaste:0.3, infillGap:0.2, doorFaces:1, rotate:true, frameType:"normal", profileSize:null };
+var DED_DEFAULTS = { barLen:600, handleBarLen:300, connector:2.5, extraConnector:0, extraDrawerW:0, extraDrawerD:0, extraWaste:0, useLeftovers:true, minLeftover:50, sheetW:280, sheetH:130, sheetWaste:0.3, infillGap:0.2, doorFaces:1, rotate:true, frameType:"normal", profileSize:null, backShrink:false };
 var LS_DEDSET = "alu3d.github.dedset.v1";
 var LS_LEFT = "alu3d.github.leftovers.v1";
 function dedSet(){ return state.dedSet || DED_DEFAULTS; }
@@ -2313,7 +2314,7 @@ function cutUnitPolygon(u, data, ded, poly){
   addSheet(infill, "سطح/أرضية — حشو (على شكل الوحدة)", W - conn2 - gap, D - conn2 - gap, 2, sheet);
   merged.forEach(function(e){
     if (e.door) return;
-    if (e.back) addSheet(infill, "ضهرية — حشو", e.len - 10, H - 10, 1, sheet);
+    if (e.back) addSheet(infill, "ضهرية — حشو", e.len - 10 - (ded.backShrink ? 10 : 0), H - 10 - (ded.backShrink ? 10 : 0), 1, sheet);
     else if (e.notchFace) addSheet(infill, "وجه خلع — حشو", H - conn2 - gap, e.len - conn2 - gap, 1, sheet);
     else if (e.vert) addSheet(infill, "جانب — حشو", H - conn2 - gap, e.len - conn2 - gap, 1, sheet);
     else addSheet(infill, "وجه — حشو", H - conn2 - gap, e.len - conn2 - gap, 1, sheet);
@@ -2430,7 +2431,7 @@ function cutUnit(u, data, ded){
   addSheet(infill, "سطح/أرضية — حشو", W - conn2 - gap, D - conn2 - gap, 2, sheet);
   addSheet(infill, "جانب — حشو", H - conn2 - gap, D - conn2 - gap, 2, sheet);
   if (nDiv > 0) addSheet(infill, "فاصل — حشو", H - conn2 * 2 - gap, D - conn2 - gap, nDiv, sheet);
-  addSheet(infill, "ضهرية — حشو", W - 10, H - 10, 1, sheet);
+  addSheet(infill, "ضهرية — حشو", W - 10 - (ded.backShrink ? 10 : 0), H - 10 - (ded.backShrink ? 10 : 0), 1, sheet);
   for (var dri2 = 0; dri2 < u.drawers; dri2++){
     var drs2 = drawerSizeOf(u, dri2, W - dwDed, D - ddDed);
     addSheet(infill, "أرضية درج — حشو", drs2.w - 10, drs2.d - 10, 1, sheet);
@@ -2492,40 +2493,81 @@ function distributeBars(pieces, barLenCm, ded, pool){
     waste:items.length * waste, tooLong:tooLong, poolLeft:left };
 }
 function packSheets(pieces, sheetW, sheetH, ded){
-  // v48.2.1: simple shelf packing of infill pieces on a sheetW x sheetH cm sheet.
-  // Rotation allowed when ded.rotate is on; ded.sheetWaste is the gap between cuts.
+  // v63: guillotine free-rectangle packing, several sort orders tried,
+  // fewest sheets wins. Rotation when ded.rotate; ded.sheetWaste = cut gap.
   var gap = ded.sheetWaste;
   var items = [], unplaced = [];
   pieces.forEach(function(p){
-    for (var i=0;i<p.count;i++){
+    for (var i = 0; i < p.count; i++){
       var w = p.w / 10, h = p.h / 10;
       var fits = (w <= sheetW + 1e-9 && h <= sheetH + 1e-9) || (ded.rotate && h <= sheetW + 1e-9 && w <= sheetH + 1e-9);
       if (!fits) unplaced.push({ label:p.label, w:w, h:h });
       else items.push({ label:p.label, w:w, h:h });
     }
   });
-  items.sort(function(a,b){ return Math.max(b.w,b.h) - Math.max(a.w,a.h); });
-  var sheets = 0, rowX = 0, rowH = 0, usedH = 0;
-  var boards = [];
-  function place(it, x, y, o){ while (boards.length < sheets) boards.push([]); boards[sheets - 1].push({ label:it.label, x:x, y:y, w:o[0], h:o[1] }); }
-  function orient(it, maxW, maxH){
-    if (it.w <= maxW + 1e-9 && it.h <= maxH + 1e-9) return [it.w, it.h];
-    if (ded.rotate && it.h <= maxW + 1e-9 && it.w <= maxH + 1e-9) return [it.h, it.w];
-    return null;
+  if (!items.length) return { sheets:0, unplaced:unplaced, boards:[] };
+  function tryPack(sorted){
+    var boards = [], free = []; // free[bi] = [{x,y,w,h}]
+    function newBoard(){ boards.push([]); free.push([{ x:0, y:0, w:sheetW, h:sheetH }]); return boards.length - 1; }
+    sorted.forEach(function(it){
+      var best = null;
+      for (var bi = 0; bi < boards.length; bi++){
+        free[bi].forEach(function(fr, fi){
+          [[it.w, it.h], [it.h, it.w]].forEach(function(o, oi){
+            if (oi === 1 && (!ded.rotate || it.w === it.h)) return;
+            if (o[0] <= fr.w + 1e-9 && o[1] <= fr.h + 1e-9){
+              var waste = fr.w * fr.h - o[0] * o[1];
+              var shortLeft = Math.min(fr.w - o[0], fr.h - o[1]);
+              if (!best || waste < best.waste || (waste === best.waste && shortLeft < best.shortLeft))
+                best = { bi:bi, fi:fi, w:o[0], h:o[1], waste:waste, shortLeft:shortLeft };
+            }
+          });
+        });
+      }
+      if (!best){ var nb = newBoard(); best = { bi:nb, fi:0,
+        w:(it.w <= sheetW && it.h <= sheetH) ? it.w : it.h,
+        h:(it.w <= sheetW && it.h <= sheetH) ? it.h : it.w }; }
+      var fr = free[best.bi][best.fi];
+      boards[best.bi].push({ label:it.label, x:fr.x, y:fr.y, w:best.w, h:best.h });
+      // guillotine split: keep the larger leftover strip whole
+      var rightW = fr.w - best.w - gap, botH = fr.h - best.h - gap;
+      var rest = [];
+      if (fr.w - best.w >= fr.h - best.h){
+        if (rightW > 0.01) rest.push({ x:fr.x + best.w + gap, y:fr.y, w:rightW, h:fr.h });
+        if (botH > 0.01) rest.push({ x:fr.x, y:fr.y + best.h + gap, w:best.w, h:botH });
+      } else {
+        if (botH > 0.01) rest.push({ x:fr.x, y:fr.y + best.h + gap, w:fr.w, h:botH });
+        if (rightW > 0.01) rest.push({ x:fr.x + best.w + gap, y:fr.y, w:rightW, h:best.h });
+      }
+      free[best.bi].splice(best.fi, 1);
+      rest.forEach(function(r){ free[best.bi].push(r); });
+      // drop free rects contained in another
+      free[best.bi] = free[best.bi].filter(function(a, i, arr){
+        return !arr.some(function(b, j){
+          return j !== i && a.x >= b.x - 1e-9 && a.y >= b.y - 1e-9
+            && a.x + a.w <= b.x + b.w + 1e-9 && a.y + a.h <= b.y + b.h + 1e-9;
+        });
+      });
+    });
+    // score: fewest boards, then largest single free rect (usable leftover)
+    var maxFree = 0;
+    free.forEach(function(list){ list.forEach(function(fr){ maxFree = Math.max(maxFree, fr.w * fr.h); }); });
+    return { boards:boards, maxFree:maxFree };
   }
-  items.forEach(function(it){
-    if (sheets === 0){ sheets = 1; rowX = 0; rowH = 0; usedH = 0; }
-    var availW = sheetW - rowX - (rowX > 0 ? gap : 0);
-    var o = orient(it, availW, sheetH - usedH);
-    if (o){ if (rowX > 0) rowX += gap; place(it, rowX, usedH, o); rowX += o[0]; rowH = Math.max(rowH, o[1]); return; }
-    var newUsedH = usedH + rowH + ((usedH > 0 || rowH > 0) ? gap : 0);
-    var o2 = orient(it, sheetW, sheetH - newUsedH);
-    if (o2){ usedH = newUsedH; place(it, 0, usedH, o2); rowX = o2[0]; rowH = o2[1]; return; }
-    sheets++; usedH = 0; rowX = 0; rowH = 0;
-    var o3 = orient(it, sheetW, sheetH);
-    if (o3){ place(it, 0, 0, o3); rowX = o3[0]; rowH = o3[1]; }
+  var orders = [
+    function(a,b){ return b.w * b.h - a.w * a.h; },
+    function(a,b){ return Math.max(b.w,b.h) - Math.max(a.w,a.h); },
+    function(a,b){ return b.h - a.h || b.w - a.w; },
+    function(a,b){ return b.w - a.w || b.h - a.h; },
+    function(a,b){ return (b.w + b.h) - (a.w + a.h); }
+  ];
+  var best = null;
+  orders.forEach(function(cmp){
+    var r = tryPack(items.slice().sort(cmp));
+    if (!best || r.boards.length < best.boards.length
+        || (r.boards.length === best.boards.length && r.maxFree > best.maxFree)) best = r;
   });
-  return { sheets: items.length ? sheets : 0, unplaced: unplaced, boards: boards };
+  return { sheets:best.boards.length, unplaced:unplaced, boards:best.boards };
 }
 function cutProject(data){
   var ded = dedSet();
@@ -2568,6 +2610,20 @@ function cutProject(data){
   var tooLong = [];
   order.forEach(function(pair){ dist[pair[0]].tooLong.forEach(function(t){ tooLong.push(t); }); });
   var pack = packSheets(infill, ded.sheetW, ded.sheetH, ded);
+  // v63: optional suggestion — would shrinking back panels 1cm save a sheet?
+  var backTip = null;
+  if (!ded.backShrink && pack.sheets > 1 && infill.some(function(s){ return s.label.indexOf("ضهرية") === 0; })){
+    [["العرض", 10, 0], ["الارتفاع", 0, 10], ["العرض والارتفاع", 10, 10]].forEach(function(v){
+      var alt = infill.map(function(s){
+        return s.label.indexOf("ضهرية") === 0
+          ? { label:s.label, w:Math.max(10, s.w - v[1]), h:Math.max(10, s.h - v[2]), count:s.count, material:s.material }
+          : s;
+      });
+      var p2 = packSheets(alt, ded.sheetW, ded.sheetH, ded);
+      if (p2.sheets < pack.sheets && (!backTip || p2.sheets < backTip.sheets))
+        backTip = { what:v[0], sheets:p2.sheets, saved:pack.sheets - p2.sheets };
+    });
+  }
   var sheetArea = 0, glassArea = 0;
   infill.forEach(function(s){ sheetArea += (s.w / 1000) * (s.h / 1000) * s.count; });
   glass.forEach(function(s){ glassArea += (s.w / 1000) * (s.h / 1000) * s.count; });
@@ -2591,7 +2647,7 @@ function cutProject(data){
     totalProfileMm:totalProfileMm, barsNeeded:grandBars, grandBars:grandBars, handleBars:handleBars,
     frameBars:frameBars, frameDepthBars:frameDepthBars, doorBars:doorBars, shelfBars:shelfBars, drawerBars:drawerBars, frameType:ded.frameType,
     usableLeft:usableLeft, totalWaste:totalWaste, savedBars:savedBars, tooLong:tooLong,
-    sheetsNeeded:pack.sheets, sheetUnplaced:pack.unplaced, sheetBoards:pack.boards, storedLeft:store, poolLeft:pool,
+    sheetsNeeded:pack.sheets, sheetUnplaced:pack.unplaced, sheetBoards:pack.boards, backTip:backTip, storedLeft:store, poolLeft:pool,
     sheetAreaM2:sheetArea, glassAreaM2:glassArea, hinges:hinges, handles:handles, handleScrews:handleScrews, runners:runners,
     legs:legs, golaMm:golaMm, baseUnits:baseUnits, shelfSupports:shelfSupports, sinks:sinks, dishRacks:dishRacks, carousels:carousels, baseLinearMeters: baseLinearMm / 1000,
     worktopAreaM2: baseLinearMm / 1000 * 0.6, worktopEdgeM: baseLinearMm / 1000 + 1.2 * wallsWithBase, worktopSeams: worktopSeams,
@@ -2719,7 +2775,9 @@ function exportCutPdf(){
     + "<div class='srow'><span>عدد الألواح</span><b>" + cut.sheetsNeeded + " لوح</b></div>"
     + "<div class='srow'><span>هالك الألواح</span><b>" + n2(wasteArea) + " سم² (" + n2(wastePct) + "٪)</b></div>"
     + (glassCount ? "<div class='srow'><span>ضلف زجاج مستبعدة من الألواح</span><b>" + glassCount + " ضلفة</b></div>" : "")
-    + "</div>";
+    + "</div>"
+    + (cut.backTip ? "<p class='dim small'>💡 اقتراح اختياري: لو صغّرت الضهرية 1 سم في " + cut.backTip.what
+      + " هتحتاج " + cut.backTip.sheets + " لوح بس (توفير " + cut.backTip.saved + " لوح).</p>" : "");
   html += "<table><thead><tr><th>القطعة</th><th>الوحدة</th><th>العرض (سم)</th><th>الطول (سم)</th><th>العدد</th></tr></thead><tbody>";
   html += cut.sheets.map(function(s){
     return "<tr><td>" + esc(s.label) + (s.material === "glass" ? " (زجاج)" : "") + "</td><td>" + esc(sourcesText(s))
@@ -4394,6 +4452,7 @@ function syncDedSetInputs(){
   });
   var ul = $("dedUseLeft"); if (ul) ul.checked = !!ded.useLeftovers;
   var rt = $("dedRotate"); if (rt) rt.checked = !!ded.rotate;
+  var bs = $("dedBackShrink"); if (bs) bs.checked = !!ded.backShrink;
   var ft = $("dedFrameType"); if (ft) ft.value = ded.frameType || "normal";
   var dmnt = $("dedDoorMount"); if (dmnt && document.activeElement !== dmnt) dmnt.value = state.data.doorMount || "";
   var bp = $("dedBarPreset");
@@ -4482,6 +4541,8 @@ function renderCut(){
     html += "</div>";
   });
   html += "<div class='card'><h2>الحشو (ألواح " + ded.sheetW + "×" + ded.sheetH + " سم) — " + cut.sheetsNeeded + " لوح</h2>";
+  if (cut.backTip) html += "<p class='small' style='color:#0b7a55'>💡 اقتراح اختياري: لو صغّرت الضهرية 1 سم في " + cut.backTip.what
+    + " هتحتاج " + cut.backTip.sheets + " لوح بس (توفير " + cut.backTip.saved + " لوح). فعّله من إعدادات التخصيم لو يناسبك.</p>";
   html += "<div class='tblwrap'><table><thead><tr><th>القطعة</th><th>الوحدة</th><th>المقاس (سم)</th><th>العدد</th><th>الخامة</th></tr></thead><tbody>";
   html += cut.sheets.map(function(s2){
     return "<tr><td>" + esc(s2.label) + "</td><td class='small'>" + esc(sourcesText(s2)) + "</td><td class='tabnums'>" + cm(s2.w) + " × " + cm(s2.h) + "</td><td class='tabnums'>" + s2.count + "</td><td>" + (s2.material === "glass" ? "زجاج" : esc(swatch(SHEET_TYPES, s2.material).name)) + "</td></tr>";
@@ -7910,7 +7971,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v62.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v63 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -8442,7 +8503,7 @@ function wire(){
     saveDedSet(); afterChange();
     if (_pf.value !== "custom") setStatus("مقاس القطاع " + _pf.value + "×" + _pf.value + " — الخصم الكلي " + (parseFloat(_pf.value) * 2) + " سم من مقاس الوحدة", "ok");
   });
-  [["dedUseLeft","useLeftovers"],["dedRotate","rotate"]].forEach(function(pair){
+  [["dedUseLeft","useLeftovers"],["dedRotate","rotate"],["dedBackShrink","backShrink"]].forEach(function(pair){
     var el = $(pair[0]); if (!el) return;
     el.addEventListener("change", function(){ state.dedSet[pair[1]] = !!el.checked; saveDedSet(); afterChange(); });
   });
