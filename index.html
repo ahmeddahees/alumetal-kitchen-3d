@@ -134,6 +134,7 @@ input[type="checkbox"]{width:20px;height:20px;min-height:20px;accent-color:var(-
 @media (max-width:700px){
   .float-panel{top:auto;left:10px;right:10px;bottom:10px;width:auto;height:62%}
 }
+.vp-row{position:relative}
 /* v77: on wide screens the settings panel sits BESIDE the 3D box (panel right,
    3D left in RTL) instead of covering it — more room for both */
 @media (min-width:900px){
@@ -660,7 +661,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v77</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v77.1</b></p>
   </footer>
 </main>
 
@@ -8588,7 +8589,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v77 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v77.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
