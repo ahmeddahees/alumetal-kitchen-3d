@@ -2656,15 +2656,15 @@ function cutListCsv(data){
     rows.push(["القطعة", "الوحدة", "الطول (سم)", "العدد", "الإجمالي (سم)"]);
     cut.sectors[k].forEach(function(p){ rows.push([p.label, sourcesText(p), cmNum(p.length), p.count, cmNum(p.length * p.count)]); });
     cut.dist[k].bars.forEach(function(b, bi){
-      rows.push(["عود " + (bi + 1), barItemsText(b.items), "", "باقي " + (Math.round(b.left * 10) / 10) + " سم"]);
+      rows.push(["عود " + (bi + 1), barItemsText(b.items), "", "باقي " + (Math.round(b.left * 100) / 100) + " سم"]);
     });
-    cut.dist[k].tooLong.forEach(function(t){ rows.push(["تحذير: قطعة أطول من العود", t.label, (Math.round(t.len * 10) / 10) + " سم", ""]); });
+    cut.dist[k].tooLong.forEach(function(t){ rows.push(["تحذير: قطعة أطول من العود", t.label, (Math.round(t.len * 100) / 100) + " سم", ""]); });
   });
   rows.push([]);
   rows.push(["الحشو والزجاج — ألواح مطلوبة: " + cut.sheetsNeeded + " (" + ded.sheetW + "×" + ded.sheetH + " سم)"]);
   rows.push(["القطعة", "الوحدة", "العرض (سم)", "الطول (سم)", "العدد", "الخامة"]);
   cut.sheets.forEach(function(s){ rows.push([s.label, sourcesText(s), cmNum(s.w), cmNum(s.h), s.count, s.material === "glass" ? "زجاج" : swatch(SHEET_TYPES, s.material).name]); });
-  cut.sheetUnplaced.forEach(function(t){ rows.push(["تحذير: قطعة أكبر من اللوح", t.label, (Math.round(t.w * 10) / 10) + "×" + (Math.round(t.h * 10) / 10) + " سم", "", ""]); });
+  cut.sheetUnplaced.forEach(function(t){ rows.push(["تحذير: قطعة أكبر من اللوح", t.label, (Math.round(t.w * 100) / 100) + "×" + (Math.round(t.h * 100) / 100) + " سم", "", ""]); });
   rows.push([]);
   rows.push(["التوتال"]);
   rows.push([(cut.frameType === "normal" ? "أعواد الوحدات (العظم)" : "أعواد الوحدات (العظم — مفرد)"), "", "", cut.frameBars]);
@@ -2676,8 +2676,8 @@ function cutListCsv(data){
   rows.push(["أعواد الأدراج", "", "", cut.drawerBars]);
   rows.push(["إجمالي أعواد " + ded.barLen + " سم", "", "", cut.grandBars]);
   rows.push(["إجمالي أعواد " + ded.handleBarLen + " سم (مقابض)", "", "", cut.handleBars]);
-  rows.push(["إجمالي الباقي الصالح (سم)", "", "", Math.round(cut.usableLeft * 10) / 10]);
-  rows.push(["إجمالي هالك القص (سم)", "", "", Math.round(cut.totalWaste * 10) / 10]);
+  rows.push(["إجمالي الباقي الصالح (سم)", "", "", Math.round(cut.usableLeft * 100) / 100]);
+  rows.push(["إجمالي هالك القص (سم)", "", "", Math.round(cut.totalWaste * 100) / 100]);
   if (cut.savedBars > 0) rows.push(["وفّرت من الأعواد (بالبواقي المخزنة)", "", "", cut.savedBars]);
   rows.push([]);
   rows.push(["إكسسوارات"], ["البند", "العدد"]);
@@ -4222,7 +4222,7 @@ function barItemsText(items){
     if (!groups[k]){ groups[k] = { label:it.label, len:it.len, n:0 }; order.push(k); }
     groups[k].n++;
   });
-  return order.map(function(k){ var g = groups[k]; return g.label + " " + (Math.round(g.len * 10) / 10) + (g.n > 1 ? "×" + g.n : ""); }).join(" + ");
+  return order.map(function(k){ var g = groups[k]; return g.label + " " + (Math.round(g.len * 100) / 100) + (g.n > 1 ? "×" + g.n : ""); }).join(" + ");
 }
 function syncDedSetInputs(){
   var ded = dedSet();
@@ -4261,8 +4261,8 @@ function renderCut(){
     ["أعواد الأدراج", String(cut.drawerBars)],
     ["أعواد " + ded.handleBarLen + " سم (مقابض)", String(cut.handleBars)],
     ["إجمالي أعواد " + ded.barLen + " سم", String(cut.grandBars)],
-    ["الباقي الصالح", (Math.round(cut.usableLeft * 10) / 10) + " سم"],
-    ["هالك القص", (Math.round(cut.totalWaste * 10) / 10) + " سم"],
+    ["الباقي الصالح", (Math.round(cut.usableLeft * 100) / 100) + " سم"],
+    ["هالك القص", (Math.round(cut.totalWaste * 100) / 100) + " سم"],
     ["ألواح الحشو المطلوبة", String(cut.sheetsNeeded)],
     ["مساحة الحشو", fmt2(cut.sheetAreaM2) + " م²"],
     ["مساحة الزجاج", fmt2(cut.glassAreaM2) + " م²"],
@@ -4284,7 +4284,7 @@ function renderCut(){
   $("cutEmpty").classList.toggle("hidden", !empty);
   $("cutBody").classList.toggle("hidden", empty);
   var stored = cut.storedLeft;
-  var storedTxt = stored.length ? ("البواقي المخزنة: " + stored.length + " باقي — " + stored.map(function(l){ return Math.round(l * 10) / 10; }).join("، ") + " سم") : "مفيش بواقي مخزنة.";
+  var storedTxt = stored.length ? ("البواقي المخزنة: " + stored.length + " باقي — " + stored.map(function(l){ return Math.round(l * 100) / 100; }).join("، ") + " سم") : "مفيش بواقي مخزنة.";
   if (cut.savedBars > 0) storedTxt += " — وفّرت " + cut.savedBars + " عود بالبواقي المخزنة.";
   var ls = $("leftStatus"); if (ls) ls.textContent = storedTxt;
   if (empty) return;
@@ -4311,12 +4311,12 @@ function renderCut(){
     if (d.bars.length){
       html += "<details open><summary>توزيع الأعواد</summary><ul class='perunit'>";
       html += d.bars.map(function(b, bi){
-        return "<li><b>عود " + (bi + 1) + ":</b> " + esc(barItemsText(b.items)) + " — <span class='tabnums'>باقي " + (Math.round(b.left * 10) / 10) + " سم</span></li>";
+        return "<li><b>عود " + (bi + 1) + ":</b> " + esc(barItemsText(b.items)) + " — <span class='tabnums'>باقي " + (Math.round(b.left * 100) / 100) + " سم</span></li>";
       }).join("");
       html += "</ul></details>";
     }
     if (d.tooLong.length){
-      html += "<p class='small' style='color:#b91c1c'>⚠ قطع أطول من العود (" + barLen + " سم) ولم تُحسب: " + d.tooLong.map(function(t){ return esc(t.label) + " " + (Math.round(t.len * 10) / 10) + " سم"; }).join("، ") + "</p>";
+      html += "<p class='small' style='color:#b91c1c'>⚠ قطع أطول من العود (" + barLen + " سم) ولم تُحسب: " + d.tooLong.map(function(t){ return esc(t.label) + " " + (Math.round(t.len * 100) / 100) + " سم"; }).join("، ") + "</p>";
     }
     html += "</div>";
   });
@@ -4327,7 +4327,7 @@ function renderCut(){
   }).join("");
   html += "</tbody></table></div>";
   if (cut.sheetUnplaced.length){
-    html += "<p class='small' style='color:#b91c1c'>⚠ قطع أكبر من اللوح ولم تُحسب: " + cut.sheetUnplaced.map(function(t){ return esc(t.label) + " " + (Math.round(t.w * 10) / 10) + "×" + (Math.round(t.h * 10) / 10) + " سم"; }).join("، ") + "</p>";
+    html += "<p class='small' style='color:#b91c1c'>⚠ قطع أكبر من اللوح ولم تُحسب: " + cut.sheetUnplaced.map(function(t){ return esc(t.label) + " " + (Math.round(t.w * 100) / 100) + "×" + (Math.round(t.h * 100) / 100) + " سم"; }).join("، ") + "</p>";
   }
   html += "</div>";
   var _li2 = legInfo(cut, state.prices, data.legStyle);
@@ -7749,7 +7749,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v61.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v61.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -8293,7 +8293,7 @@ function wire(){
     ["frame","doors","shelves","drawers","handles"].forEach(function(k){
       cut.dist[k].bars.forEach(function(b){
         if (b.left + 1e-9 >= dedSet().minLeftover){
-          var v = Math.round(b.left * 10) / 10;
+          var v = Math.round(b.left * 100) / 100;
           var exists = left.some(function(x){ return Math.abs(x - v) < 0.01; });
           if (!exists){ left.push(v); added++; }
         }
