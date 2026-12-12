@@ -2072,6 +2072,10 @@ function doorMountSizes(u, data, segLens, H, conn2, rows, isGola, legacyLens){
   });
   return out;
 }
+function unitDrawerFronts(u){ // drawer unit whose "doors" are drawer fronts: cut + handle, but NO hinges
+  var t = unitType(u.type);
+  return u.drawers > 0 && u.doors > 0 && t.doors === 0 && t.drawers > 0;
+}
 function drawerSizeOf(u, di, autoW, autoD){ // v60.9: manual per-drawer size overrides auto in cutting
   var m = Array.isArray(u.drawerSizes) ? u.drawerSizes[di] : null;
   return { w: (m && m.w > 0) ? m.w : autoW, d: (m && m.d > 0) ? m.d : autoD };
@@ -2296,11 +2300,13 @@ function cutUnitPolygon(u, data, ded, poly){
   }
   var twoPull = W > 900 && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather");
   var drawerHandles = u.drawers * (twoPull ? 2 : 1);
-  var handleCount = isGola ? 0 : doorCount * rows + drawerHandles;
+  var fronts = unitDrawerFronts(u);
+  var handleCount = isGola ? 0 : doorCount * rows + (fronts ? 0 : drawerHandles);
   var handleScrews = isGola ? 0 : handleCount * (hStyle === "knob" ? 1 : 2);
-  if (!isGola && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather")){
-    doorEdges.forEach(function(e, di){ addCut(handles, "مقبض — ضلفة", doorSizeOf(u, di, mountSizes[di].w, mountSizes[di].h).w, rows); });
-    if (u.drawers > 0) addCut(handles, "مقبض — درج", W, drawerHandles);
+  if (!isGola && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather" || hStyle === "full")){
+    var hDed = hStyle === "full" ? 4 : 0; // built-in handle: door width - 4mm, one per door
+    doorEdges.forEach(function(e, di){ addCut(handles, "مقبض — ضلفة", doorSizeOf(u, di, mountSizes[di].w, mountSizes[di].h).w - hDed, rows); });
+    if (u.drawers > 0 && !fronts) addCut(handles, "مقبض — درج", W - hDed, drawerHandles);
   }
   // infill: top/bottom cut to the polygon shape (packed by bounding box);
   // one closing panel per non-door edge
@@ -2325,7 +2331,7 @@ function cutUnitPolygon(u, data, ded, poly){
   return { unit:u, profiles:profiles, sheets:sheets,
     sectors:{ frame:frame, frameDepth:frameDepth, doors:doors, shelves:shelves, drawers:drawers, handles:handles },
     infill:infill, glass:glass,
-    hinges: doorCount * rows * 2, handles: handleCount, handleScrews: handleScrews,
+    hinges: fronts ? 0 : doorCount * rows * 2, handles: handleCount, handleScrews: handleScrews,
     runners:u.drawers, legs: kind === "base" ? 4 : 0, golaMm: isGola ? W : 0, shelfSupports: unitCarousel(u) ? 0 : u.shelves * 4, carousels: unitCarousel(u) ? 1 : 0,
     hasSink:unitSink(u), hasStove:unitStove(u), dishRack: unitDishRack(u) ? 1 : 0 };
 }
@@ -2368,7 +2374,8 @@ function cutUnit(u, data, ded){
   var doorH = (rows === 2 ? H / 2 : H) - (isGola ? 31.75 : 0);
   var twoPull = W > 900 && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather");
   var drawerHandles = u.drawers * (twoPull ? 2 : 1);
-  var handleCount = isGola ? 0 : doorCount * rows + drawerHandles;
+  var fronts = unitDrawerFronts(u);
+  var handleCount = isGola ? 0 : doorCount * rows + (fronts ? 0 : drawerHandles);
   var handleScrews = isGola ? 0 : handleCount * (hStyle === "knob" ? 1 : 2);
   if (doorCount > 0){
     if (u.corner2d && doorCount === 2){
@@ -2410,13 +2417,14 @@ function cutUnit(u, data, ded){
     addCut(drawers, "عمق — درج", drs.d, 2);
   }
   // handles on the 300 cm bar (bar-style pulls only; knob/cup/push are counted as pieces)
-  if (!isGola && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather")){
+  if (!isGola && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather" || hStyle === "full")){
+    var hDed = hStyle === "full" ? 4 : 0; // built-in handle: door width - 4mm, one per door
     var msH = (u.corner2d && doorCount === 2)
       ? doorMountSizes(u, data, [Math.max(50, W - armW(u)), Math.max(50, armD(u))], H, conn2, rows, isGola)
       : doorMountSizes(u, data, Array.apply(null, {length: doorCount}).map(function(){ return (W - getFixed(u).w) / doorCount; }), H, conn2, rows, isGola,
           Array.apply(null, {length: doorCount}).map(function(){ return doorW; }));
-    for (var hi = 0; hi < doorCount; hi++) addCut(handles, "مقبض — ضلفة", doorSizeOf(u, hi, msH[hi].w, msH[hi].h).w, rows);
-    if (u.drawers > 0) addCut(handles, "مقبض — درج", W, drawerHandles);
+    for (var hi = 0; hi < doorCount; hi++) addCut(handles, "مقبض — ضلفة", doorSizeOf(u, hi, msH[hi].w, msH[hi].h).w - hDed, rows);
+    if (u.drawers > 0 && !fronts) addCut(handles, "مقبض — درج", W - hDed, drawerHandles);
   }
   // infill (الحشو): cladding/fiber sheets, PDF formulas
   addSheet(infill, "سطح/أرضية — حشو", W - conn2 - gap, D - conn2 - gap, 2, sheet);
@@ -2435,7 +2443,7 @@ function cutUnit(u, data, ded){
   return { unit:u, profiles:profiles, sheets:sheets,
     sectors:{ frame:frame, frameDepth:frameDepth, doors:doors, shelves:shelves, drawers:drawers, handles:handles },
     infill:infill, glass:glass,
-    hinges: doorCount * rows * 2, handles: handleCount, handleScrews: handleScrews,
+    hinges: fronts ? 0 : doorCount * rows * 2, handles: handleCount, handleScrews: handleScrews,
     runners:u.drawers, legs: kind === "base" ? 4 : 0, golaMm: isGola ? W : 0, shelfSupports: unitCarousel(u) ? 0 : u.shelves * 4, carousels: unitCarousel(u) ? 1 : 0,
     hasSink:unitSink(u), hasStove:unitStove(u), dishRack: unitDishRack(u) ? 1 : 0 };
 }
@@ -7749,7 +7757,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v61.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v61.3 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
