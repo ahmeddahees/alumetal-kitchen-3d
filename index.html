@@ -645,7 +645,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v71.2</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v71.3</b></p>
   </footer>
 </main>
 
@@ -2039,8 +2039,11 @@ function doorSizeOf(u, di, autoW, autoH){ // v60.8: manual per-door size (hinge 
   return { w: (m && m.w > 0) ? m.w : autoW, h: (m && m.h > 0) ? m.h : autoH };
 }
 function dividerAfterOf(u, doorCount){ // v61: divider positions (after door index); default symmetric, Ahmed adjusts
-  if (Array.isArray(u.dividerAfter))
-    return u.dividerAfter.filter(function(i){ return i >= 0 && i < doorCount - 1; }).sort(function(a,b){ return a-b; });
+  if (Array.isArray(u.dividerAfter)){
+    var arr = u.dividerAfter.filter(function(i){ return i >= 0 && i < doorCount - 1; }).sort(function(a,b){ return a-b; });
+    if (u.dividers == null || arr.length === Math.min(u.dividers, Math.max(0, doorCount - 1))) return arr;
+    // stale positions from before a divider-count change: fall through to default
+  }
   var nDiv = Math.min(unitDividers(u), Math.max(0, doorCount - 1));
   if (nDiv <= 0 || doorCount <= 1) return [];
   var groups = nDiv + 1, base = Math.floor(doorCount / groups), extra = doorCount - base * groups;
@@ -8399,7 +8402,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v71.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v71.3 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
