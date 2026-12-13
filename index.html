@@ -3128,6 +3128,7 @@ function exportCutPdf(){
     + ".board{position:relative;width:100%;border:2px solid #9db3a8;border-radius:6px;background:#fbfaf6;overflow:hidden}"
     + ".piece{position:absolute;border:1px solid #8fa89a;display:flex;align-items:center;justify-content:center;overflow:hidden}"
     + ".piece span{font-size:10px;color:#33513f;direction:ltr;white-space:nowrap}"
+    + "*{-webkit-print-color-adjust:exact;print-color-adjust:exact}"
     + "@media print{body{background:#fff;padding:0}.card{border-color:#ddd}.board-wrap{break-inside:avoid;page-break-inside:avoid}.legend{break-after:avoid}tr{break-inside:avoid}thead{display:table-header-group}.chead{break-after:avoid}}"
     + "@page{size:A4;margin:12mm}";
   var doc = "<!DOCTYPE html><html lang='ar' dir='rtl'><head><meta charset='utf-8'><title>نتايج التقطيع — "
@@ -8683,7 +8684,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v86 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v86.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
