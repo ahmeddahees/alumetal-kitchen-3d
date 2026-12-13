@@ -2342,13 +2342,13 @@ function cutUnitPolygon(u, data, ded, poly){
       // v58.1 (Ahmed): notch-face pieces are cut at the FULL edge length, no
       // connector deduction — the 45 degree chamfer is done on site
       // («شطف على الواقع»), respecting the chamfer direction at the L corner.
-      var _flen = poly.cornerL ? e.len + conn2 / 2 : e.len; // v67.3 (Ahmed): L corner frame faces +2.5 like the shelf
-      if (isConv || isDiv) addCut(frameDepth, "عمق خلع — عظم (شطف على الواقع)" + (isConv ? " (متقارب)" : " (متباعد)"), _flen, 2);
-      else addCut(frame, "عمق خلع — عظم (شطف على الواقع)", _flen, 2);
+      var _flen = poly.cornerL ? e.len + conn2 / 2 : e.len - conn2 / 2; // v67.3 L faces +2.5; v84 (Ahmed): notch faces = notch - profile size (9-2.5=6.5)
+      if (isConv || isDiv) addCut(frameDepth, "عمق خلع — عظم" + (poly.cornerL ? " (شطف على الواقع)" : "") + (isConv ? " (متقارب)" : " (متباعد)"), _flen, 2);
+      else addCut(frame, "عمق خلع — عظم" + (poly.cornerL ? " (شطف على الواقع)" : ""), _flen, 2);
     } else if (e.horiz && !e.notchFace){
       addCut(frame, "عرض — عظم" + singleSuffix, e.len - conn2, 2);
     } else if (e.horiz){
-      addCut(frame, "عرض خلع — عظم (شطف على الواقع)" + singleSuffix, poly.cornerL ? e.len + conn2 / 2 : e.len, 2);
+      addCut(frame, "عرض خلع — عظم" + (poly.cornerL ? " (شطف على الواقع)" : "") + singleSuffix, poly.cornerL ? e.len + conn2 / 2 : e.len - conn2 / 2, 2);
     } else {
       addCut(frame, "ضلع مائل — عظم (شطف 45°)" + singleSuffix, e.len - conn2, 2);
     }
@@ -8628,7 +8628,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v83 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v84 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
