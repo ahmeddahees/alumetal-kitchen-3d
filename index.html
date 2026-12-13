@@ -5607,9 +5607,22 @@ function renderPlan(){
         cornerArm = cornerArm || { aWm: 0, aDm: 0 };
       }
       }
+      // v86.2 (Ahmed): opening + door sizes on the unit sheet for the craftsman
+      var _openLine = "";
+      if ((u.doors || 0) > 0 && !u.cornerL && !u.corner2d){
+        var _bays = shelfBaysOf(u);
+        var _ded2 = state.dedSet || {};
+        var _conn22 = ((_ded2.connector || 2.5) + (_ded2.extraConnector || 0)) * 20;
+        var _segs = Array.apply(null, {length: u.doors}).map(function(){ return (u.width - getFixed(u).w) / u.doors; });
+        var _ms = doorMountSizes(u, data, _segs, u.height, _conn22, 1, (data.handleStyle || "bar") === "gola",
+          _segs.map(function(v){ return v; }));
+        var _fmt = function(v){ return Math.round(v / 10 * 100) / 100; };
+        _openLine = '<p>الفتحات صافي: ' + _bays.map(function(b){ return _fmt(b.width); }).join(' + ') +
+          ' سم — الضلف: ' + _ms.map(function(m, di){ return _fmt(doorSizeOf(u, di, m.w, m.h).w); }).join(' / ') + ' سم</p>';
+      }
       out += '<div class="unit-card' + (cornerArm ? ' unit-card-wide' : '') + '"><h4>' + esc(unitLabel(u)) + ' — ' + esc(wallName(u.wall)) + '</h4>' +
         '<p>على بُعد ' + (u.offset / 10) + ' سم من بداية الحيطة</p>' + s +
-        '<p><b>العرض ' + (u.width / 10) + ' × الارتفاع ' + (u.height / 10) + ' × العمق ' + (u.depth / 10) + ' سم' + (cornerArm && cornerArm.aWm ? ' — الذراع ' + (cornerArm.aWm / 10) + ' × ' + (cornerArm.aDm / 10) + ' سم' : '') + '</b></p></div>';
+        '<p><b>العرض ' + (u.width / 10) + ' × الارتفاع ' + (u.height / 10) + ' × العمق ' + (u.depth / 10) + ' سم' + (cornerArm && cornerArm.aWm ? ' — الذراع ' + (cornerArm.aWm / 10) + ' × ' + (cornerArm.aDm / 10) + ' سم' : '') + '</b></p>' + _openLine + '</div>';
     });
     out += '</div>';
     return out;
@@ -8684,7 +8697,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v86.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v86.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
