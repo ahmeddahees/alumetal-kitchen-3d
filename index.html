@@ -2083,8 +2083,10 @@ function doorMountSizes(u, data, segLens, H, conn2, rows, isGola, legacyLens){
   var groups = [], cur = [0];
   for (var i = 1; i < n; i++){ if (after.indexOf(i - 1) >= 0){ groups.push(cur); cur = []; } cur.push(i); }
   if (n) groups.push(cur);
+  var _gross = segLens.reduce(function(s, v){ return s + v; }, 0);
+  var _netScale = _gross > 0 ? Math.max(0, _gross - conn2 - Math.max(0, groups.length - 1) * (conn2 / 2)) / _gross : 1; // v86 (Ahmed): opening net of frame both sides + divider thickness
   groups.forEach(function(gr){
-    var opening = gr.reduce(function(s, i){ return s + segLens[i]; }, 0);
+    var opening = gr.reduce(function(s, i){ return s + segLens[i]; }, 0) * _netScale;
     gr.forEach(function(i){
       var type = (Array.isArray(u.doorTypes) && u.doorTypes[i]) || data.doorMount || (typeof state !== "undefined" && state.dedSet && state.dedSet.doorMountDefault) || null; // v67.4: remembered choice applies to new projects too
       if (!type){ out[i] = { w: legacyLens ? legacyLens[i] : segLens[i], h: legacyH }; return; }
@@ -2094,16 +2096,25 @@ function doorMountSizes(u, data, segLens, H, conn2, rows, isGola, legacyLens){
   });
   return out;
 }
+function netBays(bays, dividers){ // v86 (Ahmed): bay width net of frame + divider thickness (100 - 5 - 2.5 = 92.5 / 3 = 30.83)
+  var ded = (typeof state !== "undefined" && state.dedSet) || {};
+  var thick = ((ded.connector || 2.5) + (ded.extraConnector || 0)) * 10;
+  var gross = bays.reduce(function(s, b){ return s + b.width; }, 0);
+  if (gross <= 0) return bays;
+  var scale = Math.max(0, gross - thick * 2 - dividers * thick) / gross;
+  bays.forEach(function(b){ b.width = b.width * scale; });
+  return bays;
+}
 function shelfBaysOf(u){ // v66: openings between dividers, viewer-left first (mm)
   if (Array.isArray(u.dividerPos) && u.dividerPos.length && u.dividerPos.length === unitDividers(u)){
     var pos = u.dividerPos.slice().sort(function(a,b){ return a-b; });
     var bays2 = [], prev = 0;
     pos.forEach(function(p){ bays2.push({ x0: prev, width: p - prev }); prev = p; });
     bays2.push({ x0: prev, width: u.width - prev });
-    return bays2;
+    return netBays(bays2, pos.length);
   }
   var doors = u.doors || 0;
-  if (!doors) return [{ x0:0, width:u.width }];
+  if (!doors) return netBays([{ x0:0, width:u.width }], 0);
   var seg = (u.width - getFixed(u).w) / doors;
   var after = dividerAfterOf(u, doors);
   var bays = [], start = 0;
@@ -2113,7 +2124,7 @@ function shelfBaysOf(u){ // v66: openings between dividers, viewer-left first (m
       start = i + 1;
     }
   }
-  return bays;
+  return netBays(bays, Math.max(0, bays.length - 1));
 }
 function shelfMatOf(u, idx){ // v71 (Ahmed): shelf material per shelf
   return (Array.isArray(u.shelfMats) && u.shelfMats[idx]) || "cladding";
@@ -8672,7 +8683,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v85.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v86 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
