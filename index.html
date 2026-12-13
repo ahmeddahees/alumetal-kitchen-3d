@@ -2223,7 +2223,7 @@ function addSheet(list, label, w, h, count, material, srcName){
 // 45 degrees; a door is cut exactly at its edge length; frame = one horizontal
 // piece on every polygon edge (top and bottom) plus a vertical post at every
 // vertex; top/bottom infill is cut to the polygon shape.
-function unitPolygon(u){
+function unitPolygon(u, data){
   if (u.cornerL || u.corner2d){
     // v67: L corner cut to its real shape — main box W x D plus arm
     // armW x armD protruding at the front; door edges are the front
@@ -2247,6 +2247,27 @@ function unitPolygon(u){
       } else if (_n.side !== "right" && _n.d < u.depth + ad){
         pts = [[_n.w,0],[u.width,0],[u.width,u.depth],[aw,u.depth],[aw,u.depth+ad],[0,u.depth+ad],[0,_n.d],[_n.w,_n.d]];
         _ne = [6, 7]; _cf = [2, 3];
+      }
+    }
+    // v85.1 (Ahmed): on the right half of the wall the 3D/sketch flip the
+    // arm to the right, but the notch stays on its viewer side — rebuild
+    // the polygon with arm right and the notch on its own side.
+    if (data && u.offset >= wallLength(data, u.wall) / 2){
+      var W2 = u.width, D2 = u.depth;
+      pts = [[0,0],[W2,0],[W2,D2+ad],[W2-aw,D2+ad],[W2-aw,D2],[0,D2]];
+      de = []; if ((u.doors || 0) >= 1) de.push(4);
+      if (u.corner2d && (u.doors || 0) >= 2) de.push(3);
+      _ne = []; _cf = [3, 4];
+      if (_n.w > 0 && _n.d > 0 && _n.w < W2){
+        if (_n.side === "right" && _n.d < D2 + ad){
+          pts = [[0,0],[W2-_n.w,0],[W2-_n.w,_n.d],[W2,_n.d],[W2,D2+ad],[W2-aw,D2+ad],[W2-aw,D2],[0,D2]];
+          de = []; if ((u.doors || 0) >= 1) de.push(6);
+          if (u.corner2d && (u.doors || 0) >= 2) de.push(5);
+          _ne = [1, 2]; _cf = [5, 6];
+        } else if (_n.side !== "right" && _n.d < D2){
+          pts = [[_n.w,0],[W2,0],[W2,D2+ad],[W2-aw,D2+ad],[W2-aw,D2],[0,D2],[0,_n.d],[_n.w,_n.d]];
+          _ne = [6, 7]; _cf = [3, 4];
+        }
       }
     }
     return { pts: pts, doorEdges: de, drawn: false, cornerL: true, notchEdges: _ne, cornerFaceEdges: _cf };
@@ -2493,7 +2514,7 @@ function cutUnitPolygon(u, data, ded, poly){
     hasSink:unitSink(u), hasStove:unitStove(u), dishRack: unitDishRack(u) ? 1 : 0 };
 }
 function cutUnit(u, data, ded){
-  var poly = unitPolygon(u);
+  var poly = unitPolygon(u, data);
   if (poly) return cutUnitPolygon(u, data, ded, poly);
   // v48.2.1: deduction engine from the workshop program (PDF "تخصيمات المطابخ").
   // All internal lengths are mm; ded values are cm. Frame pieces are cut 5 cm shorter
@@ -8651,7 +8672,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v85 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v85.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
