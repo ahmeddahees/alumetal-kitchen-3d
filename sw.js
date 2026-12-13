@@ -1,6 +1,6 @@
-// Service worker v82 - auto-update: network-first for the page so a new GitHub Pages deploy shows up as soon as the phone is online.
+// Service worker v83 - auto-update: network-first for the page so a new GitHub Pages deploy shows up as soon as the phone is online.
 // Cache Storage is cleared on update; localStorage (projects, draft, price list) is NOT touched by this worker, so entered data is preserved.
-const CACHE='alumetal-kitchen-v82';
+const CACHE='alumetal-kitchen-v83';
 const CORE=['./','./index.html','./manifest.webmanifest','./icon.svg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
