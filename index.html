@@ -654,7 +654,7 @@ main{padding-bottom:40px}
     <div class="card" style="margin-top:12px">
       <h2>مخطط 2D وواجهات بالأبعاد</h2>
       <p class="small dim" style="margin-top:2px">المخطط والواجهات بيتولدوا تلقائيًا من تصميمك الـ 3D — أي تعديل في الوحدات أو الأجهزة أو الغرفة بيتعكس هنا فورًا. كل المقاسات بالسنتيمتر.</p>
-      <div class="btnrow" style="margin-top:10px"><button type="button" class="btn blue" id="btnPlanPdf">تصدير المخطط PDF للصنايعي</button><button type="button" class="btn" id="btnPlan2d">✏️ تصميم 2D — ضيف وحرّك من المخطط</button></div>
+      <div class="btnrow" style="margin-top:10px"><button type="button" class="btn blue" id="btnPlanPdf">تصدير المخطط PDF للصنايعي</button><button type="button" class="btn dark" id="btnCraftsman">تصدير رسم الوحدات 3D للصنايعي</button><button type="button" class="btn" id="btnPlan2d">✏️ تصميم 2D — ضيف وحرّك من المخطط</button></div>
       <div id="planBody" style="margin-top:12px"></div>
       <div id="plan2d" class="hidden" style="margin-top:12px"></div>
     </div>
@@ -6846,6 +6846,20 @@ function exportPlanPdf(){
   w.document.close();
   w.focus(); w.print();
 }
+function exportCraftsman(){
+  // v86.3 (Ahmed): craftsman PDF = wall front elevations with dimensions +
+  // outline 3D unit sheet only (mockup style), no top plan
+  renderPlan();
+  var el = $("planBody"); if (!el || !el.innerHTML){ setStatus("المخطط لسه فاضي", "err"); return; }
+  var clone = el.cloneNode(true);
+  var firstH = clone.querySelector("h3");
+  if (firstH){ var firstSvg = firstH.nextElementSibling; firstH.remove(); if (firstSvg && firstSvg.tagName === "svg") firstSvg.remove(); }
+  var w = window.open("", "_blank");
+  if (!w){ setStatus("المتصفح منع فتح نافذة الطباعة — فعّل النوافذ المنبثقة", "err"); return; }
+  w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>رسم المطبخ للصنايعي — ' + esc(state.data.name || "مطبخ") + '</title><style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:sans-serif;padding:16px;color:#111}h1{font-size:20px;text-align:center}h3{font-size:15px;break-after:avoid}svg{max-width:100%;height:auto}.unit-card{break-inside:avoid;page-break-inside:avoid}@media print{body{padding:0}.unit-card{break-inside:avoid;page-break-inside:avoid}h3{break-after:avoid}}</style></head><body><h1>رسم المطبخ للصنايعي — واجهات بالأبعاد ووحدات 3D</h1><p style="text-align:center">كل المقاسات بالسنتيمتر</p>' + clone.innerHTML + '</body></html>');
+  w.document.close();
+  w.focus(); w.print();
+}
 function exportSketch(){
   var data = state.data, RW = data.room.width, RD = data.room.depth;
   function wallAr(w){ return w === "back" ? "الظهر" : w === "left" ? "الشمال" : w === "front" ? "الأمامية" : "اليمين"; }
@@ -8697,7 +8711,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v86.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v86.3 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -9302,6 +9316,7 @@ function wire(){
   });
   var _lc = $("btnLeftClear"); if (_lc) _lc.addEventListener("click", function(){ saveLeftovers([]); setStatus("اتمسح مخزن البواقي", "ok"); afterChange(); });
   $("btnPlanPdf").addEventListener("click", function(){ exportPlanPdf(); });
+  $("btnCraftsman").addEventListener("click", function(){ exportCraftsman(); });
   $("btnPlan2d").addEventListener("click", d2dToggle);
   $("btnCutCsv").addEventListener("click", function(){ exportCutPdf(); });
   var _bq = $("btnQuoteCsv"); if (_bq) _bq.addEventListener("click", function(){
