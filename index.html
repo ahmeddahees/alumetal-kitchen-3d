@@ -661,7 +661,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v86.3</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v86.4</b></p>
   </footer>
 </main>
 
@@ -5550,20 +5550,34 @@ function renderPlan(){
       var wPx = u.width * sc2, hPx = u.height * sc2, dOff = u.depth * sc2 * 0.8;
       var px = mL + (aw - (wPx + dOff)) / 2, py = mT + dOff + (ah - (hPx + dOff)) / 2;
       s = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" style="background:#fff">';
+      var _nt = getNotch(u);
+      var _hasNt = _nt.w > 0 && _nt.d > 0 && dOff >= 3;
+      var _nz = _hasNt ? _nt.d * sc2 * 0.8 : 0;
+      var _nwPx = _hasNt ? _nt.w * sc2 : 0;
       if (dOff >= 3){
-        // top face (parallelogram above the front face)
-        s += '<polygon points="' + f1(px) + ',' + f1(py) + ' ' + f1(px + wPx) + ',' + f1(py) + ' ' + f1(px + wPx + dOff) + ',' + f1(py - dOff) + ' ' + f1(px + dOff) + ',' + f1(py - dOff) + '" fill="#dedede" stroke="#333" stroke-width="1.2"/>';
-        // right side face (parallelogram to the right of the front face)
-        s += '<polygon points="' + f1(px + wPx) + ',' + f1(py) + ' ' + f1(px + wPx + dOff) + ',' + f1(py - dOff) + ' ' + f1(px + wPx + dOff) + ',' + f1(py + hPx - dOff) + ' ' + f1(px + wPx) + ',' + f1(py + hPx) + '" fill="#c8c8c8" stroke="#333" stroke-width="1.2"/>';
+        // v86.4 (Ahmed): the notch is at the BACK of the unit, not the front —
+        // top face is the notched polygon (back edge py-dOff), side face stops
+        // at the notch depth when the notch is on the right
+        var _topPts;
+        if (_hasNt && _nt.side === "right")
+          _topPts = [[px,py],[px+wPx,py],[px+wPx+(dOff-_nz),py-(dOff-_nz)],[px+wPx-_nwPx+(dOff-_nz),py-(dOff-_nz)],[px+wPx-_nwPx+dOff,py-dOff],[px+dOff,py-dOff]];
+        else if (_hasNt)
+          _topPts = [[px,py],[px+wPx,py],[px+wPx+dOff,py-dOff],[px+_nwPx+dOff,py-dOff],[px+_nwPx+(dOff-_nz),py-(dOff-_nz)],[px+(dOff-_nz),py-(dOff-_nz)]];
+        else
+          _topPts = [[px,py],[px+wPx,py],[px+wPx+dOff,py-dOff],[px+dOff,py-dOff]];
+        s += '<polygon points="' + _topPts.map(function(q){ return f1(q[0]) + ',' + f1(q[1]); }).join(' ') + '" fill="#dedede" stroke="#333" stroke-width="1.2"/>';
+        var _sideD = (_hasNt && _nt.side === "right") ? dOff - _nz : dOff;
+        s += '<polygon points="' + f1(px + wPx) + ',' + f1(py) + ' ' + f1(px + wPx + _sideD) + ',' + f1(py - _sideD) + ' ' + f1(px + wPx + _sideD) + ',' + f1(py + hPx - _sideD) + ' ' + f1(px + wPx) + ',' + f1(py + hPx) + '" fill="#c8c8c8" stroke="#333" stroke-width="1.2"/>';
+        if (_hasNt){
+          var _ix = _nt.side === "right" ? px + wPx - _nwPx + (dOff - _nz) : px + _nwPx + (dOff - _nz);
+          var _iy = py - (dOff - _nz);
+          var _bx = _nt.side === "right" ? px + wPx - _nwPx + dOff : px + _nwPx + dOff;
+          var _sx = _nt.side === "right" ? px + wPx + (dOff - _nz) : px + (dOff - _nz);
+          s += '<path d="M ' + f1(_sx) + ' ' + f1(_iy) + ' L ' + f1(_ix) + ' ' + f1(_iy) + ' L ' + f1(_bx) + ' ' + f1(py - dOff) + '" stroke="#c0392b" stroke-width="1.6" fill="none"/>';
+          s += '<text x="' + f1((_ix + _bx) / 2) + '" y="' + f1(py - dOff - 4) + '" text-anchor="middle" font-size="10" fill="#c0392b" font-weight="bold">خلع ' + (_nt.w / 10) + '×' + (_nt.d / 10) + '</text>';
+        }
       }
       s += '<rect x="' + px.toFixed(1) + '" y="' + py.toFixed(1) + '" width="' + wPx.toFixed(1) + '" height="' + hPx.toFixed(1) + '" fill="#fff" stroke="#333" stroke-width="1.5"/>';
-      var _nt = getNotch(u);
-      if (_nt.w > 0 && _nt.d > 0 && dOff >= 3){
-        var _nx = _nt.side === "right" ? px + wPx - _nt.w * sc2 : px + _nt.w * sc2;
-        var _nz = _nt.d * sc2 * 0.8;
-        s += '<path d="M ' + f1(_nx) + ' ' + f1(py) + ' L ' + f1(_nx + _nz) + ' ' + f1(py - _nz) + ' L ' + f1(_nt.side === "right" ? px + wPx + _nz : px + _nz) + ' ' + f1(py - _nz) + '" stroke="#c0392b" stroke-width="1.6" fill="none"/>';
-        s += '<text x="' + f1(_nx) + '" y="' + f1(py - _nz - 4) + '" text-anchor="middle" font-size="10" fill="#c0392b" font-weight="bold">خلع ' + (_nt.w / 10) + '×' + (_nt.d / 10) + '</text>';
-      }
       s += unitFrontParts(px, py, wPx, hPx, u);
       if (unitSink(u)){
         var fx = px + wPx / 2;
@@ -8711,7 +8725,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v86.3 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v86.4 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
