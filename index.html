@@ -2233,7 +2233,23 @@ function unitPolygon(u){
     var de = [];
     if ((u.doors || 0) >= 1) de.push(2);
     if (u.corner2d && (u.doors || 0) >= 2) de.push(3);
-    return { pts: pts, doorEdges: de, drawn: false, cornerL: true };
+    // v85 (Ahmed): a notch on a corner unit enters the cutting polygon.
+    // Right notch cuts the body side (depth D); left notch cuts the arm
+    // side (total depth D+ad). Notch faces follow the notch rule
+    // (frame = notch - profile), corner faces keep +profile.
+    var _n = getNotch(u), _ne = [], _cf = [2, 3];
+    if (_n.w > 0 && _n.d > 0 && _n.w < u.width){
+      if (_n.side === "right" && _n.d < u.depth){
+        pts = [[0,0],[u.width-_n.w,0],[u.width-_n.w,_n.d],[u.width,_n.d],[u.width,u.depth],[aw,u.depth],[aw,u.depth+ad],[0,u.depth+ad]];
+        de = []; if ((u.doors || 0) >= 1) de.push(4);
+        if (u.corner2d && (u.doors || 0) >= 2) de.push(5);
+        _ne = [1, 2]; _cf = [4, 5];
+      } else if (_n.side !== "right" && _n.d < u.depth + ad){
+        pts = [[_n.w,0],[u.width,0],[u.width,u.depth],[aw,u.depth],[aw,u.depth+ad],[0,u.depth+ad],[0,_n.d],[_n.w,_n.d]];
+        _ne = [6, 7]; _cf = [2, 3];
+      }
+    }
+    return { pts: pts, doorEdges: de, drawn: false, cornerL: true, notchEdges: _ne, cornerFaceEdges: _cf };
   }
   if (u.footprint && u.footprint.length >= 3)
     return { pts: u.footprint, doorEdges: (u.doorEdges || []).slice(), drawn: true };
@@ -2296,6 +2312,9 @@ function cutUnitPolygon(u, data, ded, poly){
   }
   var doorSet = {};
   poly.doorEdges.forEach(function(ei){ doorSet[ei] = true; });
+  var notchSet = {}, cornerFaceSet = {};
+  (poly.notchEdges || []).forEach(function(ei){ notchSet[ei] = true; });
+  (poly.cornerFaceEdges || []).forEach(function(ei){ cornerFaceSet[ei] = true; });
   var edges = [];
   for (var ei2 = 0; ei2 < n; ei2++){
     var q1 = pts[ei2], q2 = pts[(ei2 + 1) % n];
@@ -2303,7 +2322,7 @@ function cutUnitPolygon(u, data, ded, poly){
     edges.push({
       idx: ei2, len: Math.sqrt(dx * dx + dz * dz),
       horiz: Math.abs(dz) < 1, vert: Math.abs(dx) < 1,
-      door: !!doorSet[ei2],
+      door: !!doorSet[ei2], notchEdge: !!notchSet[ei2], cornerFace: !!cornerFaceSet[ei2],
       notchFace: !!(reflex[ei2] || reflex[(ei2 + 1) % n]),
       startReflex: !!reflex[ei2], endReflex: !!reflex[(ei2 + 1) % n],
       back: Math.abs(q1[1]) < 1 && Math.abs(q2[1]) < 1,
@@ -2321,7 +2340,7 @@ function cutUnitPolygon(u, data, ded, poly){
         !last.notchFace && !e.notchFace && last.back === e.back){
       last.len += e.len; last.door = last.door || e.door; last.endReflex = e.endReflex; last.z2 = e.z2; last.v2 = e.v2;
     } else {
-      merged.push({ len:e.len, horiz:e.horiz, vert:e.vert, door:e.door, notchFace:e.notchFace, back:e.back, startReflex:e.startReflex, endReflex:e.endReflex, z1:e.z1, z2:e.z2, v1:e.v1, v2:e.v2 });
+      merged.push({ len:e.len, horiz:e.horiz, vert:e.vert, door:e.door, notchFace:e.notchFace, notchEdge:e.notchEdge, cornerFace:e.cornerFace, back:e.back, startReflex:e.startReflex, endReflex:e.endReflex, z1:e.z1, z2:e.z2, v1:e.v1, v2:e.v2 });
     }
   });
   if (merged.length > 1){
@@ -2335,20 +2354,22 @@ function cutUnitPolygon(u, data, ded, poly){
   // Width-like edges are مفرد, depth-like edges follow the متقارب/متباعد choice,
   // notch faces and diagonal edges are chamfered 45 degrees (Ahmed's rule).
   merged.forEach(function(e){
-    if (e.vert && !e.notchFace){
+    if (e.vert && (!e.notchFace || (poly.notchEdges && poly.notchEdges.length && !e.notchEdge && !e.cornerFace))){
       if (isConv || isDiv) addCut(frameDepth, "عمق — عظم" + (isConv ? " (متقارب)" : " (متباعد)"), e.len - conn2, 2);
       else addCut(frame, "عمق — عظم", e.len - conn2, 2);
     } else if (e.vert){
       // v58.1 (Ahmed): notch-face pieces are cut at the FULL edge length, no
       // connector deduction — the 45 degree chamfer is done on site
       // («شطف على الواقع»), respecting the chamfer direction at the L corner.
-      var _flen = poly.cornerL ? e.len + conn2 / 2 : e.len - conn2 / 2; // v67.3 L faces +2.5; v84 (Ahmed): notch faces = notch - profile size (9-2.5=6.5)
-      if (isConv || isDiv) addCut(frameDepth, "عمق خلع — عظم" + (poly.cornerL ? " (شطف على الواقع)" : "") + (isConv ? " (متقارب)" : " (متباعد)"), _flen, 2);
-      else addCut(frame, "عمق خلع — عظم" + (poly.cornerL ? " (شطف على الواقع)" : ""), _flen, 2);
-    } else if (e.horiz && !e.notchFace){
+      var _plus = e.cornerFace || (poly.cornerL && !e.notchEdge);
+      var _flen = _plus ? e.len + conn2 / 2 : e.len - conn2 / 2; // corner faces +profile; notch faces -profile (v84/v85)
+      if (isConv || isDiv) addCut(frameDepth, "عمق خلع — عظم" + (_plus ? " (شطف على الواقع)" : "") + (isConv ? " (متقارب)" : " (متباعد)"), _flen, 2);
+      else addCut(frame, "عمق خلع — عظم" + (_plus ? " (شطف على الواقع)" : ""), _flen, 2);
+    } else if (e.horiz && (!e.notchFace || (poly.notchEdges && poly.notchEdges.length && !e.notchEdge && !e.cornerFace))){
       addCut(frame, "عرض — عظم" + singleSuffix, e.len - conn2, 2);
     } else if (e.horiz){
-      addCut(frame, "عرض خلع — عظم" + (poly.cornerL ? " (شطف على الواقع)" : "") + singleSuffix, poly.cornerL ? e.len + conn2 / 2 : e.len - conn2 / 2, 2);
+      var _plusH = e.cornerFace || (poly.cornerL && !e.notchEdge);
+      addCut(frame, "عرض خلع — عظم" + (_plusH ? " (شطف على الواقع)" : "") + singleSuffix, _plusH ? e.len + conn2 / 2 : e.len - conn2 / 2, 2);
     } else {
       addCut(frame, "ضلع مائل — عظم (شطف 45°)" + singleSuffix, e.len - conn2, 2);
     }
@@ -2412,12 +2433,14 @@ function cutUnitPolygon(u, data, ded, poly){
         // notched unit at full depth (56->56); partial side beside the
         // notch -5 (39->34)
         var _conn = conn2 / 2, _len;
-        if (e.notchFace) _len = e.len + _conn;
+        var _partial = poly.notchEdges && poly.notchEdges.length && e.notchFace && !e.notchEdge && !e.cornerFace;
+        if (_partial) _len = e.len - conn2; // v85: partial side beside corner notch (9->4)
+        else if (e.notchFace) _len = e.len + _conn;
         else if (e.horiz && Math.max(e.z1, e.z2) >= _maxZ - 1 && e.len < W - 1) _len = e.len - _conn;
         else if (e.vert && !poly.cornerL && !unitDiagonal(u) && e.len >= D - 1 && Math.min(e.z1, e.z2) < 1) _len = e.len; // v67.3: diagonal full side deducts 5 (80->75)
         else if (e.vert && e.len < D - 1 && !_notchVerts[e.v1] && !_notchVerts[e.v2]) _len = e.len - _conn;
         else _len = e.len - conn2;
-        if (e.notchFace) addCut(shelves, (e.vert ? "عمق" : "عرض") + " خلع — رف (شطف على الواقع)", _len, plainShelves);
+        if (e.notchFace && !_partial) addCut(shelves, (e.vert ? "عمق" : "عرض") + " خلع — رف (شطف على الواقع)", _len, plainShelves);
         else if (e.vert) addCut(shelves, "عمق — رف (شطف 45°)", _len, plainShelves);
         else if (e.horiz) addCut(shelves, "عرض — رف (شطف 45°)", _len, plainShelves);
         else addCut(shelves, "ضلع مائل — رف (شطف 45°)", _len, plainShelves);
@@ -2447,7 +2470,7 @@ function cutUnitPolygon(u, data, ded, poly){
   merged.forEach(function(e){
     if (e.door) return;
     if (e.back) addSheet(infill, "ضهرية — حشو", e.len - 10 - (ded.backShrink ? 10 : 0), H - 10 - (ded.backShrink ? 10 : 0), 1, sheet);
-    else if (e.notchFace) addSheet(infill, "ضهرية — حشو", e.len - 10 - (ded.backShrink ? 10 : 0), H - 10 - (ded.backShrink ? 10 : 0), 1, sheet); // v80 (Ahmed): notch faces are backs — (len-1) x (H-1)
+    else if (e.notchFace && !(poly.notchEdges && poly.notchEdges.length && !e.notchEdge && !e.cornerFace)) addSheet(infill, "ضهرية — حشو", e.len - 10 - (ded.backShrink ? 10 : 0), H - 10 - (ded.backShrink ? 10 : 0), 1, sheet); // v80 notch faces are backs; v85 partial side is a side panel
     else if (e.vert) addSheet(infill, "جانب — حشو", H - conn2 - gap, e.len - conn2 - gap, 1, sheet);
     else addSheet(infill, "وجه — حشو", H - conn2 - gap, e.len - conn2 - gap, 1, sheet);
   });
@@ -8628,7 +8651,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v84 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v85 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
