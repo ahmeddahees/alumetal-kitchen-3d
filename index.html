@@ -662,7 +662,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v87</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v87.1</b></p>
   </footer>
 </main>
 
@@ -2638,7 +2638,8 @@ function cutUnit(u, data, ded){
         addCut(doors, "ارتفاع — وش درج", _fh, b.count * 2);
         addSheet(infill, "وش درج — حشو", _fw - gap, _fh - gap, b.count * ded.doorFaces, sheet);
         for (var br = 0; br < b.count; br++){
-          _bayChassis.push({ w: b.width - dwDed, d: D - ddDed });
+          var _crs = drawerSizeOf(u, _bayChassis.length, b.width - dwDed, D - ddDed); // v87.1: manual size wins
+          _bayChassis.push({ w: _crs.w, d: _crs.d });
           _bayHandleLens.push(_fw);
         }
       }
@@ -5006,6 +5007,10 @@ function renderEditor(sel){
     var u = selectedUnit(); if (!u || !(u.drawers > 0)) return;
     var ded = dedSet();
     var autoW = (u.width - (ded.connector + ded.extraConnector) * 20 - (26 + ded.extraDrawerW * 10)) / 10;
+    // v87.1 (Ahmed): with custom bays each drawer's auto width is its own
+    // opening - 2.6, not the whole unit width
+    var _bayAutoW = null;
+    if (hasBays(u)){ _bayAutoW = []; bayLayout(u).forEach(function(b){ if (b.kind === "drawers") for (var q = 0; q < b.count; q++) _bayAutoW.push((b.width - (26 + ded.extraDrawerW * 10)) / 10); }); }
     var autoD = (u.depth - (20 + ded.extraDrawerD * 10)) / 10;
     var h = document.createElement("h3"); h.className = "dim";
     h.textContent = "مقاسات الأدراج يدويًا (سم) — سيب الخانة فاضية للتلقائي";
@@ -5034,7 +5039,7 @@ function renderEditor(sel){
           });
           return inp;
         }
-        line.appendChild(mkInput(m && m.w, autoW, "w"));
+        line.appendChild(mkInput(m && m.w, (_bayAutoW && _bayAutoW[idx] != null) ? _bayAutoW[idx] : autoW, "w"));
         var lab2 = document.createElement("span"); lab2.className = "dim"; lab2.textContent = "× عمق";
         line.appendChild(lab2);
         line.appendChild(mkInput(m && m.d, autoD, "d"));
@@ -9024,7 +9029,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v87 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v87.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
