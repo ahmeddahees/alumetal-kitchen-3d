@@ -662,7 +662,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v87.2</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v87.3</b></p>
   </footer>
 </main>
 
@@ -4763,7 +4763,8 @@ function renderEditor(sel){
       line.appendChild(wlab);
       var win = document.createElement("input");
       win.type = "number"; win.min = "0"; win.step = "0.5"; win.style.width = "70px";
-      win.placeholder = "تلقائي";
+      var _autoW = bayLayout(u)[bi];
+      win.placeholder = _autoW ? "تلقائي " + (Math.round(_autoW.width / 10 * 100) / 100) : "تلقائي"; // v87.3: show the auto net width itself
       if (b.w > 0) win.value = b.w / 10;
       win.setAttribute("aria-label", "عرض فتحة " + (bi + 1) + " الصافي بالسم");
       win.addEventListener("change", function(){
@@ -4800,9 +4801,20 @@ function renderEditor(sel){
       dm.appendChild(line);
     });
     var sum = document.createElement("p"); sum.className = "tiny dim";
-    sum.textContent = "الفتحات صافي: " + bayLayout(u).map(function(b){
-      return Math.round(b.width / 10 * 100) / 100;
-    }).join(" + ") + " سم — سيب العرض فاضي للتلقائي";
+    var _layS = bayLayout(u);
+    var _sumS = _layS.reduce(function(a, b){ return a + b.width; }, 0);
+    var _dedS = dedSet();
+    var _netS = u.width - ((_dedS.connector || 2.5) + (_dedS.extraConnector || 0)) * 10 * (u.bays.length + 1);
+    var _fmtS = function(v){ return Math.round(v / 10 * 100) / 100; };
+    sum.textContent = "الفتحات صافي: " + _layS.map(function(b){ return _fmtS(b.width); }).join(" + ") +
+      " = " + _fmtS(_sumS) + " من صافي الوحدة " + _fmtS(_netS) + " سم — سيب العرض فاضي للتلقائي";
+    if (_sumS < _netS - 1){ // v87.3: all fixed but short — silent gap before
+      sum.textContent += " ⚠️ باقي " + _fmtS(_netS - _sumS) + " سم مش متوزع — سيب فتحة فاضية للتلقائي أو زوّد عرض فتحة";
+      sum.style.color = "var(--danger)"; sum.style.fontWeight = "700";
+    } else if (_sumS > _netS + 1){
+      sum.textContent += " ⚠️ زيادة " + _fmtS(_sumS - _netS) + " سم عن صافي الوحدة — قلّل عرض فتحة";
+      sum.style.color = "var(--danger)"; sum.style.fontWeight = "700";
+    }
     dm.appendChild(sum);
     var row = document.createElement("div"); row.className = "swatch-row";
     var add = document.createElement("button"); add.type = "button"; add.className = "swatch";
@@ -5262,6 +5274,8 @@ function renderCut(){
       var _netW = u.width - ((_dedW.connector || 2.5) + (_dedW.extraConnector || 0)) * 10 * (u.bays.length + 1);
       if (_sumW > _netW + 1)
         _warns.push(unitLabel(u) + ": مجموع الفتحات الصافي " + Math.round(_sumW / 10) + " سم أكبر من صافي الوحدة " + Math.round(_netW / 10) + " سم");
+      else if (_sumW < _netW - 1) // v87.3: all openings fixed but short of the unit net
+        _warns.push(unitLabel(u) + ": مجموع الفتحات الصافي " + Math.round(_sumW / 10) + " سم أصغر من صافي الوحدة " + Math.round(_netW / 10) + " سم — باقي " + Math.round((_netW - _sumW) / 10) + " سم مش متوزع");
     }
   });
   var _warnHtml = _warns.length ? "<div class='stat' style='grid-column:1/-1;border-color:var(--danger)'><p class='sl' style='color:var(--danger)'>⚠️ تنبيهات مقاسات</p><p class='sv' style='font-size:14px'>" + _warns.map(esc).join("<br>") + "</p></div>" : "";
@@ -9050,7 +9064,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v87.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v87.3 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
