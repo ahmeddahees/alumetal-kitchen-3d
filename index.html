@@ -662,7 +662,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v87.3</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v87.4</b></p>
   </footer>
 </main>
 
@@ -4762,7 +4762,7 @@ function renderEditor(sel){
       var wlab = document.createElement("span"); wlab.className = "dim"; wlab.textContent = "العرض الصافي (سم)";
       line.appendChild(wlab);
       var win = document.createElement("input");
-      win.type = "number"; win.min = "0"; win.step = "0.5"; win.style.width = "70px";
+      win.type = "number"; win.min = "0"; win.step = "0.5"; win.style.width = "92px";
       var _autoW = bayLayout(u)[bi];
       win.placeholder = _autoW ? "تلقائي " + (Math.round(_autoW.width / 10 * 100) / 100) : "تلقائي"; // v87.3: show the auto net width itself
       if (b.w > 0) win.value = b.w / 10;
@@ -9064,7 +9064,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v87.3 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v87.4 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
