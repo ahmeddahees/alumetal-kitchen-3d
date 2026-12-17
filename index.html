@@ -662,7 +662,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.1</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.2</b></p>
   </footer>
 </main>
 
@@ -8160,9 +8160,9 @@ var GL3D = (function(){
       // angled door across the cut corner — real openable door (tap, client view, bifold)
       var _holder = new THREE.Group();
       _holder.position.set(_sgn * (W / 2 - _ax / 2), yc, D / 2 - _az / 2);
-      _holder.rotation.y = _rot;
+      _holder.rotation.y = _rot + Math.PI; // v88.2: local +z faces OUT of the unit (was inward: door swung inside)
       grp.add(_holder);
-      makeDoor(_diag - 0.006, bodyH - 0.02, 0, 0, 1, doorGlazed(u, 0), 0, { parent: _holder, z: 0.012 });
+      makeDoor(_diag - 0.006, bodyH - 0.02, 0, 0, -1, doorGlazed(u, 0), 0, { parent: _holder, z: 0.012 });
       box(panel, bodyH, panel, profileMat, _sgn * W / 2, yc, D / 2 - _az);
       box(panel, bodyH, panel, profileMat, _sgn * (W / 2 - _ax), yc, D / 2);
       var _RW = data.room.width * S, _RD = data.room.depth * S;
@@ -9222,7 +9222,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
