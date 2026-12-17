@@ -662,7 +662,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.1</b></p>
   </footer>
 </main>
 
@@ -8116,30 +8116,55 @@ var GL3D = (function(){
       var _right = (u.offset + u.width) >= wallLength(data, u.wall) - 10;
       var _sgn = _right ? 1 : -1, _rot = _right ? -(Math.PI - Math.atan2(_az, _ax)) : -Math.atan2(_az, _ax);
       if (isBase) addBaseLegs(0.06);
-      // pentagon carcass: main box + back side box (the front corner triangle is cut out)
-      box(W - _ax, bodyH, D, sheetMat, -_sgn * _ax / 2, yc, 0, true);
-      box(_ax, bodyH, D - _az, sheetMat, _sgn * (W / 2 - _ax / 2), yc, -_az / 2, true);
+      // v88.1 (Ahmed): hollow pentagon carcass — top/bottom on the pentagon outline,
+      // back/side/front panels, real shelves inside, and an OPENABLE angled door
+      // (was two solid boxes with a fixed door panel: no shelves, door never opened)
+      var _pent = [[-W / 2, -D / 2], [W / 2, -D / 2], [W / 2, D / 2 - _az], [W / 2 - _ax, D / 2], [-W / 2, D / 2]]
+        .map(function(pt){ return [_sgn * pt[0], pt[1]]; });
+      function pentSlab(thick, mat, yy, inset){
+        var sh = new THREE.Shape();
+        _pent.forEach(function(pt, i){
+          var px = pt[0] * (inset ? (W - 0.04) / W : 1), pz = pt[1] * (inset ? (D - 0.04) / D : 1);
+          if (i === 0) sh.moveTo(px, -pz); else sh.lineTo(px, -pz);
+        });
+        sh.closePath();
+        var g = new THREE.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: false });
+        g.rotateX(-Math.PI / 2);
+        var m = new THREE.Mesh(g, mat);
+        m.position.y = yy; m.castShadow = true; m.receiveShadow = true;
+        grp.add(m);
+        return m;
+      }
+      pentSlab(panel, sheetMat, y0, false);
+      pentSlab(panel, sheetMat, y0 + bodyH - panel, false);
+      box(W, bodyH, panel, sheetMat, 0, yc, -D / 2 + panel / 2); // back
+      box(panel, bodyH, D, sheetMat, -_sgn * (W / 2 - panel / 2), yc, 0); // full side
+      box(panel, bodyH, Math.max(0.05, D - _az), sheetMat, _sgn * (W / 2 - panel / 2), yc, -_az / 2); // cut side
+      box(Math.max(0.05, W - _ax), bodyH, panel, sheetMat, -_sgn * _ax / 2, yc, D / 2 - panel / 2); // front beside the diagonal
       if (isBase){
         box(W - _ax, 0.04, D, topMat, -_sgn * _ax / 2, y0 + bodyH + 0.02, 0, true);
         box(_ax, 0.04, D - _az, topMat, _sgn * (W / 2 - _ax / 2), y0 + bodyH + 0.02, -_az / 2, true);
       }
-      // interior glass shelves + neutral LED along the diagonal (v48.2.4: was warm 0xffd9a0)
-      [0.35, 0.68].forEach(function(f){
-        box(W - _ax - 0.06, 0.012, D - 0.06, glassMat, -_sgn * _ax / 2, y0 + bodyH * f, 0, false);
-      });
+      // shelves on the pentagon outline, count/heights/material like any unit
+      for (var _si = 1; _si <= (u.shelves || 0); _si++){
+        var _sy = (Array.isArray(u.shelfHeights) && u.shelfHeights[_si - 1])
+          ? y0 + Math.min(bodyH - 0.03, Math.max(0.03, u.shelfHeights[_si - 1] * S))
+          : y0 + (bodyH * _si) / ((u.shelves || 0) + 1);
+        pentSlab(0.014,
+          shelfMatOf(u, _si - 1) === "glass" ? new THREE.MeshStandardMaterial({ color: "#7fb0c4", transparent: true, opacity: 0.55, roughness: 0.15 })
+          : shelfMatOf(u, _si - 1) === "fiber" ? new THREE.MeshStandardMaterial({ color: "#c9b18c", roughness: 0.8 })
+          : sheetMat, _sy, true);
+      }
       var _led = new THREE.Mesh(new THREE.BoxGeometry(_diag - 0.08, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: 0xf5f7fa }));
       _led.position.set(_sgn * (W / 2 - _ax / 2), y0 + bodyH - 0.03, D / 2 - _az / 2); _led.rotation.y = _rot; grp.add(_led);
-      // angled door across the cut corner
-      var _dmat = (u.doorStyle === "glass") ? glassMat : doorMat;
-      var _door = new THREE.Mesh(new THREE.BoxGeometry(_diag, bodyH - 0.04, 0.02), _dmat);
-      _door.position.set(_sgn * (W / 2 - _ax / 2), yc, D / 2 - _az / 2); _door.rotation.y = _rot; _door.castShadow = true; grp.add(_door);
+      // angled door across the cut corner — real openable door (tap, client view, bifold)
+      var _holder = new THREE.Group();
+      _holder.position.set(_sgn * (W / 2 - _ax / 2), yc, D / 2 - _az / 2);
+      _holder.rotation.y = _rot;
+      grp.add(_holder);
+      makeDoor(_diag - 0.006, bodyH - 0.02, 0, 0, 1, doorGlazed(u, 0), 0, { parent: _holder, z: 0.012 });
       box(panel, bodyH, panel, profileMat, _sgn * W / 2, yc, D / 2 - _az);
       box(panel, bodyH, panel, profileMat, _sgn * (W / 2 - _ax), yc, D / 2);
-      if ((data.handleStyle || "bar") !== "gola"){
-        var _hy = (isWall || isTop) ? y0 + 0.15 : isBase ? y0 + bodyH - 0.15 : yc;
-        var _hnd = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.16, 0.02), darkMat);
-        _hnd.position.set(_sgn * (W / 2 - _ax / 2) + _sgn * 0.021, _hy, D / 2 - _az / 2 + 0.021); _hnd.rotation.y = _rot; grp.add(_hnd);
-      }
       var _RW = data.room.width * S, _RD = data.room.depth * S;
       if (u.wall === "back"){ grp.position.set(u.offset * S + W / 2, mountY, D / 2); }
       else if (u.wall === "left"){ grp.rotation.y = Math.PI / 2; grp.position.set(D / 2, mountY, u.offset * S + W / 2); }
@@ -9197,7 +9222,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.1 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
