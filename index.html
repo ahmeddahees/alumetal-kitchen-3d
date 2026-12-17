@@ -662,7 +662,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.5</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.6</b></p>
   </footer>
 </main>
 
@@ -5914,7 +5914,20 @@ function renderPlan(){
         var sc2 = Math.min(aw / (u.width + u.depth * f), ah / (u.height + u.depth * f));
         var wPx = u.width * sc2, hPx = u.height * sc2, dOff = u.depth * sc2 * f;
         var px = mL + (aw - (wPx + dOff)) / 2, py = mT + dOff + (ah - (hPx + dOff)) / 2;
-        var P = function(x, y, z){ return [px + x*sc2 + (u.depth - z)*sc2*f, py + (u.height - y)*sc2 - (u.depth - z)*sc2*f]; };
+        // v88.6: pick the cabinet-projection side that makes the diagonal door
+        // face readable (on side walls it can collapse edge-on otherwise)
+        var _de = null;
+        ol.pts.forEach(function(q, ei){ if (ol.doorEdges[ei]) _de = [q, ol.pts[(ei + 1) % ol.pts.length]]; });
+        var _mirror = false;
+        if (_de){
+          var _dx = _de[1][0] - _de[0][0], _dz = _de[1][1] - _de[0][1];
+          _mirror = Math.abs(_dx + _dz * f) > Math.abs(_dx - _dz * f);
+        }
+        var P = function(x, y, z){
+          return _mirror
+            ? [px + dOff + x*sc2 - (u.depth - z)*sc2*f, py + (u.height - y)*sc2 - (u.depth - z)*sc2*f]
+            : [px + x*sc2 + (u.depth - z)*sc2*f, py + (u.height - y)*sc2 - (u.depth - z)*sc2*f];
+        };
         var pt = function(q){ return f1(q[0]) + ',' + f1(q[1]); };
         var poly = function(pts, fill){ return '<polygon points="' + pts.map(pt).join(' ') + '" fill="' + fill + '" stroke="#333" stroke-width="1.2"/>'; };
         s = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" style="background:#fff">';
@@ -5932,7 +5945,7 @@ function renderPlan(){
           var mx = (q[0] + r[0]) / 2, mz = (q[1] + r[1]) / 2;
           if ((mx + nx - cxm) * (mx + nx - cxm) + (mz + nz - czm) * (mz + nz - czm) <
               (mx - nx - cxm) * (mx - nx - cxm) + (mz - nz - czm) * (mz - nz - czm)){ nx = -nx; nz = -nz; }
-          if (nx > 1 || nz > 1)
+          if ((_mirror ? nx < -1 : nx > 1) || nz > 1)
             faces.push({ ei: ei, q: q, r: r, nz: nz, door: !!ol.doorEdges[ei],
               notch: (ol.notchEdges || []).indexOf(ei) >= 0 });
         });
@@ -5959,10 +5972,11 @@ function renderPlan(){
         var _nt = getNotch(u);
         if (_nt.w > 0 && _nt.d > 0)
           s += '<text x="' + f1(px + wPx + dOff * 0.4) + '" y="' + f1(py - dOff - 4) + '" text-anchor="middle" font-size="10" fill="#c0392b" font-weight="bold">خلع ' + (_nt.w / 10) + '×' + (_nt.d / 10) + '</text>';
-        s += dimHk(px, px + wPx, py + hPx + 16, (u.width/10) + "");
-        s += dimVk(px + wPx + dOff + 10, py, py + hPx, (u.height/10) + "");
+        s += dimHk(_mirror ? px + dOff : px, _mirror ? px + dOff + wPx : px + wPx, py + hPx + 16, (u.width/10) + "");
+        s += dimVk(_mirror ? px - 2 : px + wPx + dOff + 10, py, py + hPx, (u.height/10) + "");
         if (dOff >= 8){
-          var dx1 = px + wPx + 9, dy1 = py + hPx + 9, dx2 = px + wPx + dOff + 9, dy2 = py + hPx - dOff + 9;
+          var dx1 = _mirror ? px + dOff - 9 : px + wPx + 9, dy1 = py + hPx + 9,
+              dx2 = _mirror ? px - 9 : px + wPx + dOff + 9, dy2 = py + hPx - dOff + 9;
           s += '<line x1="' + f1(dx1) + '" y1="' + f1(dy1) + '" x2="' + f1(dx2) + '" y2="' + f1(dy2) + '" stroke="#333" stroke-width="1"/>' +
             '<text x="' + f1((dx1+dx2)/2) + '" y="' + f1((dy1+dy2)/2 + 13) + '" text-anchor="middle" font-size="10" fill="#333" font-weight="bold">' + (u.depth/10) + '</text>';
         }
@@ -9390,7 +9404,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.5 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.6 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
