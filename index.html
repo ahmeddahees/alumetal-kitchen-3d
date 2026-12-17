@@ -662,7 +662,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.2</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.4</b></p>
   </footer>
 </main>
 
@@ -2361,7 +2361,7 @@ function unitPolygon(u, data){
     var o = d2dUnitOutlineLocal(u);
     var de = [];
     for (var k in o.doorEdges) if (o.doorEdges[k]) de.push(Number(k));
-    return { pts: o.pts, doorEdges: de, drawn: false };
+    return { pts: o.pts, doorEdges: de, drawn: false, notchEdges: o.notchEdges || [] };
   }
   return null;
 }
@@ -3927,7 +3927,8 @@ function columnNotchFor(data, wall, off, width, depth){
   return found;
 }
 function notchEligible(u){
-  return !!u && !u.cornerL && !u.corner2d && !unitDiagonal(u) && !(u.footprint && u.footprint.length >= 3);
+  // v88.4 (Ahmed): diagonal corner units take a column notch too
+  return !!u && !u.cornerL && !u.corner2d && !(u.footprint && u.footprint.length >= 3);
 }
 function notchDepthOf(u){ return notchEligible(u) ? u.depth : 0; }
 // v56: keep a unit's auto notch in sync with the column at its edge. Applies
@@ -4672,7 +4673,7 @@ function renderEditor(sel){
       } else {
         cnBtn.disabled = true;
         cnBtn.textContent = "🧱 تفريغ العمود تلقائيًا";
-        if (cnHint) cnHint.textContent = notchEligible(sel) ? "مفيش عمود في ركن الوحدة دي" : "مش متاح للركنيات والوحدات المرسومة";
+        if (cnHint) cnHint.textContent = notchEligible(sel) ? "مفيش عمود في ركن الوحدة دي" : "مش متاح للركنيات الـ L والوحدات المرسومة";
       }
       cnBtn.onclick = function(){
         var u2 = selectedUnit(); if (!u2) return;
@@ -6978,9 +6979,23 @@ function d2dUnitOutlineLocal(u){
     var pts, diagEdge;
     if (right){ pts = [[0, 0], [W, 0], [W, dd], [b, D], [0, D]]; diagEdge = 2; }
     else { pts = [[0, 0], [W, 0], [W, D], [W - b, D], [0, dd]]; diagEdge = 3; }
+    // v88.4 (Ahmed): column notch on a diagonal corner — cut the back corner
+    // out of the pentagon (notch faces follow the usual notch cutting rules)
+    var _dn = getNotch(u), notchEdges = [];
+    if (_dn.w > 0 && _dn.d > 0){
+      var atStart = (_dn.side === "left") === (u.wall === "back" || u.wall === "front");
+      var nw = Math.min(_dn.w, W - 50);
+      var nd = Math.min(_dn.d, D - 50);
+      // on the diagonal side the notch depth cannot pass the side depth dd
+      if ((right && !atStart) || (!right && atStart)) nd = Math.min(nd, Math.max(10, dd - 50));
+      if (right && atStart){ pts = [[nw, 0], [W, 0], [W, dd], [b, D], [0, D], [0, nd], [nw, nd]]; diagEdge = 2; notchEdges = [5, 6]; }
+      else if (right){ pts = [[0, 0], [W - nw, 0], [W - nw, nd], [W, nd], [W, dd], [b, D], [0, D]]; diagEdge = 4; notchEdges = [1, 2]; }
+      else if (atStart){ pts = [[nw, 0], [W, 0], [W, D], [W - b, D], [0, dd], [0, nd], [nw, nd]]; diagEdge = 3; notchEdges = [5, 6]; }
+      else { pts = [[0, 0], [W - nw, 0], [W - nw, nd], [W, nd], [W, D], [W - b, D], [0, dd]]; diagEdge = 5; notchEdges = [1, 2]; }
+    }
     var doorEdges = {};
     if ((u.doors || 0) > 0) doorEdges[diagEdge] = true;
-    return { pts: pts, doorEdges: doorEdges };
+    return { pts: pts, doorEdges: doorEdges, notchEdges: notchEdges };
   }
   var n = getNotch(u), hasN = n.w > 0 && n.d > 0;
   var pts;
@@ -8119,8 +8134,10 @@ var GL3D = (function(){
       // v88.1 (Ahmed): hollow pentagon carcass — top/bottom on the pentagon outline,
       // back/side/front panels, real shelves inside, and an OPENABLE angled door
       // (was two solid boxes with a fixed door panel: no shelves, door never opened)
-      var _pent = [[-W / 2, -D / 2], [W / 2, -D / 2], [W / 2, D / 2 - _az], [W / 2 - _ax, D / 2], [-W / 2, D / 2]]
-        .map(function(pt){ return [_sgn * pt[0], pt[1]]; });
+      var _ol = d2dUnitOutlineLocal(u); // v88.4: outline incl. column notch
+      var _pent = _ol.pts.map(function(pt){ return [(pt[0] - u.width / 2) * S, (pt[1] - u.depth / 2) * S]; });
+      var _doorEdge = -1;
+      for (var _dk in _ol.doorEdges) if (_ol.doorEdges[_dk]) _doorEdge = Number(_dk);
       function pentSlab(thick, mat, yy, inset){
         var sh = new THREE.Shape();
         _pent.forEach(function(pt, i){
@@ -8137,14 +8154,20 @@ var GL3D = (function(){
       }
       pentSlab(panel, sheetMat, y0, false);
       pentSlab(panel, sheetMat, y0 + bodyH - panel, false);
-      box(W, bodyH, panel, sheetMat, 0, yc, -D / 2 + panel / 2); // back
-      box(panel, bodyH, D, sheetMat, -_sgn * (W / 2 - panel / 2), yc, 0); // full side
-      box(panel, bodyH, Math.max(0.05, D - _az), sheetMat, _sgn * (W / 2 - panel / 2), yc, -_az / 2); // cut side
-      box(Math.max(0.05, W - _ax), bodyH, panel, sheetMat, -_sgn * _ax / 2, yc, D / 2 - panel / 2); // front beside the diagonal
-      if (isBase){
-        box(W - _ax, 0.04, D, topMat, -_sgn * _ax / 2, y0 + bodyH + 0.02, 0, true);
-        box(_ax, 0.04, D - _az, topMat, _sgn * (W / 2 - _ax / 2), y0 + bodyH + 0.02, -_az / 2, true);
-      }
+      // closing panel on every outline edge except the diagonal door edge
+      // (back, sides, front segment and the notch faces when notched)
+      _pent.forEach(function(pt, ei){
+        if (ei === _doorEdge) return;
+        var q = _pent[(ei + 1) % _pent.length];
+        var len = Math.hypot(q[0] - pt[0], q[1] - pt[1]);
+        if (len < 0.02) return;
+        var pm = new THREE.Mesh(new THREE.BoxGeometry(len, bodyH, panel), sheetMat);
+        pm.position.set((pt[0] + q[0]) / 2, yc, (pt[1] + q[1]) / 2);
+        pm.rotation.y = -Math.atan2(q[1] - pt[1], q[0] - pt[0]);
+        pm.castShadow = true; pm.receiveShadow = true;
+        grp.add(pm);
+      });
+      if (isBase) pentSlab(0.04, topMat, y0 + bodyH, false); // worktop on the outline
       // shelves on the pentagon outline, count/heights/material like any unit
       for (var _si = 1; _si <= (u.shelves || 0); _si++){
         var _sy = (Array.isArray(u.shelfHeights) && u.shelfHeights[_si - 1])
@@ -8245,10 +8268,17 @@ var GL3D = (function(){
         var _shs = shelfSizeOf(u, i - 1);
         var _shW = Math.max(0.05, _shs.w * S - 0.05);
         var _shX = _shs.bay ? (-W / 2 + (_shs.bay.x0 + _shs.bay.width / 2) * S) : 0;
-        box(_shW, _shT, Math.max(0.05, _shs.d * S - 0.05),
-          shelfMatOf(u, i - 1) === "glass" ? new THREE.MeshStandardMaterial({ color: "#7fb0c4", transparent: true, opacity: 0.55, roughness: 0.15 })
+        var _shMat = shelfMatOf(u, i - 1) === "glass" ? new THREE.MeshStandardMaterial({ color: "#7fb0c4", transparent: true, opacity: 0.55, roughness: 0.15 })
           : shelfMatOf(u, i - 1) === "fiber" ? new THREE.MeshStandardMaterial({ color: "#c9b18c", roughness: 0.8 })
-          : sheetMat, _shX, _shY, 0, false); // cladding shelf = white like infill (Ahmed)
+          : sheetMat; // cladding shelf = white like infill (Ahmed)
+        box(_shW, _shT, Math.max(0.05, _shs.d * S - 0.05), _shMat, _shX, _shY, 0, false);
+        if (u.cornerL && !_shs.bay && _shs.w >= u.width - 1 && _shs.d >= u.depth - 1){
+          // v88.3: the shelf continues into the corner arm (L shelf, like the
+          // cutting polygon) instead of stopping at the main body
+          var _aW = armW(u) * S, _aD = armD(u) * S;
+          var _aX = (u.offset >= wallLength(data, u.wall) / 2) ? (W / 2 - _aW / 2) : (-W / 2 + _aW / 2);
+          box(Math.max(0.05, _aW - 0.05), _shT, Math.max(0.05, _aD - 0.05), _shMat, _aX, _shY, D / 2 + _aD / 2, false);
+        }
       }
     }
     if (unitBroom(u)){
@@ -8445,6 +8475,22 @@ var GL3D = (function(){
         _holder.rotation.y = _armRight ? -Math.PI / 2 : Math.PI / 2; // door faces the room, away from the corner wall
         grp.add(_holder);
         makeDoor(Math.max(0.05, _armD - 0.03) - 0.006, doorZoneH, 0, doorZoneY, _armRight ? 1 : -1, doorGlazed(u, 1), 1, { parent: _holder, z: 0 }); // v49.2: side door hinged at the FRONT end of the arm (not the back) so it swings out into the room and is clearly visible/tappable; the back hinge put the open panel inside the unit footprint
+      } else if (u.cornerL && !u.corner2d){
+        // v88.3: L-corner door(s) sit on the front segment (W-armW) only, like
+        // the cutting polygon; the arm inner face is a closed face (below).
+        // (Was: door spanned the full width behind the solid arm.)
+        var _armW2 = armW(u) * S;
+        var _armRight2 = u.offset >= wallLength(data, u.wall) / 2;
+        var _segW = Math.max(0.05, W - _armW2 - 0.03);
+        var _segX0 = _armRight2 ? -W / 2 + 0.015 : -W / 2 + _armW2 + 0.015;
+        var _dw2 = _segW / u.doors;
+        for (var di2 = 0; di2 < u.doors; di2++){
+          var _hinge2 = u.doors === 1 ? (_armRight2 ? -1 : 1) : (di2 < u.doors / 2 ? -1 : 1);
+          var _man2 = Array.isArray(u.doorSizes) ? u.doorSizes[di2] : null;
+          makeDoor((_man2 && _man2.w) ? _man2.w * S : Math.max(0.05, _dw2 - 0.006),
+            (_man2 && _man2.h) ? _man2.h * S : doorZoneH,
+            _segX0 + _dw2 * (di2 + 0.5), doorZoneY, _hinge2, doorGlazed(u, di2), di2);
+        }
       } else {
         var _span = (u.doorSpan > 0 ? Math.min(W, u.doorSpan * S) : W);
         var _from = (u.doorFrom > 0 ? u.doorFrom * S : 0);
@@ -8573,9 +8619,26 @@ var GL3D = (function(){
     }
     if (u.cornerL){
       var armWm = armW(u) * S, armDm = armD(u) * S; // v49.1: each arm side sized separately (m); defaults = unit depth
-      var armX = (u.offset < wallLength(data, u.wall) / 2) ? (-W / 2 + armWm / 2) : (W / 2 - armWm / 2);
-      box(armWm, bodyH, armDm, sheetMat, armX, yc, D / 2 + armDm / 2);
+      var _armRight3 = u.offset >= wallLength(data, u.wall) / 2;
+      var armX = _armRight3 ? (W / 2 - armWm / 2) : (-W / 2 + armWm / 2);
+      var _as = _armRight3 ? 1 : -1, _azc = D / 2 + armDm / 2;
+      // v88.3 (Ahmed's diagonal complaint, same pattern): hollow arm carcass —
+      // top/bottom, outer side and end face panels, shelves continue into it
+      // (above). Was one solid box: no shelves in the arm, and the two-door
+      // corner's side door opened onto a solid face.
+      box(armWm, panel, armDm, sheetMat, armX, y0 + bodyH - panel / 2, _azc);
+      box(armWm, panel, armDm, sheetMat, armX, y0 + panel / 2, _azc);
+      box(panel, bodyH, armDm, sheetMat, armX + _as * (armWm / 2 - panel / 2), yc, _azc); // outer side
+      box(armWm, bodyH, panel, sheetMat, armX, yc, D / 2 + armDm - panel / 2); // end face
+      if (!u.corner2d && (u.doors || 0) > 0){
+        // one-door L: arm inner face is a closed face (cutting corner face);
+        // two-door corner has its side door there, open corner stays open
+        box(panel, bodyH, armDm, sheetMat, armX - _as * (armWm / 2 - panel / 2), yc, _azc);
+      }
+      box(post, bodyH, post, profileMat, armX - armWm / 2 + post / 2, yc, D / 2 + armDm - post / 2);
+      box(post, bodyH, post, profileMat, armX + armWm / 2 - post / 2, yc, D / 2 + armDm - post / 2);
       box(armWm, post, post, profileMat, armX, y0 + bodyH - post / 2, D / 2 + armDm);
+      if (isBase && !hasStove) box(armWm + 0.012, 0.028, armDm + 0.02, topMat, armX, H + 0.014, _azc + 0.006); // worktop over the arm too
     }
     // notch (khal'): dark recess at the back corner + split back panel is handled below by rebuilding panels
     var notch = getNotch(u), hasNotch = notch.w > 0 && notch.d > 0;
@@ -9222,7 +9285,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.2 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.4 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
