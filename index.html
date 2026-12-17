@@ -662,7 +662,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.6</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.7</b></p>
   </footer>
 </main>
 
@@ -5966,6 +5966,12 @@ function renderPlan(){
             var hc = lerp(hinge, free, 0.82), hc2 = lerp(hinge, free, 0.62);
             var yH = topHandle ? u.height * 0.07 : u.height * 0.93;
             var hp1 = P(hc[0], yH, hc[1]), hp2 = P(hc2[0], yH, hc2[1]);
+            var _hl = Math.hypot(hp1[0]-hp2[0], hp1[1]-hp2[1]);
+            if (_hl > 0.1 && _hl < 14){ // v88.7: keep the handle readable on narrow diagonal doors
+              var _mx = (hp1[0]+hp2[0])/2, _my = (hp1[1]+hp2[1])/2, _k = 14/_hl;
+              hp1 = [_mx + (hp1[0]-_mx)*_k, _my + (hp1[1]-_my)*_k];
+              hp2 = [_mx + (hp2[0]-_mx)*_k, _my + (hp2[1]-_my)*_k];
+            }
             s += '<line x1="' + f1(hp1[0]) + '" y1="' + f1(hp1[1]) + '" x2="' + f1(hp2[0]) + '" y2="' + f1(hp2[1]) + '" stroke="#333" stroke-width="2.8"/>';
           }
         });
@@ -9404,7 +9410,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.6 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.7 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
