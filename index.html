@@ -662,7 +662,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v87.4</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88</b></p>
   </footer>
 </main>
 
@@ -2206,6 +2206,19 @@ function doorMode(u, di){ // v50: per-door opening direction — explicit u.door
   if (Array.isArray(u.doorModes) && u.doorModes[di]) return u.doorModes[di];
   if (unitFlap(u)) return "up";
   return null; // auto: hinge left/right by door position (handled in makeDoor)
+}
+function doorFollowOf(u, di){ // v88: bifold link — u.doorFollow[di] = {unit, door} primary this door follows
+  var f = (u && Array.isArray(u.doorFollow)) ? u.doorFollow[di] : null;
+  return (f && f.unit && f.door != null) ? f : null;
+}
+function doorFollowerOf(data, unitId, di){ // v88: which door follows this primary, if any
+  var found = null;
+  ((data && data.units) || []).forEach(function(x){
+    (Array.isArray(x.doorFollow) ? x.doorFollow : []).forEach(function(f, i){
+      if (f && f.unit === unitId && f.door === di) found = { unitId: x.id, door: i };
+    });
+  });
+  return found;
 }
 
 function emptyProject(){ return { room:{width:3600,depth:3000,height:2700}, profileColor:"silver", sheetType:"fiber-wood", countertop:"granite-black", handleStyle:"bar", handleColor:"#e6ebf0", legStyle:"adjustable", legHeight:100, plinthRecess:75, backsplashMat:"ceramic", backsplashH:60, toeKickLed:false, wallColor:"#cfc6b4", showFrontWall:false, wallTexts:[], units:[], columns:[], appliances:[], openings:[], notes:"" }; }
@@ -3989,6 +4002,7 @@ function legInfo(cut, prices, style){
 function duplicateUnit(u){
   var copy = {}; for (var k in u) copy[k] = u[k];
   copy.id = newUid();
+  copy.doorFollow = null; // v88: a copy does not inherit bifold links
   var tryOff = Math.min(u.offset + u.width, Math.max(0, wallLength(state.data, u.wall) - u.width));
   if (overlapsAt(state.data, u.wall, tryOff, copy.width, unitY(copy), copy.height, null, notchDepthOf(copy))){
     var free = firstFreeOffset(state.data, u.wall, unitY(copy), copy.height, copy.width);
@@ -4881,6 +4895,62 @@ function renderEditor(sel){
       })(di2);
     }
     dm.appendChild(row2);
+    // v88: bifold link — pick a primary door (same unit or another unit); this door
+    // mounts on the primary's free edge and folds onto it when opened
+    if ((u.doors || 0) > 0){
+      var hF = document.createElement("h3"); hF.className = "dim";
+      hF.textContent = "ربط بيفولد — الضلفة التابعة تتطبق على الأساسية";
+      dm.appendChild(hF);
+      var rowF = document.createElement("div"); rowF.className = "swatch-row";
+      for (var diF = 0; diF < (u.doors || 0); diF++){
+        (function(idx){
+          var lab = document.createElement("label"); lab.className = "dim";
+          lab.textContent = "ضلفة " + (idx + 1) + " تابعة لـ ";
+          var sel = document.createElement("select");
+          var op0 = document.createElement("option"); op0.value = ""; op0.textContent = "مستقلة"; sel.appendChild(op0);
+          (state.data.units || []).forEach(function(x){
+            for (var xd = 0; xd < (x.doors || 0); xd++){
+              if (x.id === u.id && xd === idx) continue;
+              if (doorFollowOf(x, xd)) continue; // a follower cannot be a primary
+              var op = document.createElement("option");
+              op.value = x.id + "|" + xd;
+              op.textContent = unitLabel(x) + " " + Math.round(x.width / 10) + " — ضلفة " + (xd + 1) + (x.id === u.id ? " (نفس الوحدة)" : "");
+              sel.appendChild(op);
+            }
+          });
+          var curF = doorFollowOf(u, idx);
+          sel.value = curF ? curF.unit + "|" + curF.door : "";
+          sel.addEventListener("change", function(){
+            var u2 = selectedUnit(); if (!u2) return;
+            var arr = Array.isArray(u2.doorFollow) ? u2.doorFollow.slice() : [];
+            while (arr.length < (u2.doors || 0)) arr.push(null);
+            if (!sel.value){ arr[idx] = null; patchUnit(u2.id, { doorFollow: arr }); return; }
+            if (doorFollowerOf(state.data, u2.id, idx)){
+              toast("الضلفة دي أساسية وفيه تابعة مربوطة بيها — فك الربط من التابعة الأول");
+              var cf = doorFollowOf(u2, idx); sel.value = cf ? cf.unit + "|" + cf.door : "";
+              return;
+            }
+            var parts = sel.value.split("|"), pUnit = parts[0], pDoor = parseInt(parts[1], 10);
+            // one follower per primary: clear any other door following the same primary
+            (state.data.units || []).forEach(function(x){
+              if (!Array.isArray(x.doorFollow)) return;
+              var changed = false, a2 = x.doorFollow.slice();
+              a2.forEach(function(f, i){
+                if (f && f.unit === pUnit && f.door === pDoor && !(x.id === u2.id && i === idx)){ a2[i] = null; changed = true; }
+              });
+              if (changed && x.id !== u2.id) patchUnit(x.id, { doorFollow: a2 });
+              else if (changed) arr = a2;
+            });
+            arr[idx] = { unit: pUnit, door: pDoor };
+            patchUnit(u2.id, { doorFollow: arr });
+            toast("اتربطت بيفولد — افتح الأساسية هتلاقي التابعة بتتطبق عليها");
+          });
+          lab.appendChild(sel);
+          rowF.appendChild(lab);
+        })(diF);
+      }
+      dm.appendChild(rowF);
+    }
     // v60.8: manual per-door sizes (cm) — hinge deductions differ by hinge type;
     // empty field = automatic size. Applies to the cut list + door infill/glass.
     var h3 = document.createElement("h3"); h3.className = "dim";
@@ -7542,11 +7612,65 @@ var GL3D = (function(){
   function partOpenTarget(unitId, kind, idx){
     if (state.doorsOpen) return 1;
     var u = findUnit(unitId);
+    if (kind === "door" && u){ // v88: a bifold follower opens with its primary
+      var f = doorFollowOf(u, idx);
+      if (f){ var pu = findUnit(f.unit); if (pu) return (pu.openParts && pu.openParts["d" + f.door]) ? 1 : 0; }
+    }
     return (u && u.openParts && u.openParts[(kind === "door" ? "d" : "w") + idx]) ? 1 : 0;
   }
   // v50: apply a door's rotation/position from its opening mode and open amount
+  function applyDoorLinks(data){
+    // v88: bifold — reparent each follower door onto its primary's free edge so it
+    // is carried by the primary and folds flat onto it (works across units/walls)
+    var byKey = {};
+    doors.forEach(function(d){ byKey[d.unitId + ":" + d.idx] = d; });
+    var links = [];
+    (data.units || []).forEach(function(u){
+      (Array.isArray(u.doorFollow) ? u.doorFollow : []).forEach(function(f, di){
+        if (!f || !f.unit || f.door == null) return;
+        var fol = byKey[u.id + ":" + di], pri = byKey[f.unit + ":" + f.door];
+        if (!fol || !pri || fol === pri) return;
+        if (pri.mode === "slide" || pri.mode === "up" || pri.mode === "down") return;
+        if (fol.mode === "slide" || fol.mode === "up" || fol.mode === "down") return;
+        links.push({ fol: fol, pri: pri });
+      });
+    });
+    if (!links.length) return;
+    scene.updateMatrixWorld(true);
+    links.forEach(function(L){
+      var fol = L.fol, pri = L.pri;
+      var freeEdge = pri.inner.localToWorld(new THREE.Vector3(-pri.hs * pri.doorW / 2, 0, 0));
+      var pivW = new THREE.Vector3(); fol.group.getWorldPosition(pivW);
+      if (pivW.distanceTo(freeEdge) > fol.doorW * 0.6){
+        // hinge sits on the far edge: flip it to the edge nearest the primary
+        fol.group.position.x -= fol.hs * fol.doorW;
+        fol.inner.position.x = fol.hs * fol.doorW / 2;
+        fol.inner.children.forEach(function(c){ c.position.x *= -1; });
+        fol.hs = -fol.hs; fol.dir = fol.hs;
+        scene.updateMatrixWorld(true);
+        fol.group.getWorldPosition(pivW);
+      }
+      // fold angle: follower panel ends flat against the primary at full open
+      var centreW = fol.inner.localToWorld(new THREE.Vector3(0, 0, 0));
+      var dirW = centreW.sub(pivW);
+      var q = new THREE.Quaternion(); pri.inner.getWorldQuaternion(q); q.invert();
+      var dirL = dirW.applyQuaternion(q);
+      var phi0 = Math.atan2(-dirL.z, dirL.x);
+      var phiP = (-pri.hs > 0) ? 0 : Math.PI;
+      var delta = phiP + Math.PI - phi0;
+      while (delta > Math.PI) delta -= 2 * Math.PI;
+      while (delta <= -Math.PI) delta += 2 * Math.PI;
+      if (Math.abs(delta) > 2.9) delta = pri.dir * Math.PI;
+      pri.inner.attach(fol.group);
+      fol.isFollower = true;
+      fol.baseRotY = fol.group.rotation.y;
+      fol.foldDelta = delta;
+      fol.amt = pri.amt;
+    });
+  }
   function applyDoorRot(d){
-    if (d.mode === "slide"){ d.group.position.z = d.baseZ + d.amt * 0.3; d.group.rotation.y = 0; d.group.rotation.x = 0; }
+    if (d.isFollower){ d.group.rotation.y = d.baseRotY + d.foldDelta * d.amt; d.group.rotation.x = 0; }
+    else if (d.mode === "slide"){ d.group.position.z = d.baseZ + d.amt * 0.3; d.group.rotation.y = 0; d.group.rotation.x = 0; }
     else if (d.mode === "down"){ d.group.rotation.x = d.amt * 1.5; d.group.rotation.y = 0; }
     else if (d.flap){ d.group.rotation.x = -d.amt * 1.5; d.group.rotation.y = 0; }
     else { d.group.rotation.y = d.amt * d.dir * 1.85; d.group.rotation.x = 0; }
@@ -8243,7 +8367,7 @@ var GL3D = (function(){
       pivot.userData.part = { unitId: u.id, kind: "door", idx: idx };
       _parent.add(pivot);
       // dir is chosen so the door swings OUT of the unit, toward the room.
-      doors.push({ group: pivot, dir: hs === -1 ? -1 : 1, flap: up, mode: mode, baseZ: _z + 0.012, unitId: u.id, idx: idx, amt: partOpenTarget(u.id, "door", idx) });
+      doors.push({ group: pivot, inner: inner, doorW: doorW, hs: hs, dir: hs === -1 ? -1 : 1, flap: up, mode: mode, baseZ: _z + 0.012, unitId: u.id, idx: idx, amt: partOpenTarget(u.id, "door", idx) });
     }
     if (hasBays(u) && doorZoneH > 0.1){
       // v87 (Ahmed): fronts per custom opening at bayLayout positions
@@ -8792,6 +8916,7 @@ var GL3D = (function(){
         grp.add(lab);
       }
     });
+    applyDoorLinks(data); // v88: bifold followers ride on their primary doors
     // appliances
     getAppliances(data).forEach(function(a){
       var t = applianceType(a.type);
@@ -8892,6 +9017,10 @@ var GL3D = (function(){
     // v37: open/close one door or drawer alone. If the global "فتح الضلف" switch has everything
     // open, this closes just the tapped part and keeps the rest open.
     var u = findUnit(part.unitId); if (!u) return;
+    if (part.kind === "door"){ // v88: tapping a bifold follower toggles its primary
+      var _f = doorFollowOf(u, part.idx);
+      if (_f){ var _pu = findUnit(_f.unit); if (_pu){ part = { unitId: _pu.id, kind: "door", idx: _f.door }; u = _pu; } }
+    }
     u.openParts = u.openParts || {};
     var key = (part.kind === "door" ? "d" : "w") + part.idx;
     if (state.doorsOpen){
@@ -8902,6 +9031,10 @@ var GL3D = (function(){
       u.openParts[key] = false;
     } else {
       u.openParts[key] = !u.openParts[key];
+    }
+    if (part.kind === "door"){ // v88: keep the follower's own key in sync with the primary
+      var _fol = doorFollowerOf(lastData, part.unitId, part.idx);
+      if (_fol){ var _fu = findUnit(_fol.unitId); if (_fu){ _fu.openParts = _fu.openParts || {}; _fu.openParts["d" + _fol.door] = u.openParts[key]; } }
     }
     saveDraft();
   }
@@ -9064,7 +9197,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v87.4 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
