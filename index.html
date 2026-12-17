@@ -662,7 +662,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.7</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.8</b></p>
   </footer>
 </main>
 
@@ -5638,8 +5638,31 @@ function renderPlan(){
     else if (u.wall === "left"){ x = ox; y = oy + u.offset * sc; w = u.depth * sc; h = u.width * sc; }
     else if (u.wall === "front"){ x = ox + (RW - u.offset - u.width) * sc; y = oy + PH - u.depth * sc; w = u.width * sc; h = u.depth * sc; }
     else { x = ox + PW - u.depth * sc; y = oy + RD * sc - (u.offset + u.width) * sc; w = u.depth * sc; h = u.width * sc; }
-    svg += planRect(x, y, w, h, "#f4e8d8", "#8a6844", unitLabel(u), (u.width / 10) + " سم");
-    if (unitDiagonal(u)){
+    var _olPlan = (u.footprint && u.footprint.length >= 3)
+      ? { pts: u.footprint, doorEdges: (u.doorEdges || []).reduce(function(o, ei){ o[ei] = true; return o; }, {}) }
+      : (unitDiagonal(u) || (getNotch(u).w > 0 && getNotch(u).d > 0)) ? d2dUnitOutlineLocal(u) : null;
+    if (_olPlan){
+      // v88.8 (Ahmed): 2D plan draws the unit's real outline, not a rectangle
+      var _roomPt = function(q){
+        if (u.wall === "back") return [u.offset + q[0], q[1]];
+        if (u.wall === "left") return [q[1], u.offset + q[0]];
+        if (u.wall === "front") return [RW - u.offset - q[0], RD - q[1]];
+        return [RW - q[1], RD - u.offset - q[0]];
+      };
+      svg += '<polygon points="' + _olPlan.pts.map(function(q){ var rp = _roomPt(q); return (ox + rp[0]*sc).toFixed(1) + ',' + (oy + rp[1]*sc).toFixed(1); }).join(' ') +
+        '" fill="#f4e8d8" stroke="#8a6844" stroke-width="1.5"/>';
+      _olPlan.pts.forEach(function(q, ei){
+        if (!_olPlan.doorEdges[ei]) return;
+        var r = _olPlan.pts[(ei + 1) % _olPlan.pts.length];
+        var a2 = _roomPt(q), b2 = _roomPt(r);
+        svg += '<line x1="' + (ox + a2[0]*sc).toFixed(1) + '" y1="' + (oy + a2[1]*sc).toFixed(1) + '" x2="' + (ox + b2[0]*sc).toFixed(1) + '" y2="' + (oy + b2[1]*sc).toFixed(1) + '" stroke="#8a6844" stroke-width="3"/>';
+      });
+      svg += '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (y + h / 2 - 2).toFixed(1) + '" text-anchor="middle" font-size="9" font-weight="bold">' + esc(unitLabel(u)) + '</text>' +
+        '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (y + h / 2 + 10).toFixed(1) + '" text-anchor="middle" font-size="9">' + (u.width / 10) + ' سم</text>';
+    } else {
+      svg += planRect(x, y, w, h, "#f4e8d8", "#8a6844", unitLabel(u), (u.width / 10) + " سم");
+    }
+    if (false && unitDiagonal(u)){
       var _LA = (u.width - cornerB(u)) * sc, _LB = (u.depth - cornerD(u)) * sc;
       var dx1 = u.wall === "back" ? x + w : u.wall === "left" ? x + w - _LB : u.wall === "front" ? x : x;
       var dy1 = u.wall === "back" ? y + h - _LB : u.wall === "left" ? y : u.wall === "front" ? y + h - _LB : y + h - _LA;
@@ -5903,16 +5926,29 @@ function renderPlan(){
         }
         sTop += '</svg>';
         s = '<div class="unit-views">' + sTop + s + '</div>';
-      } else if (unitDiagonal(u)){
+      } else if (unitDiagonal(u) || (u.footprint && u.footprint.length >= 3)){
         // v88.5 (Ahmed): diagonal corner sketch from its real outline — pentagon
         // top, front segment, angled door face and side face in cabinet
         // projection, plus a detailed top view. (Was: plain box, no diagonal.)
+        // v88.8 (Ahmed): drawn/footprint units get the same real-shape sketch
+        // instead of a plain box that does not match the 3D/2D shape.
         cornerArm = { aWm: 0, aDm: 0 };
         var f = 0.8;
-        var ol = d2dUnitOutlineLocal(u);
+        var _isDiag = unitDiagonal(u);
+        var ol;
+        if (_isDiag) ol = d2dUnitOutlineLocal(u);
+        else {
+          var _deObj = {}; (u.doorEdges || []).forEach(function(ei){ _deObj[ei] = true; });
+          ol = { pts: u.footprint, doorEdges: _deObj, notchEdges: [] };
+        }
+        var _minX = Math.min.apply(null, ol.pts.map(function(q){ return q[0]; }));
+        var _maxX = Math.max.apply(null, ol.pts.map(function(q){ return q[0]; }));
+        var _minZ = Math.min.apply(null, ol.pts.map(function(q){ return q[1]; }));
+        var _maxZ = Math.max.apply(null, ol.pts.map(function(q){ return q[1]; }));
+        var _bw = Math.max(10, _maxX - _minX), _bd = Math.max(10, _maxZ - _minZ);
         var aw = W - mL - mR, ah = H - mT - mB;
-        var sc2 = Math.min(aw / (u.width + u.depth * f), ah / (u.height + u.depth * f));
-        var wPx = u.width * sc2, hPx = u.height * sc2, dOff = u.depth * sc2 * f;
+        var sc2 = Math.min(aw / (_bw + _bd * f), ah / (u.height + _bd * f));
+        var wPx = _bw * sc2, hPx = u.height * sc2, dOff = _bd * sc2 * f;
         var px = mL + (aw - (wPx + dOff)) / 2, py = mT + dOff + (ah - (hPx + dOff)) / 2;
         // v88.6: pick the cabinet-projection side that makes the diagonal door
         // face readable (on side walls it can collapse edge-on otherwise)
@@ -5925,8 +5961,8 @@ function renderPlan(){
         }
         var P = function(x, y, z){
           return _mirror
-            ? [px + dOff + x*sc2 - (u.depth - z)*sc2*f, py + (u.height - y)*sc2 - (u.depth - z)*sc2*f]
-            : [px + x*sc2 + (u.depth - z)*sc2*f, py + (u.height - y)*sc2 - (u.depth - z)*sc2*f];
+            ? [px + dOff + (x - _minX)*sc2 - (_maxZ - z)*sc2*f, py + (u.height - y)*sc2 - (_maxZ - z)*sc2*f]
+            : [px + (x - _minX)*sc2 + (_maxZ - z)*sc2*f, py + (u.height - y)*sc2 - (_maxZ - z)*sc2*f];
         };
         var pt = function(q){ return f1(q[0]) + ',' + f1(q[1]); };
         var poly = function(pts, fill){ return '<polygon points="' + pts.map(pt).join(' ') + '" fill="' + fill + '" stroke="#333" stroke-width="1.2"/>'; };
@@ -5947,12 +5983,13 @@ function renderPlan(){
               (mx - nx - cxm) * (mx - nx - cxm) + (mz - nz - czm) * (mz - nz - czm)){ nx = -nx; nz = -nz; }
           if ((_mirror ? nx < -1 : nx > 1) || nz > 1)
             faces.push({ ei: ei, q: q, r: r, nz: nz, door: !!ol.doorEdges[ei],
+              open: (u.openEdges || []).indexOf(ei) >= 0,
               notch: (ol.notchEdges || []).indexOf(ei) >= 0 });
         });
         faces.sort(function(a, b){ return (a.door ? 1 : 0) - (b.door ? 1 : 0) || a.nz - b.nz; });
         var k = unitKind(u), topHandle = (k === "wall" || k === "top");
         faces.forEach(function(fc){
-          var fill = fc.door ? '#fff' : fc.notch ? '#e8e8e8' : (Math.abs(fc.q[1] - fc.r[1]) < 1 ? '#fff' : '#c8c8c8');
+          var fill = fc.door ? '#fff' : fc.open ? '#eaf5ea' : fc.notch ? '#e8e8e8' : (Math.abs(fc.q[1] - fc.r[1]) < 1 ? '#fff' : '#c8c8c8');
           s += poly([P(fc.q[0],0,fc.q[1]), P(fc.r[0],0,fc.r[1]), P(fc.r[0],u.height,fc.r[1]), P(fc.q[0],u.height,fc.q[1])], fill);
           if (fc.door){
             // door inset + handle near the front (free) end of the diagonal
@@ -5989,16 +6026,29 @@ function renderPlan(){
         s += '</svg>';
         // detailed top view: outline with door edge thick, notch and segment dims
         var PW2 = 220, PH2 = 170, pmL = 40, pmT = 24, pmR = 46, pmB = 28;
-        var scP = Math.min((PW2 - pmL - pmR) / u.width, (PH2 - pmT - pmB) / u.depth);
+        var scP = Math.min((PW2 - pmL - pmR) / _bw, (PH2 - pmT - pmB) / _bd);
         var ox = pmL, oy = pmT;
+        var TX = function(q){ return ox + (q[0] - _minX) * scP; };
+        var TY = function(q){ return oy + (q[1] - _minZ) * scP; };
         var sTop = '<svg width="' + PW2 + '" height="' + PH2 + '" viewBox="0 0 ' + PW2 + ' ' + PH2 + '" style="background:#fff">';
-        sTop += '<polygon points="' + ol.pts.map(function(q){ return f1(ox+q[0]*scP) + ',' + f1(oy+q[1]*scP); }).join(' ') + '" fill="#fff" stroke="#333" stroke-width="1.5"/>';
+        sTop += '<polygon points="' + ol.pts.map(function(q){ return f1(TX(q)) + ',' + f1(TY(q)); }).join(' ') + '" fill="#fff" stroke="#333" stroke-width="1.5"/>';
         ol.pts.forEach(function(q, ei){
-          if (!ol.doorEdges[ei]) return;
           var r = ol.pts[(ei + 1) % ol.pts.length];
-          sTop += '<line x1="' + f1(ox+q[0]*scP) + '" y1="' + f1(oy+q[1]*scP) + '" x2="' + f1(ox+r[0]*scP) + '" y2="' + f1(oy+r[1]*scP) + '" stroke="#333" stroke-width="3"/>';
+          if (ol.doorEdges[ei])
+            sTop += '<line x1="' + f1(TX(q)) + '" y1="' + f1(TY(q)) + '" x2="' + f1(TX(r)) + '" y2="' + f1(TY(r)) + '" stroke="#333" stroke-width="3"/>';
+          if ((u.openEdges || []).indexOf(ei) >= 0)
+            sTop += '<line x1="' + f1(TX(q)) + '" y1="' + f1(TY(q)) + '" x2="' + f1(TX(r)) + '" y2="' + f1(TY(r)) + '" stroke="#2e7d32" stroke-width="2.5" stroke-dasharray="5,3"/>';
+          if (!_isDiag){
+            var _el = Math.hypot(r[0]-q[0], r[1]-q[1]) / 10;
+            if (_el >= 3)
+              sTop += '<text x="' + f1((TX(q)+TX(r))/2) + '" y="' + f1((TY(q)+TY(r))/2 - 3) + '" text-anchor="middle" font-size="9" fill="#2e7d32" font-weight="bold">' + (Math.round(_el*10)/10) + '</text>';
+          }
         });
-        if (_nt.w > 0 && _nt.d > 0){
+        if (!_isDiag){
+          sTop += dimHk(ox, ox + _bw*scP, oy + _bd*scP + 16, (_bw/10) + "");
+          sTop += dimVk(ox - 12, oy, oy + _bd*scP, (_bd/10) + "");
+        }
+        if (_isDiag && _nt.w > 0 && _nt.d > 0){
           var atStart = (_nt.side === "left") === (u.wall === "back" || u.wall === "front");
           var nx0 = atStart ? ox : ox + (u.width - _nt.w) * scP, nx1 = atStart ? ox + _nt.w * scP : ox + u.width * scP;
           sTop += '<text x="' + f1((nx0+nx1)/2) + '" y="' + f1(oy + _nt.d*scP/2 + 3) + '" text-anchor="middle" font-size="10" fill="#c0392b" font-weight="bold">خلع</text>';
@@ -6007,16 +6057,17 @@ function renderPlan(){
           sTop += dimVk(ox + u.width*scP + 12, oy, oy + _nt.d*scP, (_nt.d/10) + "");
           sTop += dimVk(ox + u.width*scP + 12, oy + _nt.d*scP, oy + u.depth*scP, ((u.depth - _nt.d)/10) + "");
         }
-        var _b = cornerB(u), _dd = cornerD(u);
+        var _b = _isDiag ? cornerB(u) : 0, _dd = _isDiag ? cornerD(u) : 0;
         var _rightDiag = (u.offset + u.width) >= wallLength(data, u.wall) - 10;
-        if (_rightDiag){
+        if (!_isDiag){ /* footprint dims above */ }
+        else if (_rightDiag){
           sTop += dimHk(ox, ox + _b*scP, oy + u.depth*scP + 16, (_b/10) + "");
           sTop += dimHk(ox + _b*scP, ox + u.width*scP, oy + u.depth*scP + 16, ((u.width - _b)/10) + "");
         } else {
           sTop += dimHk(ox, ox + (u.width - _b)*scP, oy + u.depth*scP + 16, ((u.width - _b)/10) + "");
           sTop += dimHk(ox + (u.width - _b)*scP, ox + u.width*scP, oy + u.depth*scP + 16, (_b/10) + "");
         }
-        sTop += dimVk(ox - 12, oy, oy + u.depth*scP, (u.depth/10) + "");
+        if (_isDiag) sTop += dimVk(ox - 12, oy, oy + u.depth*scP, (u.depth/10) + "");
         sTop += '</svg>';
         s = '<div class="unit-views">' + sTop + s + '</div>';
       } else {
@@ -6112,6 +6163,17 @@ function renderPlan(){
         });
         _openLine = '<p>الفتحات صافي: ' + _layB.map(function(b){ return _fmtB(b.width); }).join(' + ') +
           ' سم — الضلف/الوشوش: ' + _frontsB.join(' / ') + ' سم</p>';
+      } else if (u.footprint && u.footprint.length >= 3 && (u.doorEdges || []).length){
+        var _ded4 = state.dedSet || {};
+        var _conn24 = ((_ded4.connector || 2.5) + (_ded4.extraConnector || 0)) * 20;
+        var _segs4 = (u.doorEdges || []).map(function(ei){
+          var a = u.footprint[ei], b = u.footprint[(ei + 1) % u.footprint.length];
+          return Math.hypot(b[0]-a[0], b[1]-a[1]);
+        });
+        var _ms4 = doorMountSizes(u, data, _segs4, u.height, _conn24, 1, (data.handleStyle || "bar") === "gola", _segs4);
+        var _fmt4 = function(v){ return Math.round(v / 10 * 100) / 100; };
+        _openLine = '<p>أضلاع الضلف: ' + _segs4.map(_fmt4).join(' / ') +
+          ' سم — الضلف: ' + _ms4.map(function(m, di){ return _fmt4(doorSizeOf(u, di, m.w, m.h).w); }).join(' / ') + ' سم</p>';
       } else if (unitDiagonal(u) && (u.doors || 0) > 0){
         // v88.5: the diagonal door opening is the diagonal edge, not the width
         var _ded3 = state.dedSet || {};
@@ -9410,7 +9472,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.7 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.8 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
