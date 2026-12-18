@@ -234,6 +234,7 @@ main{padding-bottom:40px}
       <button type="button" class="btn" id="btnRedo" title="إعادة الخطوة (Ctrl+Shift+Z)">↪ إعادة</button>
       <button type="button" class="btn" id="btnClient" title="عرض نظيف للعميل من غير أزرار التعديل — ورابط مشاركة يفتحه من جهازه">👁 عرض العميل</button>
       <button type="button" class="btn" id="btnExportFile" title="يحفظ المشروع كملف على جهازك تقدر تبعته واتساب لأي حد يفتحه من المصمم ويكمل عليه">⬇ تصدير ملف</button>
+      <button type="button" class="btn" id="btnShareEditLink" title="رابط فيه المشروع مضغوط — ابعته واتساب وافتحه على جهاز تاني وكمل تصميم المطبخ من آخر حفظ">🔗 رابط تكملة المشروع (واتساب)</button>
       <button type="button" class="btn" id="btnImportFile" title="يفتح ملف مشروع مبعوت لك من المصمم">⬆ استيراد ملف</button>
       <input type="file" id="fileImport" accept=".json,application/json" class="hidden">
       <span id="projExtra" class="hidden" style="display:contents">
@@ -253,7 +254,6 @@ main{padding-bottom:40px}
   <span>👁 عرض العميل — للعرض فقط</span>
   <span id="clientBannerName" style="font-weight:400"></span>
   <button type="button" class="btn" id="btnCopyClientLink">🔗 نسخ رابط العميل</button>
-  <button type="button" class="btn" id="btnShareEditLink" title="رابط فيه المشروع مضغوط — ابعته واتساب وافتحه على جهاز تاني وكمل تصميم المطبخ من آخر حفظ">🔗 رابط تكملة المشروع (واتساب)</button>
   <button type="button" class="btn" id="btnExitClient">رجوع للتعديل</button>
 </div>
 
@@ -664,7 +664,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.14</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.15</b></p>
   </footer>
 </main>
 
@@ -9765,7 +9765,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.14 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.15 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
