@@ -662,7 +662,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.11</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.12</b></p>
   </footer>
 </main>
 
@@ -5417,7 +5417,7 @@ function renderCut(){
       var _layW = bayLayout(u);
       var _sumW = _layW.reduce(function(s, b){ return s + b.width; }, 0);
       var _dedW = dedSet();
-      var _netW = u.width - ((_dedW.connector || 2.5) + (_dedW.extraConnector || 0)) * 10 * (u.bays.length + 1);
+      var _netW = u.width - ((_dedW.connector || 2.5) + (_dedW.extraConnector || 0)) * 10 * (bayDividers(u) + 2); // v88.11: fixed bay replaces its divider
       if (_sumW > _netW + 1)
         _warns.push(unitLabel(u) + ": مجموع الفتحات الصافي " + Math.round(_sumW / 10) + " سم أكبر من صافي الوحدة " + Math.round(_netW / 10) + " سم");
       else if (_sumW < _netW - 1) // v87.3: all openings fixed but short of the unit net
@@ -9660,7 +9660,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.11 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.12 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
