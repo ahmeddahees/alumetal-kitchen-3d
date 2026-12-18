@@ -662,7 +662,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.10</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.11</b></p>
   </footer>
 </main>
 
@@ -2040,28 +2040,36 @@ function saveDedSet(){ lsSet(LS_DEDSET, state.dedSet); }
 function loadLeftovers(){ var l = lsGet(LS_LEFT, []); return Array.isArray(l) ? l.filter(function(x){ return isFinite(x) && x > 0; }) : []; }
 function saveLeftovers(list){ lsSet(LS_LEFT, list); }
 function hasBays(u){ return !!(u && Array.isArray(u.bays) && u.bays.length); } // v87 (Ahmed): custom openings
+function bayDividers(u){ // v88.11 (Ahmed): a fixed bay (ثابت) replaces the divider beside it
+  if (!hasBays(u)) return 0;
+  var n = 0;
+  for (var i = 0; i < u.bays.length - 1; i++)
+    if (u.bays[i].kind !== "fixed" && u.bays[i + 1].kind !== "fixed") n++;
+  return n;
+}
 function bayTotals(u){
   var doors = 0, drawers = 0;
   if (hasBays(u)) u.bays.forEach(function(b){
     if (b.kind === "doors") doors += Math.max(0, b.count || 0);
     else if (b.kind === "drawers") drawers += Math.max(0, b.count || 0);
   });
-  return { doors: doors, drawers: drawers, dividers: hasBays(u) ? u.bays.length - 1 : 0 };
+  return { doors: doors, drawers: drawers, dividers: bayDividers(u) };
 }
 function bayLayout(u){ // v87: net openings viewer-left→right; w>0 fixed net mm, w=0 auto share
   if (!hasBays(u)) return null;
   var ded = (typeof state !== "undefined" && state.dedSet) || {};
   var thick = ((ded.connector || 2.5) + (ded.extraConnector || 0)) * 10;
   var n = u.bays.length;
-  var netTotal = Math.max(0, u.width - thick * 2 - (n - 1) * thick);
+  var netTotal = Math.max(0, u.width - thick * 2 - bayDividers(u) * thick);
   var fixed = 0, autos = 0;
   u.bays.forEach(function(b){ if (b.w > 0) fixed += b.w; else autos++; });
   var autoW = autos ? Math.max(0, netTotal - fixed) / autos : 0;
   var out = [], x = thick;
   u.bays.forEach(function(b){
     var w = b.w > 0 ? b.w : autoW;
-    out.push({ kind: b.kind, count: Math.max(0, b.count || 0), x0: x, width: w });
-    x += w + thick;
+    out.push({ kind: b.kind, count: Math.max(0, b.count || 0), x0: x, width: w, fw: b.fw || 0, fh: b.fh || 0 });
+    var _nx = u.bays[out.length];
+    x += w + ((_nx && b.kind !== "fixed" && _nx.kind !== "fixed") ? thick : 0);
   });
   return out;
 }
@@ -2089,10 +2097,10 @@ function baysPatch(bays){ // keep doors/drawers/dividers synced with the custom 
     else if (b.kind === "drawers") drawers += Math.max(0, b.count || 0);
   });
   return { bays: bays, doors: doors, drawers: drawers,
-           dividers: bays && bays.length ? bays.length - 1 : 0, dividerAfter: null, dividerPos: null };
+           dividers: bayDividers({ bays: bays }), dividerAfter: null, dividerPos: null };
 }
 function unitDividers(u){
-  if (hasBays(u)) return u.bays.length - 1;
+  if (hasBays(u)) return bayDividers(u);
   return u.dividers == null ? Math.max(0, (u.doors || 0) - 1) : u.dividers;
 }
 function doorGlazed(u, di){ // v48.2.1: per-door material — u.doorMats overrides u.doorStyle per door
@@ -2682,6 +2690,14 @@ function cutUnit(u, data, ded){
           _bayHandleLens.push(_ds.w);
           _dIdx++;
         }
+      } else if (b.kind === "fixed"){
+        // v88.11 (Ahmed): fixed panel — width = bay net width, height inside-to-inside
+        // (H - frame), 45 chamfer; manual fw/fh override; no handle/hinges
+        var _fxw = b.fw > 0 ? b.fw : b.width;
+        var _fxh = b.fh > 0 ? b.fh : (H - conn2);
+        addCut(doors, "عرض — ثابت (شطف 45°)", _fxw, 2);
+        addCut(doors, "ارتفاع — ثابت (شطف 45°)", _fxh, 2);
+        addSheet(infill, "ثابت — حشو", _fxw - gap, _fxh - gap, ded.doorFaces, sheet);
       } else if (b.kind === "drawers" && b.count > 0){
         var _fw = b.width + 23;
         var _fh = ((H - conn2) + 23) / b.count - (isGola ? 31.75 / b.count : 0);
@@ -4777,7 +4793,7 @@ function renderEditor(sel){
       });
       dm.appendChild(act);
       var hint = document.createElement("p"); hint.className = "tiny dim";
-      hint.textContent = "فعّله علشان تبني الوحدة بنفسك: فتحة ضلف وفتحات أدراج ومفتوحة، بعرض صافي لكل فتحة.";
+      hint.textContent = "فعّله علشان تبني الوحدة بنفسك: فتحة ضلف وأدراج ومفتوحة وثابت (الثابت بيغني عن الفاصل اللي جنبه)، بعرض صافي لكل فتحة.";
       dm.appendChild(hint);
       return;
     }
@@ -4787,26 +4803,26 @@ function renderEditor(sel){
       lab.textContent = "فتحة " + (bi + 1) + ":";
       line.appendChild(lab);
       var ksel = document.createElement("select");
-      [["doors", "ضلف"], ["drawers", "أدراج"], ["open", "مفتوحة"]].forEach(function(o){
+      [["doors", "ضلف"], ["drawers", "أدراج"], ["open", "مفتوحة"], ["fixed", "ثابت"]].forEach(function(o){
         var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; ksel.appendChild(op);
       });
       ksel.value = b.kind;
       ksel.addEventListener("change", function(){
         var u2 = selectedUnit(); if (!u2 || !hasBays(u2)) return;
-        var arr = u2.bays.map(function(x){ return { kind: x.kind, count: x.count, w: x.w }; });
+        var arr = u2.bays.map(function(x){ return { kind: x.kind, count: x.count, w: x.w, fw: x.fw || 0, fh: x.fh || 0 }; });
         arr[bi].kind = ksel.value;
-        if (ksel.value === "open") arr[bi].count = 0;
+        if (ksel.value === "open" || ksel.value === "fixed") arr[bi].count = 0;
         else if (!(arr[bi].count > 0)) arr[bi].count = 1;
         commit(arr);
       });
       line.appendChild(ksel);
       var cnt = document.createElement("input");
       cnt.type = "number"; cnt.min = "0"; cnt.max = "10"; cnt.step = "1"; cnt.style.width = "56px";
-      cnt.value = b.count || 0; cnt.disabled = b.kind === "open";
+      cnt.value = b.count || 0; cnt.disabled = b.kind === "open" || b.kind === "fixed";
       cnt.setAttribute("aria-label", "عدد فتحة " + (bi + 1));
       cnt.addEventListener("change", function(){
         var u2 = selectedUnit(); if (!u2 || !hasBays(u2)) return;
-        var arr = u2.bays.map(function(x){ return { kind: x.kind, count: x.count, w: x.w }; });
+        var arr = u2.bays.map(function(x){ return { kind: x.kind, count: x.count, w: x.w, fw: x.fw || 0, fh: x.fh || 0 }; });
         var v = parseInt(cnt.value, 10);
         arr[bi].count = isFinite(v) ? Math.max(0, Math.min(10, v)) : 0;
         commit(arr);
@@ -4822,12 +4838,33 @@ function renderEditor(sel){
       win.setAttribute("aria-label", "عرض فتحة " + (bi + 1) + " الصافي بالسم");
       win.addEventListener("change", function(){
         var u2 = selectedUnit(); if (!u2 || !hasBays(u2)) return;
-        var arr = u2.bays.map(function(x){ return { kind: x.kind, count: x.count, w: x.w }; });
+        var arr = u2.bays.map(function(x){ return { kind: x.kind, count: x.count, w: x.w, fw: x.fw || 0, fh: x.fh || 0 }; });
         var v = parseFloat(win.value);
         arr[bi].w = (isFinite(v) && v > 0) ? Math.round(v * 10) : 0;
         commit(arr);
       });
       line.appendChild(win);
+      if (b.kind === "fixed"){
+        // v88.11: editable fixed-panel cut size (empty = auto bay width x H-frame)
+        [["fw", "عرض الثابت", _autoW ? _autoW.width / 10 : 0],
+         ["fh", "ارتفاع الثابت", (u.height - (((dedSet().connector || 2.5) + (dedSet().extraConnector || 0)) * 20)) / 10]].forEach(function(f){
+          var fl = document.createElement("span"); fl.className = "dim"; fl.textContent = f[1] + " (سم)";
+          line.appendChild(fl);
+          var fin = document.createElement("input");
+          fin.type = "number"; fin.min = "0"; fin.step = "0.5"; fin.style.width = "80px";
+          fin.placeholder = "تلقائي " + (Math.round(f[2] * 100) / 100);
+          if (b[f[0]] > 0) fin.value = b[f[0]] / 10;
+          fin.setAttribute("aria-label", f[1] + " فتحة " + (bi + 1) + " بالسم");
+          fin.addEventListener("change", function(){
+            var u2 = selectedUnit(); if (!u2 || !hasBays(u2)) return;
+            var arr = u2.bays.map(function(x){ return { kind: x.kind, count: x.count, w: x.w, fw: x.fw || 0, fh: x.fh || 0 }; });
+            var v = parseFloat(fin.value);
+            arr[bi][f[0]] = (isFinite(v) && v > 0) ? Math.round(v * 10) : 0;
+            commit(arr);
+          });
+          line.appendChild(fin);
+        });
+      }
       [["↑", -1], ["↓", 1]].forEach(function(mv){
         var mb = document.createElement("button"); mb.type = "button"; mb.className = "swatch";
         mb.textContent = mv[0];
@@ -4835,7 +4872,7 @@ function renderEditor(sel){
         mb.disabled = (bi + mv[1] < 0 || bi + mv[1] >= u.bays.length);
         mb.addEventListener("click", function(){
           var u2 = selectedUnit(); if (!u2 || !hasBays(u2)) return;
-          var arr = u2.bays.map(function(x){ return { kind: x.kind, count: x.count, w: x.w }; });
+          var arr = u2.bays.map(function(x){ return { kind: x.kind, count: x.count, w: x.w, fw: x.fw || 0, fh: x.fh || 0 }; });
           var tmp = arr[bi]; arr[bi] = arr[bi + mv[1]]; arr[bi + mv[1]] = tmp;
           commit(arr);
         });
@@ -4846,7 +4883,7 @@ function renderEditor(sel){
       del.disabled = u.bays.length <= 1;
       del.addEventListener("click", function(){
         var u2 = selectedUnit(); if (!u2 || !hasBays(u2) || u2.bays.length <= 1) return;
-        var arr = u2.bays.map(function(x){ return { kind: x.kind, count: x.count, w: x.w }; });
+        var arr = u2.bays.map(function(x){ return { kind: x.kind, count: x.count, w: x.w, fw: x.fw || 0, fh: x.fh || 0 }; });
         arr.splice(bi, 1);
         commit(arr);
       });
@@ -4857,7 +4894,7 @@ function renderEditor(sel){
     var _layS = bayLayout(u);
     var _sumS = _layS.reduce(function(a, b){ return a + b.width; }, 0);
     var _dedS = dedSet();
-    var _netS = u.width - ((_dedS.connector || 2.5) + (_dedS.extraConnector || 0)) * 10 * (u.bays.length + 1);
+    var _netS = u.width - ((_dedS.connector || 2.5) + (_dedS.extraConnector || 0)) * 10 * (bayDividers(u) + 2);
     var _fmtS = function(v){ return Math.round(v / 10 * 100) / 100; };
     sum.textContent = "الفتحات صافي: " + _layS.map(function(b){ return _fmtS(b.width); }).join(" + ") +
       " = " + _fmtS(_sumS) + " من صافي الوحدة " + _fmtS(_netS) + " سم — سيب العرض فاضي للتلقائي";
@@ -4874,7 +4911,7 @@ function renderEditor(sel){
     add.textContent = "+ فتحة";
     add.addEventListener("click", function(){
       var u2 = selectedUnit(); if (!u2 || !hasBays(u2)) return;
-      var arr = u2.bays.map(function(x){ return { kind: x.kind, count: x.count, w: x.w }; });
+      var arr = u2.bays.map(function(x){ return { kind: x.kind, count: x.count, w: x.w, fw: x.fw || 0, fh: x.fh || 0 }; });
       arr.push({ kind: "doors", count: 1, w: 0 });
       commit(arr);
     });
@@ -5595,6 +5632,8 @@ function renderPlan(){
           var hy2 = topH2 ? py + hPx - Math.max(5, hPx * 0.07) : py + Math.max(5, hPx * 0.07);
           for (i = 0; i < b.count; i++)
             out += hBar2(bx + bw2 * (i + 0.5) / b.count, hy2, Math.max(8, Math.min(22, bw2 * 0.22)));
+        } else if (b.kind === "fixed"){
+          out += '<text x="' + (bx + bw2 / 2).toFixed(1) + '" y="' + (py + hPx / 2).toFixed(1) + '" text-anchor="middle" font-size="10" fill="#555">ثابت</text>';
         } else if (b.kind === "drawers" && b.count > 0){
           for (j = 1; j < b.count; j++){
             var ly2 = py + hPx * j / b.count;
@@ -6230,6 +6269,8 @@ function renderPlan(){
             for (var q = 0; q < b.count; q++) _frontsB.push(_fmtB((b.width + 23) / b.count));
           else if (b.kind === "drawers" && b.count > 0)
             _frontsB.push("وش درج " + _fmtB(b.width + 23) + "×" + b.count);
+          else if (b.kind === "fixed")
+            _frontsB.push("ثابت " + _fmtB(b.fw > 0 ? b.fw : b.width) + "×" + _fmtB(b.fh > 0 ? b.fh : u.height - 50));
         });
         _openLine = '<p>الفتحات صافي: ' + _layB.map(function(b){ return _fmtB(b.width); }).join(' + ') +
           ' سم — الضلف/الوشوش: ' + _frontsB.join(' / ') + ' سم</p>';
@@ -8783,6 +8824,16 @@ var GL3D = (function(){
             _dri++;
           }
         }
+        else if (b.kind === "fixed"){
+          // v88.11: fixed front panel, no handle, does not open
+          var fp2 = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.05, bw - 0.006), doorZoneH, 0.018), sheetMat);
+          fp2.position.set(bx0 + bw / 2, doorZoneY, frontZ + 0.012);
+          fp2.castShadow = true;
+          grp.add(fp2);
+          var ff2 = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.05, bw - 0.006), 0.02, 0.006), profileMat);
+          ff2.position.set(bx0 + bw / 2, doorZoneY + doorZoneH / 2 - 0.014, frontZ + 0.02);
+          grp.add(ff2);
+        }
         // open bay: hollow, shelves already rendered above
       });
     } else if (u.doors > 0 && doorZoneH > 0.1){
@@ -9609,7 +9660,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.10 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.11 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
