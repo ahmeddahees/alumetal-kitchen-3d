@@ -253,6 +253,7 @@ main{padding-bottom:40px}
   <span>👁 عرض العميل — للعرض فقط</span>
   <span id="clientBannerName" style="font-weight:400"></span>
   <button type="button" class="btn" id="btnCopyClientLink">🔗 نسخ رابط العميل</button>
+  <button type="button" class="btn" id="btnShareEditLink" title="رابط فيه المشروع مضغوط — ابعته واتساب وافتحه على جهاز تاني وكمل تصميم المطبخ من آخر حفظ">🔗 رابط تكملة المشروع (واتساب)</button>
   <button type="button" class="btn" id="btnExitClient">رجوع للتعديل</button>
 </div>
 
@@ -663,7 +664,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.13</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.14</b></p>
   </footer>
 </main>
 
@@ -4193,12 +4194,8 @@ function exportProjectFile(){
   downloadFile(fname, json, "application/json");
   setStatus("اتحفظ الملف «" + fname + "» على جهازك — ابعته لأي حد يفتحه من المصمم", "ok");
 }
-function importProjectFile(file){
-  var rd = new FileReader();
-  rd.onload = function(){
-    var obj;
-    try { obj = JSON.parse(rd.result); } catch (e){ setStatus("الملف ده مش ملف مشروع سليم", "err"); return; }
-    if (!obj || !obj.data || !Array.isArray(obj.data.units)){ setStatus("الملف ده مش ملف مشروع من المصمم", "err"); return; }
+function applyImportedProject(obj){
+    if (!obj || !obj.data || !Array.isArray(obj.data.units)){ setStatus("ده مش مشروع سليم من المصمم", "err"); return false; }
     if (obj.dedSet && typeof obj.dedSet === "object"){
       var _ds = {};
       for (var _k in DED_DEFAULTS) _ds[_k] = (obj.dedSet[_k] != null) ? obj.dedSet[_k] : DED_DEFAULTS[_k];
@@ -4232,7 +4229,15 @@ function importProjectFile(file){
     }
     if (!storeProjects(list)){ setStatus("اتفتح المشروع بس ما اتحفظش على الجهاز (مساحة التخزين ممتلئة؟)", "err"); }
     loadProjectById(id);
-    setStatus("اتفتح المشروع «" + name + "» من الملف " + (updated ? "واتحدّثت نسخته عندك" : "واتحفظ عندك") + (obj.prices ? " — واتطبقت أسعار الملف" : "") + (dropped ? " — وتخطيت " + dropped + " وحدة مش مدعومة في النسخة دي" : ""), "ok", true);
+    setStatus("اتفتح المشروع «" + name + "» " + (updated ? "واتحدّثت نسخته عندك" : "واتحفظ عندك") + " — كمل تصميمك من آخر حفظ" + (dropped ? " — وتخطيت " + dropped + " وحدة مش مدعومة في النسخة دي" : ""), "ok", true);
+    return true;
+}
+function importProjectFile(file){
+  var rd = new FileReader();
+  rd.onload = function(){
+    var obj;
+    try { obj = JSON.parse(rd.result); } catch (e){ setStatus("الملف ده مش ملف مشروع سليم", "err"); return; }
+    applyImportedProject(obj);
   };
   rd.onerror = function(){ setStatus("ما قدرتش أقرا الملف", "err"); };
   rd.readAsText(file);
@@ -7910,6 +7915,60 @@ function copyClientLink(){
   if (navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(url).then(done, function(){ prompt("انسخ رابط العميل:", url); }); }
   else { prompt("انسخ رابط العميل:", url); }
 }
+// v88.14 (Ahmed): continue-the-kitchen link — the project itself, gzip-compressed
+// into the URL hash, so he can WhatsApp it to himself and keep designing on the
+// laptop from the last save. No server, no GitHub, no file export/import.
+function _b64url(bytes){
+  var bin = "";
+  bytes.forEach(function(b){ bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function _unb64url(str){
+  var b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+  while (b64.length % 4) b64 += "=";
+  var bin = atob(b64), out = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function shareEditLink(){
+  var payload = { app:"alumetal-kitchen-3d", format:1, name: state.projectName || "مشروع مطبخ",
+    clientName: state.clientName || "", data: state.data, prices: state.prices, dedSet: state.dedSet };
+  var json = JSON.stringify(payload);
+  var url;
+  try {
+    var stream = new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"));
+    var buf = new Uint8Array(await new Response(stream).arrayBuffer());
+    url = location.origin + location.pathname + "#edit=" + _b64url(buf);
+  } catch (e) {
+    url = location.origin + location.pathname + "#edit64=" + btoa(unescape(encodeURIComponent(json)));
+  }
+  var text = "مشروع المطبخ «" + payload.name + "» — افتح الرابط وكمل التصميم من آخر حفظ:\n" + url;
+  if (navigator.share){
+    try { await navigator.share({ title: "تكملة مشروع المطبخ", text: text }); setStatus("اتشارك رابط تكملة المشروع", "ok"); return; }
+    catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(url).then(function(){
+      setStatus("اتنسخ رابط تكملة المشروع (" + url.length + " حرف) — ابعته واتساب لنفسك وافتحه على اللابتوب", "ok");
+    }, function(){ prompt("انسخ رابط تكملة المشروع:", url); });
+  } else prompt("انسخ رابط تكملة المشروع:", url);
+}
+async function loadEditFromHash(){
+  var h = location.hash || "";
+  var payload = null;
+  try {
+    if (h.indexOf("#edit=") === 0){
+      var bytes = _unb64url(h.slice(6));
+      var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+      payload = JSON.parse(await new Response(stream).text());
+    } else if (h.indexOf("#edit64=") === 0){
+      payload = JSON.parse(decodeURIComponent(escape(atob(h.slice(8)))));
+    } else return false;
+  } catch (e) { setStatus("رابط تكملة المشروع مش سليم أو ناقص — ابعته من الأول كامل", "err"); return false; }
+  if (!payload || !payload.data) return false;
+  history.replaceState(null, "", location.pathname + location.search);
+  return applyImportedProject(payload);
+}
 function loadClientFromHash(){
   var h = location.hash || "";
   if (h.indexOf("#client=") !== 0) return false;
@@ -9706,7 +9765,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.13 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.14 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -9965,6 +10024,7 @@ function wire(){
     else if ((e.ctrlKey || e.metaKey) && (e.key === "y" || e.key === "Y" || (e.shiftKey && (e.key === "z" || e.key === "Z")))){ e.preventDefault(); redo(); }
   });
   $("btnExportFile").addEventListener("click", exportProjectFile);
+  var _sel = $("btnShareEditLink"); if (_sel) _sel.addEventListener("click", shareEditLink);
   $("btnImportFile").addEventListener("click", function(){ $("fileImport").click(); });
   $("fileImport").addEventListener("change", function(){
     var f = $("fileImport").files && $("fileImport").files[0];
@@ -10396,6 +10456,7 @@ function wire(){
   try { afterChange(); } catch (e) { try { window.__glDiag.initErr = "afterChange:" + (e && e.message); } catch (e2) {} }
   // v54: a client share link (#client=...) overrides the restored project and opens read-only
   try { if (loadClientFromHash()){ resetUndo(); afterChange(); } } catch (e) {}
+  loadEditFromHash().then(function(ok){ if (ok){ resetUndo(); } }).catch(function(){});
   if (_fixedInit > 0) toast("فكّيت تداخل " + _fixedInit + " وحدة — اتنقلت لمكان فاضي على الحيطة");
   try { renderProjectBar(); } catch (e) { try { window.__glDiag.initErr += " renderProjectBar:" + (e && e.message); } catch (e2) {} }
   setTab("design");
