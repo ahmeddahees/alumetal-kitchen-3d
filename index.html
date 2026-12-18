@@ -634,9 +634,10 @@ main{padding-bottom:40px}
         <label class="tiny" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="dedMarble"> يوجد رخام — الوحدة السفلية أرضية فقط من غير سطحية</label>
         <button type="button" class="btn" id="btnDedReset">إعادة الإعدادات الافتراضية</button>
       </div>
-      <p class="tiny dim" id="leftStatus" style="margin-top:6px"></p>
+      <p class="tiny dim" id="leftStatus" style="margin-top:6px"></p><div id="leftInventory" style="margin-top:6px"></div>
       <div class="btnrow" style="margin-top:6px">
         <button type="button" class="btn" id="btnLeftSave">حفظ بواقي هذه التقطيعة في المخزن</button>
+        <button type="button" class="btn" id="btnLeftCommit">اعتماد التقطيعة — خصم البواقي المستعملة وحفظ بواقيها</button>
         <button type="button" class="btn" id="btnLeftClear">مسح البواقي المخزنة</button>
       </div>
     </div>
@@ -662,7 +663,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.12</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.13</b></p>
   </footer>
 </main>
 
@@ -3020,6 +3021,21 @@ function cutProject(data){
   var tooLong = [];
   order.forEach(function(pair){ dist[pair[0]].tooLong.forEach(function(t){ tooLong.push(t); }); });
   var pack = packSheets(infill, ded.sheetW, ded.sheetH, ded);
+  // v88.13 (Ahmed #6): compare sheet sizes — sheets needed + waste % per size
+  var _sheetSizes = [[ded.sheetW, ded.sheetH], [280, 130], [244, 122], [300, 150], [200, 100]];
+  var _seenSz = {}, sheetCompare = [];
+  var _usedArea = 0;
+  infill.forEach(function(s2){ _usedArea += (s2.w / 10) * (s2.h / 10) * s2.count; });
+  _sheetSizes.forEach(function(sz){
+    var key = sz[0] + "x" + sz[1];
+    if (_seenSz[key]) return;
+    _seenSz[key] = 1;
+    var pk = (sz[0] === ded.sheetW && sz[1] === ded.sheetH) ? pack : packSheets(infill, sz[0], sz[1], ded);
+    var unp = pk.unplaced.reduce(function(a, t){ return a + (t.count || 1); }, 0);
+    sheetCompare.push({ w: sz[0], h: sz[1], sheets: pk.sheets, unplaced: unp,
+      wastePct: pk.sheets ? Math.max(0, (1 - _usedArea / (pk.sheets * sz[0] * sz[1])) * 100) : 0,
+      current: sz[0] === ded.sheetW && sz[1] === ded.sheetH });
+  });
   // v63: optional suggestion — would shrinking back panels 1cm save a sheet?
   var backTip = null;
   if (!ded.backShrink && pack.sheets > 1 && infill.some(function(s){ return s.label.indexOf("ضهرية") === 0; })){
@@ -3057,7 +3073,7 @@ function cutProject(data){
     totalProfileMm:totalProfileMm, barsNeeded:grandBars, grandBars:grandBars, handleBars:handleBars,
     frameBars:frameBars, frameDepthBars:frameDepthBars, doorBars:doorBars, shelfBars:shelfBars, drawerBars:drawerBars, frameType:ded.frameType,
     usableLeft:usableLeft, totalWaste:totalWaste, savedBars:savedBars, tooLong:tooLong,
-    sheetsNeeded:pack.sheets, sheetUnplaced:pack.unplaced, sheetBoards:pack.boards, backTip:backTip, storedLeft:store, poolLeft:pool,
+    sheetsNeeded:pack.sheets, sheetUnplaced:pack.unplaced, sheetBoards:pack.boards, backTip:backTip, storedLeft:store, poolLeft:pool, sheetCompare:sheetCompare,
     sheetAreaM2:sheetArea, glassAreaM2:glassArea, hinges:hinges, handles:handles, handleScrews:handleScrews, runners:runners,
     legs:legs, golaMm:golaMm, baseUnits:baseUnits, shelfSupports:shelfSupports, sinks:sinks, dishRacks:dishRacks, carousels:carousels, baseLinearMeters: baseLinearMm / 1000,
     runnersBySize:runnersBySize, gasArms:gasArms, conn25:conn25, conn28:conn28, connDouble:connDouble,
@@ -5435,6 +5451,19 @@ function renderCut(){
   var storedTxt = stored.length ? ("البواقي المخزنة: " + stored.length + " باقي — " + stored.map(function(l){ return Math.round(l * 100) / 100; }).join("، ") + " سم") : "مفيش بواقي مخزنة.";
   if (cut.savedBars > 0) storedTxt += " — وفّرت " + cut.savedBars + " عود بالبواقي المخزنة.";
   var ls = $("leftStatus"); if (ls) ls.textContent = storedTxt;
+  var inv = $("leftInventory");
+  if (inv){
+    inv.innerHTML = stored.length ? stored.map(function(l, li){
+      return "<span class='chip' style='display:inline-flex;gap:6px;align-items:center;margin:2px'>" + (Math.round(l * 100) / 100) + " سم <button type='button' class='btn' data-leftdel='" + li + "' aria-label='حذف باقي'>✕</button></span>";
+    }).join("") : "";
+    inv.querySelectorAll("[data-leftdel]").forEach(function(b){
+      b.addEventListener("click", function(){
+        var left = loadLeftovers();
+        left.splice(Number(b.getAttribute("data-leftdel")), 1);
+        saveLeftovers(left); afterChange();
+      });
+    });
+  }
   if (empty) return;
   var secNames = { frame:"العظم والفواصل", doors:"الضلف", shelves:"الأرفف", drawers:"الأدراج", handles:"المقابض" };
   if (cut.frameType === "convergent" || cut.frameType === "divergent"){
@@ -5468,6 +5497,15 @@ function renderCut(){
     }
     html += "</div>";
   });
+  if (cut.sheetCompare && cut.sheetCompare.length > 1){
+    var _best = cut.sheetCompare.filter(function(c){ return !c.unplaced; })
+      .sort(function(a, b){ return a.sheets * a.w * a.h - b.sheets * b.w * b.h; })[0];
+    html += "<div class='card'><h2>مقارنة مقاسات اللوح</h2><div class='tblwrap'><table><thead><tr><th>مقاس اللوح (سم)</th><th>ألواح مطلوبة</th><th>هالك</th><th>قطع مش داخلة</th><th></th></tr></thead><tbody>";
+    html += cut.sheetCompare.map(function(c){
+      return "<tr" + (_best && c.w === _best.w && c.h === _best.h ? " style='background:rgba(11,122,85,.12);font-weight:700'" : "") + "><td class='tabnums'>" + c.w + "×" + c.h + (c.current ? " (الحالي)" : "") + (_best && c.w === _best.w && c.h === _best.h ? " ⭐ الأوفر" : "") + "</td><td class='tabnums'>" + c.sheets + "</td><td class='tabnums'>" + (Math.round(c.wastePct * 10) / 10) + "%</td><td class='tabnums'>" + c.unplaced + "</td><td>" + (c.current ? "" : "<button type='button' class='btn' data-sheetw='" + c.w + "' data-sheeth='" + c.h + "'>اعتماد المقاس ده</button>") + "</td></tr>";
+    }).join("");
+    html += "</tbody></table></div><p class='small dim'>الأوفر = أقل مساحة ألواح إجمالية من غير قطع مش داخلة.</p></div>";
+  }
   html += "<div class='card'><h2>الحشو (ألواح " + ded.sheetW + "×" + ded.sheetH + " سم) — " + cut.sheetsNeeded + " لوح</h2>";
   if (cut.backTip) html += "<p class='small' style='color:#0b7a55'>💡 اقتراح اختياري: لو صغّرت الضهرية 1 سم في " + cut.backTip.what
     + " هتحتاج " + cut.backTip.sheets + " لوح بس (توفير " + cut.backTip.saved + " لوح). فعّله من إعدادات التخصيم لو يناسبك.</p>";
@@ -5519,6 +5557,14 @@ function renderCut(){
   }).join("");
   html += "</ul></details></div>";
   $("cutBody").innerHTML = html;
+  $("cutBody").querySelectorAll("[data-sheetw]").forEach(function(b){
+    b.addEventListener("click", function(){
+      state.dedSet.sheetW = Number(b.getAttribute("data-sheetw"));
+      state.dedSet.sheetH = Number(b.getAttribute("data-sheeth"));
+      saveDedSet(); afterChange();
+      setStatus("مقاس اللوح بقى " + state.dedSet.sheetW + "×" + state.dedSet.sheetH + " سم — التقطيع اتحسب عليه", "ok");
+    });
+  });
   // v69 (Ahmed): cut sections collapse; only the totals summary stays open
   if (!state._cutOpen) state._cutOpen = {};
   document.querySelectorAll("#cutBody .card").forEach(function(card, ci){
@@ -9660,7 +9706,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.12 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.13 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -10250,17 +10296,30 @@ function wire(){
     var cut = cutProject(state.data);
     var left = loadLeftovers();
     var added = 0;
-    ["frame","doors","shelves","drawers","handles"].forEach(function(k){
+    ["frame","frameDepth","doors","shelves","drawers","handles"].forEach(function(k){
       cut.dist[k].bars.forEach(function(b){
         if (b.left + 1e-9 >= dedSet().minLeftover){
-          var v = Math.round(b.left * 100) / 100;
-          var exists = left.some(function(x){ return Math.abs(x - v) < 0.01; });
-          if (!exists){ left.push(v); added++; }
+          left.push(Math.round(b.left * 100) / 100); added++;
         }
       });
     });
     saveLeftovers(left);
     setStatus(added > 0 ? "اتحفظت " + added + " باقي في المخزن" : "مفيش بواقي جديدة للحفظ", "ok");
+    afterChange();
+  });
+  var _lcm = $("btnLeftCommit"); if (_lcm) _lcm.addEventListener("click", function(){
+    // v88.13 (Ahmed #1): commit this cutting — stored leftovers actually used are
+    // removed from inventory and this cutting's usable bar leftovers are added
+    var cut = cutProject(state.data);
+    var left = (cut.poolLeft || []).map(function(v){ return Math.round(v * 100) / 100; });
+    var added = 0;
+    ["frame","frameDepth","doors","shelves","drawers","handles"].forEach(function(k){
+      cut.dist[k].bars.forEach(function(b){
+        if (b.left + 1e-9 >= dedSet().minLeftover){ left.push(Math.round(b.left * 100) / 100); added++; }
+      });
+    });
+    saveLeftovers(left);
+    setStatus("اعتمدت التقطيعة — المخزن بقى " + left.length + " باقي (اتضاف " + added + " من التقطيعة دي)", "ok");
     afterChange();
   });
   var _lc = $("btnLeftClear"); if (_lc) _lc.addEventListener("click", function(){ saveLeftovers([]); setStatus("اتمسح مخزن البواقي", "ok"); afterChange(); });
