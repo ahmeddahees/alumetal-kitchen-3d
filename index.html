@@ -664,7 +664,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.15</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.16</b></p>
   </footer>
 </main>
 
@@ -2376,9 +2376,14 @@ function unitPolygon(u, data){
   return null;
 }
 function chamferPieces(c){
+  // عضمة دفن: shelves + dividers (frame sector) + fixed panels (Ahmed 2026-12-19:
+  // الثابت والأرفف والفاصل عضم دفن، والدبل للضلف ووش الدرج فقط)
   var n = 0;
   ["shelves", "frame"].forEach(function(k){
     (c.sectors[k] || []).forEach(function(p){ if (p.label.indexOf("شطف 45") >= 0) n += p.count; });
+  });
+  (c.sectors.doors || []).forEach(function(p){
+    if (p.label.indexOf("ثابت") >= 0 && p.label.indexOf("شطف 45") >= 0) n += p.count;
   });
   return n;
 }
@@ -2802,7 +2807,7 @@ function cutUnit(u, data, ded){
     sectors:{ frame:frame, frameDepth:frameDepth, doors:doors, shelves:shelves, drawers:drawers, handles:handles },
     infill:infill, glass:glass,
     hinges: fronts ? 0 : doorCount * rows * 2, handles: handleCount, handleScrews: handleScrews,
-    runners:drawerTotal, legs: kind === "base" ? 4 : 0, golaMm: isGola ? W : 0, shelfSupports: (unitCarousel(u) || unitStructure(u) !== "full") ? 0 : u.shelves * 4, carousels: unitCarousel(u) ? 1 : 0,
+    runners:drawerTotal, legs: (kind === "base" && unitStructure(u) !== "face") ? 4 : 0, golaMm: isGola ? W : 0, shelfSupports: (unitCarousel(u) || unitStructure(u) !== "full") ? 0 : u.shelves * 4, carousels: unitCarousel(u) ? 1 : 0,
     acc: unitAccessories(u, doorCount * rows, 4),
     hasSink:unitSink(u), hasStove:unitStove(u), dishRack: unitDishRack(u) ? 1 : 0 };
 }
@@ -6321,7 +6326,7 @@ function renderPlan(){
           else if (b.kind === "drawers" && b.count > 0)
             _frontsB.push("وش درج " + _fmtB(b.width + 23) + "×" + b.count);
           else if (b.kind === "fixed")
-            _frontsB.push("ثابت " + _fmtB(b.fw > 0 ? b.fw : b.width) + "×" + _fmtB(b.fh > 0 ? b.fh : u.height - 50));
+            _frontsB.push("ثابت " + _fmtB(b.fw > 0 ? b.fw : b.width) + "×" + _fmtB(b.fh > 0 ? b.fh : u.height - (((state.dedSet && state.dedSet.connector) || 2.5) + ((state.dedSet && state.dedSet.extraConnector) || 0)) * 20));
         });
         _openLine = '<p>الفتحات صافي: ' + _layB.map(function(b){ return _fmtB(b.width); }).join(' + ') +
           ' سم — الضلف/الوشوش: ' + _frontsB.join(' / ') + ' سم</p>';
@@ -9765,7 +9770,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.15 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.16 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
