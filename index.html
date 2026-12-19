@@ -664,7 +664,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.16</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.17</b></p>
   </footer>
 </main>
 
@@ -3761,9 +3761,27 @@ function buildCornerPanel(sel){
     var diag = cornerDiagCm(u);
     var tilt = (Math.atan2(az, ax) * 180 / Math.PI).toFixed(1);
     var area = ((u.width / 10) * (u.depth / 10) - ax * az / 2) / 10000;
+    // v88.17 (Ahmed): miter (cutting) angle at each end of the diagonal piece.
+    // Interior angles are 180-tilt and 90+tilt, so miters are tilt/2 and
+    // (90-tilt)/2; both are 22.5 only when the two cut legs ax and az are equal.
+    var tiltN = Math.atan2(az, ax) * 180 / Math.PI;
+    var cut1 = tiltN / 2, cut2 = (90 - tiltN) / 2;
+    var diff = Math.abs(ax - az);
+    var cutHtml;
+    if (diff < 0.05){
+      cutHtml = "زاوية تقطيع الضلع المائل: <b class='tabnums' style='color:#1a7f37'>22.5° عند الطرفين ✓</b><br>";
+    } else {
+      var Wc = u.width / 10, Dc = u.depth / 10, bc = cornerB(u) / 10, dc = cornerD(u) / 10;
+      var sug = ax < az
+        ? "كبّر العرض (ج) إلى <b class='tabnums'>" + (Wc + diff).toFixed(1) + "</b> سم، أو صغّر العمق (أ) إلى <b class='tabnums'>" + (Dc - diff).toFixed(1) + "</b> سم، أو صغّر الضلع ب إلى <b class='tabnums'>" + (bc - diff).toFixed(1) + "</b> سم، أو كبّر الضلع د إلى <b class='tabnums'>" + (dc + diff).toFixed(1) + "</b> سم"
+        : "صغّر العرض (ج) إلى <b class='tabnums'>" + (Wc - diff).toFixed(1) + "</b> سم، أو كبّر العمق (أ) إلى <b class='tabnums'>" + (Dc + diff).toFixed(1) + "</b> سم، أو كبّر الضلع ب إلى <b class='tabnums'>" + (bc + diff).toFixed(1) + "</b> سم، أو صغّر الضلع د إلى <b class='tabnums'>" + (dc - diff).toFixed(1) + "</b> سم";
+      cutHtml = "زاوية تقطيع الضلع المائل: <b class='tabnums' style='color:#c0392b'>" + cut1.toFixed(1) + "° عند طرف ب و" + cut2.toFixed(1) + "° عند طرف د — مش 22.5 ⚠️</b><br>"
+        + "<span class='small'>عشان تبقى 22.5 عند الطرفين لازم رجلي القص يتساووا (" + ax.toFixed(1) + " مقابل " + az.toFixed(1) + " سم، الفرق " + diff.toFixed(1) + " سم): " + sug + ".</span><br>";
+    }
     res.innerHTML = "<b>النتائج:</b><br>"
       + "الضلع المائل (الضلفة المائلة): <b class='tabnums'>" + diag.toFixed(1) + " سم</b><br>"
       + "زاوية ميل الضلع المائل: <b class='tabnums'>" + tilt + "°</b><br>"
+      + cutHtml
       + "مساحة قاعدة الركنة: <b class='tabnums'>" + area.toFixed(2) + " م²</b><br>"
       + "مقاس الضلفة المائلة: <b class='tabnums'>" + diag.toFixed(1) + " × " + (u.height / 10).toFixed(1) + " سم</b><br>"
       + "<span class='small dim'>زاوية الحائط تدخل في حساب الضلع المائل؛ شكل الركنة في الـ 3D مربع على الحيطة.</span>";
@@ -9770,7 +9788,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.16 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.17 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
