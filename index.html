@@ -664,7 +664,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.17</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.18</b></p>
   </footer>
 </main>
 
@@ -4219,6 +4219,21 @@ function exportProjectFile(){
 }
 function applyImportedProject(obj){
     if (!obj || !obj.data || !Array.isArray(obj.data.units)){ setStatus("ده مش مشروع سليم من المصمم", "err"); return false; }
+    // v88.18: an old continuation link / exported file must not silently
+    // overwrite a newer save of the same project on this device
+    var _payT = Date.parse(obj.exportedAt || obj.savedAt || "");
+    if (_payT){
+      var _ex = null;
+      loadProjects().forEach(function(p){ if (p.name === (obj.name || "مشروع مستورد")) _ex = p; });
+      if (_ex && _ex.updatedAt > _payT + 60000){
+        var _fmtT = function(t){ return new Date(t).toLocaleString("ar-EG"); };
+        if (!confirm("خلي بالك: الرابط/الملف ده أقدم من آخر حفظ عندك للمشروع «" + _ex.name + "»\n" +
+          "اللي جاي من: " + _fmtT(_payT) + "\nآخر حفظ على الجهاز ده: " + _fmtT(_ex.updatedAt) + "\n" +
+          "لو كملت، النسخة الأحدث اللي على الجهاز هتتبدل بالأقدم. أكمل؟")){
+          setStatus("اتلغى الفتح — نسختك الأحدث على الجهاز زي ما هي", "err"); return false;
+        }
+      }
+    }
     if (obj.dedSet && typeof obj.dedSet === "object"){
       var _ds = {};
       for (var _k in DED_DEFAULTS) _ds[_k] = (obj.dedSet[_k] != null) ? obj.dedSet[_k] : DED_DEFAULTS[_k];
@@ -7954,7 +7969,7 @@ function _unb64url(str){
   return out;
 }
 async function shareEditLink(){
-  var payload = { app:"alumetal-kitchen-3d", format:1, name: state.projectName || "مشروع مطبخ",
+  var payload = { app:"alumetal-kitchen-3d", format:1, exportedAt: new Date().toISOString(), name: state.projectName || "مشروع مطبخ",
     clientName: state.clientName || "", data: state.data, prices: state.prices, dedSet: state.dedSet };
   var json = JSON.stringify(payload);
   var url;
@@ -9788,7 +9803,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.17 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.18 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
