@@ -664,7 +664,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.18</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.19</b></p>
   </footer>
 </main>
 
@@ -4222,9 +4222,18 @@ function applyImportedProject(obj){
     // v88.18: an old continuation link / exported file must not silently
     // overwrite a newer save of the same project on this device
     var _payT = Date.parse(obj.exportedAt || obj.savedAt || "");
+    var _ex = null;
+    loadProjects().forEach(function(p){ if (p.name === (obj.name || "مشروع مستورد")) _ex = p; });
+    if (_ex && !_payT){
+      // v88.19: continuation links made before v88.18 carry no exportedAt,
+      // so their age is unknown — confirm before replacing a same-name save
+      var _fmtU = function(t){ return new Date(t).toLocaleString("ar-EG"); };
+      if (!confirm("خلي بالك: الرابط/الملف ده من غير تاريخ إرسال (رابط قديم قبل v88.18 غالبًا)، وعندك حفظ للمشروع «" + _ex.name + "» على الجهاز ده من: " + _fmtU(_ex.updatedAt) + "\n" +
+        "مش قادر أعرف اللي جاي أحدث ولا أقدم. لو كملت، نسخة الجهاز هتتبدل باللي جاي. أكمل؟")){
+        setStatus("اتلغى الفتح — نسخة الجهاز زي ما هي", "err"); return false;
+      }
+    }
     if (_payT){
-      var _ex = null;
-      loadProjects().forEach(function(p){ if (p.name === (obj.name || "مشروع مستورد")) _ex = p; });
       if (_ex && _ex.updatedAt > _payT + 60000){
         var _fmtT = function(t){ return new Date(t).toLocaleString("ar-EG"); };
         if (!confirm("خلي بالك: الرابط/الملف ده أقدم من آخر حفظ عندك للمشروع «" + _ex.name + "»\n" +
@@ -9803,7 +9812,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.18 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.19 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
