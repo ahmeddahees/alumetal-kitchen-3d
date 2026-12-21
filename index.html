@@ -629,6 +629,31 @@ main{padding-bottom:40px}
         <label class="flabel"><span>نوع قص العظم</span><select id="dedFrameType"><option value="normal">عادي</option><option value="convergent">متقارب</option><option value="divergent">متباعد</option></select></label>
         <label class="flabel"><span>تركيب ضلف المطبخ كله</span><select id="dedDoorMount"><option value="">تلقائي (من غير قاعدة)</option><option value="builtin">بلت إن</option><option value="normal">عادي</option></select></label>
       </div>
+      <h3 style="margin:14px 0 2px">أوزان الأعواد التقريبية (كيلو للعود)</h3>
+      <p class="small dim" style="margin-top:2px">اكتب وزن عود كل قطاع بالكيلو على سحبك انت — الوزن تقريبي وبيختلف حسب سحب القطاع وسمكه. صفر يعني القطاع بره حساب الوزن.</p>
+      <div class="grid2" style="margin-top:8px">
+        <label class="flabel"><span>العظم والفواصل</span><input type="number" id="dedWgt_frame" min="0" step="0.1"></label>
+        <label class="flabel"><span>العظم — العمق (متقارب/متباعد)</span><input type="number" id="dedWgt_frameDepth" min="0" step="0.1"></label>
+        <label class="flabel"><span>الضلف (دبل)</span><input type="number" id="dedWgt_doors" min="0" step="0.1"></label>
+        <label class="flabel"><span>الأرفف</span><input type="number" id="dedWgt_shelves" min="0" step="0.1"></label>
+        <label class="flabel"><span>الأدراج (2×8)</span><input type="number" id="dedWgt_drawers" min="0" step="0.1"></label>
+        <label class="flabel"><span>المقابض (عود المقابض)</span><input type="number" id="dedWgt_handles" min="0" step="0.1"></label>
+        <label class="flabel"><span>PS حلق جرار</span><input type="number" id="dedWgt_psFrameSlide" min="0" step="0.1"></label>
+        <label class="flabel"><span>PS حلق معدول</span><input type="number" id="dedWgt_psFrameStd" min="0" step="0.1"></label>
+        <label class="flabel"><span>PS حلق مقلوب</span><input type="number" id="dedWgt_psFrameRev" min="0" step="0.1"></label>
+        <label class="flabel"><span>PS دلفة جرار</span><input type="number" id="dedWgt_psSashSlide" min="0" step="0.1"></label>
+        <label class="flabel"><span>PS دلفة مقفول</span><input type="number" id="dedWgt_psSashClosed" min="0" step="0.1"></label>
+        <label class="flabel"><span>PS دلفة مفتوح</span><input type="number" id="dedWgt_psSashOpen" min="0" step="0.1"></label>
+        <label class="flabel"><span>PS دلفة Z مفتوح</span><input type="number" id="dedWgt_psSashZOpen" min="0" step="0.1"></label>
+        <label class="flabel"><span>PS دلفة Z مقفول (باندا)</span><input type="number" id="dedWgt_psPandaZClosed" min="0" step="0.1"></label>
+        <label class="flabel"><span>PS سكينة</span><input type="number" id="dedWgt_psKnife" min="0" step="0.1"></label>
+        <label class="flabel"><span>PS عضم سلك جرار</span><input type="number" id="dedWgt_psScreen" min="0" step="0.1"></label>
+        <label class="flabel"><span>PS عضم سلك مفصلي</span><input type="number" id="dedWgt_psScreenFixed" min="0" step="0.1"></label>
+        <label class="flabel"><span>PS صداد</span><input type="number" id="dedWgt_psSaddad" min="0" step="0.1"></label>
+        <label class="flabel"><span>عود مونيه T</span><input type="number" id="dedWgt_psT" min="0" step="0.1"></label>
+        <label class="flabel"><span>PS باكيتا</span><input type="number" id="dedWgt_psBakita" min="0" step="0.1"></label>
+        <label class="flabel"><span>عود الجلسة</span><input type="number" id="dedWgt_psJalsa" min="0" step="0.1"></label>
+      </div>
       <div class="btnrow" style="margin-top:10px">
         <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="dedUseLeft"> استخدام البواقي المخزنة</label>
         <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="dedRotate"> تدوير القطع على اللوح</label>
@@ -683,7 +708,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.24</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.25</b></p>
   </footer>
 </main>
 
@@ -2051,7 +2076,7 @@ function cornerAngle(u){ var c = u.corner || {}; return (c.angle != null ? c.ang
 function cornerDiagCm(u){ var ax = (u.width - cornerB(u)) / 10, az = (u.depth - cornerD(u)) / 10; var th = cornerAngle(u) * Math.PI / 180; return Math.sqrt(Math.max(0, ax * ax + az * az - 2 * ax * az * Math.cos(th))); }
 var BAR_LENGTH_MM = 6000;
 // v48.2.1: deduction settings from the workshop program (PDF "تخصيمات المطابخ") — all values in cm
-var DED_DEFAULTS = { barLen:600, handleBarLen:300, connector:2.5, extraConnector:0, extraDrawerW:0, extraDrawerD:0, extraWaste:0, useLeftovers:true, minLeftover:50, sheetW:280, sheetH:130, sheetWaste:0.3, infillGap:0.2, doorFaces:1, rotate:true, frameType:"normal", profileSize:null, backShrink:false, hasMarble:true, doorMountDefault:null, psScreenQty:1 };
+var DED_DEFAULTS = { barLen:600, handleBarLen:300, connector:2.5, extraConnector:0, extraDrawerW:0, extraDrawerD:0, extraWaste:0, useLeftovers:true, minLeftover:50, sheetW:280, sheetH:130, sheetWaste:0.3, infillGap:0.2, doorFaces:1, rotate:true, frameType:"normal", profileSize:null, backShrink:false, hasMarble:true, doorMountDefault:null, psScreenQty:1, wgt_frame:3.5, wgt_frameDepth:3.5, wgt_doors:4.5, wgt_shelves:3.5, wgt_drawers:4, wgt_handles:1.5, wgt_psFrameSlide:6, wgt_psFrameStd:5, wgt_psFrameRev:5, wgt_psSashSlide:4.5, wgt_psSashClosed:4, wgt_psSashOpen:4.5, wgt_psSashZOpen:4.5, wgt_psPandaZClosed:4, wgt_psKnife:1.5, wgt_psScreen:2, wgt_psScreenFixed:2, wgt_psSaddad:2.5, wgt_psT:2.5, wgt_psBakita:2, wgt_psJalsa:2.5 }; // v88.25: approx kg per bar per sector (0 = excluded)
 var LS_DEDSET = "alu3d.github.dedset.v1";
 var LS_LEFT = "alu3d.github.leftovers.v1";
 function dedSet(){ return state.dedSet || DED_DEFAULTS; }
@@ -3113,6 +3138,21 @@ var PS_SECTOR_NAMES = {
   psKnife:"PS سكينة", psScreen:"PS عضم سلك جرار", psScreenFixed:"PS عضم سلك مفصلي",
   psSaddad:"PS صداد", psT:"عود مونيه T", psBakita:"PS باكيتا", psJalsa:"عود الجلسة"
 };
+// v88.25 (Ahmed): approximate bar weight per sector, editable in deduction
+// settings (dedSet wgt_<sector>, kg per bar; 0 excludes the sector).
+var KITCHEN_SECTOR_KEYS = ["frame","frameDepth","doors","shelves","drawers","handles"];
+var ALL_SECTOR_KEYS = KITCHEN_SECTOR_KEYS.concat(PS_SECTOR_KEYS);
+function sectorBarWeightKg(ded, k){ var v = Number(ded && ded["wgt_" + k]); return (isFinite(v) && v > 0) ? v : 0; }
+function sectorWeightKg(cut, ded, k){ return (cut.dist[k] ? cut.dist[k].barCount : 0) * sectorBarWeightKg(ded, k); }
+function weightsTotals(cut, ded){
+  var per = {}, kitchen = 0, ps = 0;
+  ALL_SECTOR_KEYS.forEach(function(k){
+    per[k] = sectorWeightKg(cut, ded, k);
+    if (PS_SECTOR_KEYS.indexOf(k) >= 0) ps += per[k]; else kitchen += per[k];
+  });
+  return { per:per, kitchen:kitchen, ps:ps, grand:kitchen + ps };
+}
+function fmtKg(v){ return String(Math.round(v * 100) / 100); }
 function sanitizePs(list){
   if (!Array.isArray(list)) return [];
   return list.filter(function(p){ return p && typeof p === "object"; }).map(function(p){
@@ -3579,24 +3619,30 @@ function exportCutPdf(){
     if (!_hasKitchen) return false;
     return !(k === "frameDepth" && cut.frameType === "normal");
   });
+  var _wts = weightsTotals(cut, ded);
   function _trow(k){
     var name = secNames[k].replace(/^قطاع /, "");
-    return "<div class='trow'><span>" + esc(name) + "</span><b>" + cut.dist[k].barCount + " عود</b></div>";
+    return "<div class='trow'><span>" + esc(name) + "</span><b>" + cut.dist[k].barCount + " عود"
+      + (sectorBarWeightKg(ded, k) > 0 ? " — " + fmtKg(_wts.per[k]) + " كيلو" : "") + "</b></div>";
   }
   var totalRows = "";
   if (_hasKitchen){
     totalRows += "<div class='tsec'>تخصيمات المطابخ</div>"
       + order.filter(function(k){ return PS_SECTOR_KEYS.indexOf(k) < 0; }).map(_trow).join("")
       + "<div class='trow grand'><span>إجمالي أعواد المطابخ الـ" + ded.barLen + " سم</span><b>" + (cut.grandBars - cut.psBars) + " عود</b></div>"
-      + "<div class='trow'><span>إجمالي أعواد المقابض " + ded.handleBarLen + " سم</span><b>" + cut.handleBars + " عود</b></div>";
+      + "<div class='trow'><span>إجمالي أعواد المقابض " + ded.handleBarLen + " سم</span><b>" + cut.handleBars + " عود</b></div>"
+      + "<div class='trow grand'><span>الوزن التقريبي للمطابخ</span><b>" + fmtKg(_wts.kitchen) + " كيلو</b></div>";
   }
   if (_hasPs){
     totalRows += "<div class='tsec'>تخصيمات الأبواب والشبابيك</div>"
       + order.filter(function(k){ return PS_SECTOR_KEYS.indexOf(k) >= 0; }).map(_trow).join("")
-      + "<div class='trow grand'><span>إجمالي أعواد الأبواب والشبابيك الـ" + ded.barLen + " سم</span><b>" + cut.psBars + " عود</b></div>";
+      + "<div class='trow grand'><span>إجمالي أعواد الأبواب والشبابيك الـ" + ded.barLen + " سم</span><b>" + cut.psBars + " عود</b></div>"
+      + "<div class='trow grand'><span>الوزن التقريبي للأبواب والشبابيك</span><b>" + fmtKg(_wts.ps) + " كيلو</b></div>";
   }
   if (_hasKitchen && _hasPs)
-    totalRows += "<div class='trow grand'><span>الإجمالي العام أعواد الـ" + ded.barLen + " سم</span><b>" + cut.grandBars + " عود</b></div>";
+    totalRows += "<div class='trow grand'><span>الإجمالي العام أعواد الـ" + ded.barLen + " سم</span><b>" + cut.grandBars + " عود</b></div>"
+      + "<div class='trow grand'><span>الوزن التقريبي الإجمالي</span><b>" + fmtKg(_wts.grand) + " كيلو</b></div>";
+  totalRows += "<p class='tnote'>الوزن تقريبي وبيعتمد على سحب القطاع — أوزان الأعواد قابلة للتعديل من إعدادات التخصيم (صفر = القطاع بره حساب الوزن).</p>";
   totalRows += "<p class='tnote'>إجمالي الباقي الصالح " + n2(cut.usableLeft) + " سم، وإجمالي هالك الأسطوانة " + n2(cut.totalWaste) + " سم.</p>";
   var html = "", psHtml = "";
   order.forEach(function(k){
@@ -3608,7 +3654,8 @@ function exportCutPdf(){
       + "<div class='chip'><span>عدد القطع</span><b>" + pieceCount + "</b></div>"
       + "<div class='chip'><span>الأعواد المطلوبة</span><b>" + d.barCount + "</b></div>"
       + "<div class='chip'><span>الباقي الصالح</span><b>" + n2(d.usableLeft) + " سم</b></div>"
-      + "<div class='chip'><span>هالك الأسطوانة</span><b>" + n2(d.waste) + " سم</b></div></div>";
+      + "<div class='chip'><span>هالك الأسطوانة</span><b>" + n2(d.waste) + " سم</b></div>"
+      + "<div class='chip'><span>الوزن التقريبي</span><b>" + fmtKg(_wts.per[k]) + " كيلو</b></div></div>";
     if (pieces.length){
       _card += "<table><thead><tr><th>القطعة</th><th>الوحدة</th><th>الكمية</th><th>الطول (سم)</th></tr></thead><tbody>";
       _card += pieces.map(function(p){
@@ -6033,7 +6080,7 @@ function barItemsText(items){
 }
 function syncDedSetInputs(){
   var ded = dedSet();
-  var map = [["dedBarLen","barLen"],["dedHandleBar","handleBarLen"],["dedConnector","connector"],["dedExtraConn","extraConnector"],["dedExtraDW","extraDrawerW"],["dedExtraDD","extraDrawerD"],["dedExtraWaste","extraWaste"],["dedMinLeft","minLeftover"],["dedSheetW","sheetW"],["dedSheetH","sheetH"],["dedSheetWaste","sheetWaste"],["dedGap","infillGap"],["dedFaces","doorFaces"],["psScreenQty","psScreenQty"]];
+  var map = [["dedBarLen","barLen"],["dedHandleBar","handleBarLen"],["dedConnector","connector"],["dedExtraConn","extraConnector"],["dedExtraDW","extraDrawerW"],["dedExtraDD","extraDrawerD"],["dedExtraWaste","extraWaste"],["dedMinLeft","minLeftover"],["dedSheetW","sheetW"],["dedSheetH","sheetH"],["dedSheetWaste","sheetWaste"],["dedGap","infillGap"],["dedFaces","doorFaces"],["psScreenQty","psScreenQty"]].concat(ALL_SECTOR_KEYS.map(function(k){ return ["dedWgt_" + k, "wgt_" + k]; }));
   map.forEach(function(pair){
     var el = $(pair[0]); if (!el) return;
     if (document.activeElement !== el) el.value = Math.round(ded[pair[1]] * 1000) / 1000;
@@ -6070,6 +6117,7 @@ function renderCut(){
     ["أعواد الأدراج", String(cut.drawerBars)],
     ["أعواد " + ded.handleBarLen + " سم (مقابض)", String(cut.handleBars)],
     ["إجمالي أعواد المطابخ " + ded.barLen + " سم", String(cut.grandBars - cut.psBars)],
+    ["الوزن التقريبي للمطابخ", fmtKg(weightsTotals(cut, ded).kitchen) + " كيلو"],
     ["الباقي الصالح", (Math.round(cut.usableLeft * 100) / 100) + " سم"],
     ["هالك القص", (Math.round(cut.totalWaste * 100) / 100) + " سم"],
     ["ألواح الحشو المطلوبة", String(cut.sheetsNeeded) + (cut.sheetsByMaterial ? " (" + Object.keys(cut.sheetsByMaterial).map(function(m){ return (m === "glass" ? "زجاج" : swatch(SHEET_TYPES, m).name) + " " + cut.sheetsByMaterial[m]; }).join(" + ") + ")" : "")],
@@ -6099,7 +6147,8 @@ function renderCut(){
     b.classList.toggle("dark", on);
     b.setAttribute("aria-pressed", on ? "true" : "false");
   });
-  var _psStats = [["إجمالي أعواد الأبواب والشبابيك " + ded.barLen + " سم", String(cut.psBars)]];
+  var _psStats = [["إجمالي أعواد الأبواب والشبابيك " + ded.barLen + " سم", String(cut.psBars)],
+    ["الوزن التقريبي للأبواب والشبابيك", fmtKg(weightsTotals(cut, ded).ps) + " كيلو"]];
   if (cut.psGlass && cut.psGlass.length)
     _psStats.push(["قطع زجاج الأبواب والشبابيك", String(cut.psGlass.reduce(function(a,g){ return a + g.count; }, 0))]);
   function _secHead(t){ return "<div style='grid-column:1/-1;margin-top:10px'><h2 style='margin:0;font-size:20px'>" + t + "</h2></div>"; }
@@ -6157,7 +6206,9 @@ function renderCut(){
   $("cutStats").innerHTML = _warnHtml
     + (_showK ? _secHead("تخصيمات المطابخ") + _statHtml(stats) : "")
     + (_showP ? _secHead("تخصيمات الأبواب والشبابيك") + _statHtml(_psStats) : "")
-    + ((_showK && _showP) ? _statHtml([["الإجمالي العام أعواد " + ded.barLen + " سم (مطابخ + أبواب وشبابيك)", String(cut.grandBars)]]) : "");
+    + ((_showK && _showP) ? _statHtml([["الإجمالي العام أعواد " + ded.barLen + " سم (مطابخ + أبواب وشبابيك)", String(cut.grandBars)],
+        ["الوزن التقريبي الإجمالي", fmtKg(weightsTotals(cut, ded).grand) + " كيلو"]]) : "")
+    + ((_showK || _showP) ? "<div style='grid-column:1/-1'><p class='small dim' style='margin:2px 0 0'>الوزن تقريبي وبيعتمد على سحب القطاع — عدّل وزن عود كل قطاع من إعدادات التخصيم (صفر = بره حساب الوزن).</p></div>" : "");
   var empty = data.units.length === 0 && !cut.psCount;
   $("cutEmpty").classList.toggle("hidden", !empty);
   $("cutBody").classList.toggle("hidden", empty);
@@ -6194,7 +6245,9 @@ function renderCut(){
     var d = cut.dist[k];
     var barLen = secBars[k];
     var _tgt = PS_SECTOR_KEYS.indexOf(k) >= 0 ? "ps" : "k";
-    var _card = "<div class='card'><h2>" + secNames[k] + " — " + d.barCount + " عود (" + barLen + " سم)</h2>";
+    var _card = "<div class='card'><h2>" + secNames[k] + " — " + d.barCount + " عود (" + barLen + " سم)</h2>"
+      + "<p class='small dim' style='margin:2px 0 8px'>الوزن التقريبي للقطاع: <b class='tabnums'>" + fmtKg(sectorWeightKg(cut, ded, k)) + " كيلو</b>"
+      + (sectorBarWeightKg(ded, k) > 0 ? " (" + d.barCount + " عود × " + fmtKg(sectorBarWeightKg(ded, k)) + " كيلو)" : " (وزن العود صفر — بره حساب الوزن)") + "</p>";
     if (cut.sectors[k].length){
       _card += "<div class='tblwrap'><table><thead><tr><th>القطعة</th><th>الوحدة</th><th>الطول (سم)</th><th>العدد</th><th>الإجمالي (سم)</th></tr></thead><tbody>";
       _card += cut.sectors[k].map(function(p){
@@ -10639,7 +10692,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.24 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.25 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -11191,7 +11244,7 @@ function wire(){
   // cut + quote actions
   $("btnSketch").addEventListener("click", function(){ exportSketch(); });
   // deduction settings (v48.2.1)
-  var dedInputs = [["dedBarLen","barLen"],["dedHandleBar","handleBarLen"],["dedConnector","connector"],["dedExtraConn","extraConnector"],["dedExtraDW","extraDrawerW"],["dedExtraDD","extraDrawerD"],["dedExtraWaste","extraWaste"],["dedMinLeft","minLeftover"],["dedSheetW","sheetW"],["dedSheetH","sheetH"],["dedSheetWaste","sheetWaste"],["dedGap","infillGap"],["dedFaces","doorFaces"],["psScreenQty","psScreenQty"]];
+  var dedInputs = [["dedBarLen","barLen"],["dedHandleBar","handleBarLen"],["dedConnector","connector"],["dedExtraConn","extraConnector"],["dedExtraDW","extraDrawerW"],["dedExtraDD","extraDrawerD"],["dedExtraWaste","extraWaste"],["dedMinLeft","minLeftover"],["dedSheetW","sheetW"],["dedSheetH","sheetH"],["dedSheetWaste","sheetWaste"],["dedGap","infillGap"],["dedFaces","doorFaces"],["psScreenQty","psScreenQty"]].concat(ALL_SECTOR_KEYS.map(function(k){ return ["dedWgt_" + k, "wgt_" + k]; }));
   dedInputs.forEach(function(pair){
     var el = $(pair[0]); if (!el) return;
     el.addEventListener("change", function(){
