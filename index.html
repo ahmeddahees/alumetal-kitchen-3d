@@ -664,7 +664,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.19</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.20</b></p>
   </footer>
 </main>
 
@@ -1939,14 +1939,14 @@ function unitThumb(w, h, d, doors, drawers, style, extra){
   var out = '<svg viewBox="0 0 56 44" xmlns="http://www.w3.org/2000/svg"><rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + bh + '" fill="' + fill + '" stroke="#333" stroke-width="1.2"/>';
   var i, dw = doors > 0 ? bw / doors : 0;
   for (i = 1; i < doors; i++){ var lx = x + Math.round(dw * i); out += '<line x1="' + lx + '" y1="' + y + '" x2="' + lx + '" y2="' + (y + bh) + '" stroke="#333" stroke-width="0.8"/>'; }
-  if (drawers > 0){ var dh = Math.round(bh / 3); for (i = 1; i <= drawers; i++){ var ly = y + dh * i; out += '<line x1="' + x + '" y1="' + ly + '" x2="' + (x + bw) + '" y2="' + ly + '" stroke="#333" stroke-width="0.8"/>'; } }
+  if (drawers > 0){ var _nd = Math.min(drawers, 4); for (i = 1; i < _nd; i++){ var ly = y + Math.round(bh * i / _nd); out += '<line x1="' + x + '" y1="' + ly + '" x2="' + (x + bw) + '" y2="' + ly + '" stroke="#333" stroke-width="0.8"/>'; } }
   if (extra === "sink"){ out += '<ellipse cx="' + (x + bw / 2) + '" cy="' + (y + 6) + '" rx="' + Math.round(bw / 3) + '" ry="4" fill="#fff" stroke="#333" stroke-width="0.8"/>'; }
   if (extra === "stove"){ out += '<circle cx="' + (x + bw / 3) + '" cy="' + (y + 6) + '" r="3" fill="none" stroke="#333" stroke-width="0.8"/><circle cx="' + (x + 2 * bw / 3) + '" cy="' + (y + 6) + '" r="3" fill="none" stroke="#333" stroke-width="0.8"/>'; }
   if (extra === "dishrack"){ for (i = 0; i < 4; i++){ var px = x + 6 + i * Math.round((bw - 12) / 3); out += '<line x1="' + px + '" y1="' + (y + 6) + '" x2="' + px + '" y2="' + (y + bh - 6) + '" stroke="#333" stroke-width="0.8"/>'; } }
   if (extra === "oven"){ out += '<rect x="' + (x + 5) + '" y="' + (y + Math.round(bh / 3)) + '" width="' + (bw - 10) + '" height="' + Math.round(bh / 2) + '" fill="#222" stroke="#333" stroke-width="0.8"/>'; }
   if (extra === "ovenMw"){ out += '<rect x="' + (x + 4) + '" y="' + (y + Math.round(bh * 0.30)) + '" width="' + (bw - 8) + '" height="' + Math.round(bh * 0.55) + '" fill="#222" stroke="#333" stroke-width="0.8"/>'; out += '<rect x="' + (x + 4) + '" y="' + (y + Math.round(bh * 0.10)) + '" width="' + (bw - 8) + '" height="' + Math.round(bh * 0.36) + '" fill="#222" stroke="#333" stroke-width="0.8"/>'; }
   if (extra === "washing"){ out += '<circle cx="' + (x + bw / 2) + '" cy="' + (y + Math.round(bh / 2)) + '" r="' + Math.round(bh / 3) + '" fill="none" stroke="#333" stroke-width="1.2"/>'; }
-  if (extra === "cornerL"){ out += '<rect x="' + (x + bw - 6) + '" y="' + (y + bh - 8) + '" width="10" height="8" fill="' + fill + '" stroke="#333" stroke-width="1"/>'; }
+  if (extra === "cornerL"){ out += '<rect x="' + (x + bw - 10) + '" y="' + (y + bh - 8) + '" width="10" height="8" fill="' + fill + '" stroke="#333" stroke-width="1"/>'; }
   return out + '</svg>';
 }
 function thumbForType(t){
@@ -2039,7 +2039,15 @@ function dedSet(){ return state.dedSet || DED_DEFAULTS; }
 function loadDedSet(){ var d = lsGet(LS_DEDSET, null); var out = {}; var changed = false; for (var k in DED_DEFAULTS){ var v = (d && d[k] != null) ? d[k] : DED_DEFAULTS[k]; var nv = (typeof v === "number") ? Math.round(v * 1000) / 1000 : v; if (nv !== v) changed = true; out[k] = nv; } if (!lsGet("alu3d.github.dedset.mig48.2", null) && out.doorFaces === 2){ out.doorFaces = 1; changed = true; lsSet("alu3d.github.dedset.mig48.2", 1); } // v48.2.1: a door has ONE face, not 2 — correct the old default and any saved 2 (once; a deliberate later 2 is kept)
   if (changed) lsSet(LS_DEDSET, out); return out; }
 function saveDedSet(){ lsSet(LS_DEDSET, state.dedSet); }
-function loadLeftovers(){ var l = lsGet(LS_LEFT, []); return Array.isArray(l) ? l.filter(function(x){ return isFinite(x) && x > 0; }) : []; }
+function loadLeftovers(){
+  var l = lsGet(LS_LEFT, []);
+  if (!Array.isArray(l)) return [];
+  return l.map(function(x){
+    if (typeof x === "number" && x > 0) return { l: x, s: null }; // legacy untagged
+    if (x && typeof x === "object" && x.l > 0) return { l: x.l, s: x.s || null };
+    return null;
+  }).filter(Boolean);
+}
 function saveLeftovers(list){ lsSet(LS_LEFT, list); }
 function hasBays(u){ return !!(u && Array.isArray(u.bays) && u.bays.length); } // v87 (Ahmed): custom openings
 function bayDividers(u){ // v88.11 (Ahmed): a fixed bay (ثابت) replaces the divider beside it
@@ -2103,7 +2111,50 @@ function baysPatch(bays){ // keep doors/drawers/dividers synced with the custom 
 }
 function unitDividers(u){
   if (hasBays(u)) return bayDividers(u);
-  return u.dividers == null ? Math.max(0, (u.doors || 0) - 1) : u.dividers;
+  if (u.dividers != null) return u.dividers;
+  // v88.20: corner/diagonal/drawn units have no default divider (a phantom
+  // divider was cut inside corner2d units)
+  if (u.cornerL || u.corner2d || unitDiagonal(u) || (u.footprint && u.footprint.length >= 3)) return 0;
+  return Math.max(0, (u.doors || 0) - 1);
+}
+// v88.20: rectangular door sizes honouring dividerPos (manual divider
+// positions) and doorFrom/doorSpan (door zone), same net-opening rule
+function rectDoorSizes(u, data, doorCount, H, conn2, rows, isGola){
+  if (!doorCount) return [];
+  var fixedW = getFixed(u).w;
+  if (Array.isArray(u.dividerPos) && u.dividerPos.length && u.dividerPos.length === unitDividers(u) && !hasBays(u)){
+    var openings = shelfBaysOf(u); // net widths, viewer-left first
+    var after = dividerAfterOf(u, doorCount);
+    var groups = [], cur = [0];
+    for (var i = 1; i < doorCount; i++){ if (after.indexOf(i - 1) >= 0){ groups.push(cur); cur = []; } cur.push(i); }
+    groups.push(cur);
+    var out = [], frameH = (rows === 2 ? H / 2 : H) - conn2, legacyH = (rows === 2 ? H / 2 : H) - (isGola ? 31.75 : 0);
+    groups.forEach(function(gr, gi){
+      var opening = openings[Math.min(gi, openings.length - 1)] ? openings[Math.min(gi, openings.length - 1)].width : (u.width - fixedW) / doorCount;
+      gr.forEach(function(di){
+        var type = (Array.isArray(u.doorTypes) && u.doorTypes[di]) || data.doorMount ||
+          (typeof state !== "undefined" && state.dedSet && state.dedSet.doorMountDefault) || null;
+        out[di] = type ? { w: (opening + 23) / gr.length, h: frameH + (type === "normal" ? 23 : 0) - (isGola ? 31.75 : 0) }
+                       : { w: opening / gr.length, h: legacyH };
+      });
+    });
+    return out;
+  }
+  var span = (u.doorSpan > 0) ? Math.min(u.doorSpan, u.width - fixedW) : (u.width - fixedW);
+  var seg = span / doorCount;
+  return doorMountSizes(u, data, Array.apply(null, {length: doorCount}).map(function(){ return seg; }), H, conn2, rows, isGola,
+    Array.apply(null, {length: doorCount}).map(function(){ return seg; }));
+}
+// v88.20: drawer fronts for non-bay units (pure drawer units had NO front
+// pieces cut at all). Same settled formula as bay fronts: width = net
+// opening + 2.3; pure unit height = ((H-frame)+2.3)/count; mixed
+// doors+drawers fronts sit in the top strip the 3D draws (<=17cm / 25% H).
+function drawerFrontSize(u, H, conn2, isGola, pure){
+  var n = Math.max(1, u.drawers || 0);
+  var w = (u.width - conn2 - getFixed(u).w) + 23;
+  var h = pure ? ((H - conn2) + 23) / n : Math.min(170, H * 0.25) / n;
+  if (isGola) h -= 31.75 / n;
+  return { w: w, h: h };
 }
 function doorGlazed(u, di){ // v48.2.1: per-door material — u.doorMats overrides u.doorStyle per door
   if (Array.isArray(u.doorMats) && u.doorMats[di]) return u.doorMats[di] === "glass";
@@ -2290,8 +2341,10 @@ function sourcesText(piece){
   if (!piece.sources || !piece.sources.length) return "";
   return piece.sources.map(function(s){ return s.name + " ×" + s.count; }).join("، ");
 }
+var _droppedPieces = [];
 function addCut(list, label, length, count, srcName){
-  if (count <= 0 || length <= 0) return;
+  if (count > 0 && !(length > 0)){ if (_droppedPieces.indexOf(label) < 0) _droppedPieces.push(label); return; }
+  if (count <= 0) return;
   length = Math.round(length * 2) / 2;
   for (var i=0;i<list.length;i++) if (list[i].label===label && list[i].length===length){ list[i].count += count; addSource(list[i], srcName, count); return; }
   var piece = { label:label, length:length, count:count };
@@ -2299,7 +2352,8 @@ function addCut(list, label, length, count, srcName){
   list.push(piece);
 }
 function addSheet(list, label, w, h, count, material, srcName){
-  if (count <= 0 || w <= 0 || h <= 0) return;
+  if (count > 0 && !(w > 0 && h > 0)){ if (_droppedPieces.indexOf(label) < 0) _droppedPieces.push(label); return; }
+  if (count <= 0) return;
   w = Math.round(w * 2) / 2; h = Math.round(h * 2) / 2;
   for (var i=0;i<list.length;i++){
     var c = list[i];
@@ -2379,12 +2433,13 @@ function chamferPieces(c){
   // عضمة دفن: shelves + dividers (frame sector) + fixed panels (Ahmed 2026-12-19:
   // الثابت والأرفف والفاصل عضم دفن، والدبل للضلف ووش الدرج فقط)
   var n = 0;
-  ["shelves", "frame"].forEach(function(k){
-    (c.sectors[k] || []).forEach(function(p){ if (p.label.indexOf("شطف 45") >= 0) n += p.count; });
-  });
-  (c.sectors.doors || []).forEach(function(p){
-    if (p.label.indexOf("ثابت") >= 0 && p.label.indexOf("شطف 45") >= 0) n += p.count;
-  });
+  // v88.20: every shelf piece is dafn (incl. notch/corner faces «شطف على
+  // الواقع» the old name match missed); frame only divider pieces (the
+  // diagonal frame piece is NOT dafn); doors sector only fixed panels.
+  (c.sectors.shelves || []).forEach(function(p){ n += p.count; });
+  (c.sectors.frame || []).forEach(function(p){ if (p.label.indexOf("فاصل") >= 0) n += p.count; });
+  (c.sectors.frameDepth || []).forEach(function(p){ if (p.label.indexOf("فاصل") >= 0) n += p.count; });
+  (c.sectors.doors || []).forEach(function(p){ if (p.label.indexOf("ثابت") >= 0) n += p.count; });
   return n;
 }
 // v88.10 (Ahmed): partial-structure units — face only / face+floor /
@@ -2398,11 +2453,11 @@ function structureLabel(u){
   return st === "face" ? "وش بس" : st === "faceFloor" ? "وش + أرضية" :
     st === "faceFloorSides" ? "وش + أرضية + جنبين" : "";
 }
-function unitAccessories(u, doorTotal, vertices){
+function unitAccessories(u, doorTotal, vertices, rows){
   // v69 (Ahmed): complete accessories — drawer runners sized to depth,
   // gas arms for flap doors, corner connectors (عضمات)
   var sizes = [25, 30, 35, 40, 45, 50, 55, 60];
-  var depthCm = u.depth / 10, runner = 25;
+  var depthCm = u.depth / 10, runner = 0; // v88.20: depth < 25 has no standard runner
   sizes.forEach(function(s){ if (s <= depthCm) runner = s; });
   var flapDoors = 0;
   for (var i = 0; i < (u.doors || 0); i++){
@@ -2411,11 +2466,11 @@ function unitAccessories(u, doorTotal, vertices){
   }
   return {
     runnerSize: runner,
-    runners: (u.drawers || 0) * 2,
-    gasArms: flapDoors * 2,
+    runners: runner > 0 ? (u.drawers || 0) * 2 : 0,
+    gasArms: flapDoors * (rows || 1) * 2,
     conn25: unitStructure(u) === "face" ? 4 : unitStructure(u) !== "full" ? 6
       : 8 + Math.max(0, (vertices || 4) - 4), // v69.1 (Ahmed): 2.5 connectors are for units only
-    connDouble: (doorTotal + (unitDrawerFronts(u) ? 0 : (u.drawers || 0))) * 4, // doors + drawer fronts (وش الدرج): عضمة ضلفة دبل
+    connDouble: (doorTotal + (hasBays(u) ? bayTotals(u).drawers : (u.drawers || 0))) * 4, // real doors + drawer fronts: عضمة ضلفة دبل
     conn28: (u.drawers || 0) * 4
   };
 }
@@ -2582,23 +2637,33 @@ function cutUnitPolygon(u, data, ded, poly){
     addCut(drawers, "عرض — درج", drs.w, 2);
     addCut(drawers, "عمق — درج", drs.d, 2);
   }
+  if (u.drawers > 0){
+    var _frp = drawerFrontSize(u, H, conn2, isGola, !doorCount);
+    addCut(doors, "عرض — وش درج", _frp.w, u.drawers * 2);
+    addCut(doors, "ارتفاع — وش درج", _frp.h, u.drawers * 2);
+    addSheet(infill, "وش درج — حشو", _frp.w - gap, _frp.h - gap, u.drawers * ded.doorFaces, sheet);
+  }
   var twoPull = W > 900 && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather");
   var drawerHandles = u.drawers * (twoPull ? 2 : 1);
   var fronts = unitDrawerFronts(u);
-  var handleCount = isGola ? 0 : doorCount * rows + (fronts ? 0 : drawerHandles);
-  var handleScrews = isGola ? 0 : handleCount * (hStyle === "knob" ? 1 : 2);
+  var handleCount = (isGola || hStyle === "push") ? 0 : doorCount * rows + drawerHandles;
+  var handleScrews = handleCount * (hStyle === "knob" ? 1 : 2);
   if (!isGola && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather" || hStyle === "full")){
     var hDed = hStyle === "full" ? 4 : 0; // built-in handle: door width - 4mm, one per door
     doorEdges.forEach(function(e, di){ addCut(handles, "مقبض — ضلفة", doorSizeOf(u, di, mountSizes[di].w, mountSizes[di].h).w - hDed, rows); });
-    if (u.drawers > 0 && !fronts) addCut(handles, "مقبض — درج", W - hDed, drawerHandles);
+    if (u.drawers > 0) addCut(handles, "مقبض — درج", drawerFrontSize(u, H, conn2, isGola, !doorCount).w - hDed, drawerHandles);
   }
   // infill: top/bottom cut to the polygon shape (packed by bounding box);
   // one closing panel per non-door edge
   var _polyD = poly.cornerL ? D + armD(u) : D;
   addSheet(infill, "أرضية — حشو (على شكل الوحدة)", W - conn2 - gap, _polyD - conn2 - gap, 1, sheet);
   if (!(kind === "base" && ded.hasMarble !== false)) addSheet(infill, "سطحية — حشو (على شكل الوحدة)", W - conn2 - gap, _polyD - conn2 - gap, 1, sheet);
+  var _openSet = {};
+  (u.openEdges || []).forEach(function(ei){ _openSet[ei] = true; });
   merged.forEach(function(e){
     if (e.door) return;
+    if (poly.drawn && _openSet[e.v1]) return; // v88.20: open side gets no closing panel
+    if (poly.cornerL && !doorCount && !e.back && !e.notchFace) return; // open corner fronts stay open
     if (e.back) addSheet(infill, "ضهرية — حشو", e.len - 10 - (ded.backShrink ? 10 : 0), H - 10 - (ded.backShrink ? 10 : 0), 1, sheet);
     else if (e.notchFace && !(poly.notchEdges && poly.notchEdges.length && !e.notchEdge && !e.cornerFace)) addSheet(infill, "ضهرية — حشو", e.len - 10 - (ded.backShrink ? 10 : 0), H - 10 - (ded.backShrink ? 10 : 0), 1, sheet); // v80 notch faces are backs; v85 partial side is a side panel
     else if (e.vert) addSheet(infill, "جانب — حشو", H - conn2 - gap, e.len - conn2 - gap, 1, sheet);
@@ -2617,9 +2682,12 @@ function cutUnitPolygon(u, data, ded, poly){
   return { unit:u, profiles:profiles, sheets:sheets,
     sectors:{ frame:frame, frameDepth:frameDepth, doors:doors, shelves:shelves, drawers:drawers, handles:handles },
     infill:infill, glass:glass,
-    hinges: fronts ? 0 : doorCount * rows * 2, handles: handleCount, handleScrews: handleScrews,
-    runners:u.drawers, legs: kind === "base" ? 4 : 0, golaMm: isGola ? W : 0, shelfSupports: unitCarousel(u) ? 0 : u.shelves * 4, carousels: unitCarousel(u) ? 1 : 0,
-    acc: unitAccessories(u, doorCount * rows, merged.length),
+    hinges: fronts ? 0 : (function(){ var hn = 0; for (var hi3 = 0; hi3 < doorCount; hi3++) if (doorMode(u, hi3) !== "slide") hn += rows * 2; return hn; })(),
+    handles: handleCount, handleScrews: handleScrews,
+    runners:u.drawers, legs: kind === "base" ? 4 : 0,
+    golaMm: isGola ? doors.reduce(function(a, p){ return a + ((p.label.indexOf("عرض — ضلفة") === 0 || p.label.indexOf("عرض — وش درج") === 0) ? p.length * p.count / 2 / rows : 0); }, 0) : 0,
+    shelfSupports: (unitCarousel(u) || (u.openEdges || []).length) ? 0 : u.shelves * 4, carousels: unitCarousel(u) ? 1 : 0,
+    acc: unitAccessories(u, doorCount * rows, merged.length, rows),
     hasSink:unitSink(u), hasStove:unitStove(u), dishRack: unitDishRack(u) ? 1 : 0 };
 }
 function cutUnit(u, data, ded){
@@ -2672,19 +2740,20 @@ function cutUnit(u, data, ded){
   var doorW = doorCount > 0 ? W / doorCount : 0;
   var doorH = (rows === 2 ? H / 2 : H) - (isGola ? 31.75 : 0);
   var twoPull = W > 900 && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather");
-  var drawerHandles = _bays ? drawerTotal : u.drawers * (twoPull ? 2 : 1);
-  var fronts = unitDrawerFronts(u);
-  var handleCount = isGola ? 0 : doorCount * rows + (fronts ? 0 : drawerHandles);
+  var fronts = unitDrawerFronts(u); // drawer-type unit: its "doors" are fronts
+  var realDoors = fronts ? 0 : doorCount;
+  var drawerHandles = _bays ? drawerTotal * (twoPull ? 2 : 1) : u.drawers * (twoPull ? 2 : 1);
+  var handleCount = (isGola || hStyle === "push") ? 0 : realDoors * rows + drawerHandles;
   var _bayChassis = []; // {w,d} per drawer when bays active
   var _bayHandleLens = []; // handle length per door/front when bays active
-  var handleScrews = isGola ? 0 : handleCount * (hStyle === "knob" ? 1 : 2);
+  var handleScrews = handleCount * (hStyle === "knob" ? 1 : 2);
   if (_bays){
     // v87: per opening — door width (opening+2.3)/count (Ahmed's settled rule,
     // +2.3 once per opening), drawer front opening+2.3 wide and
     // ((H-conn2)+2.3)/count high, chassis opening-2.6, bottom chassis-1cm
     var _dIdx = 0;
     _bays.forEach(function(b){
-      if (b.kind === "doors" && b.count > 0){
+      if (b.kind === "doors" && b.count > 0 && b.width > 0){
         for (var bd = 0; bd < b.count; bd++){
           var _type = (Array.isArray(u.doorTypes) && u.doorTypes[_dIdx]) || data.doorMount ||
             (typeof state !== "undefined" && state.dedSet && state.dedSet.doorMountDefault) || "builtin";
@@ -2697,7 +2766,7 @@ function cutUnit(u, data, ded){
           _bayHandleLens.push(_ds.w);
           _dIdx++;
         }
-      } else if (b.kind === "fixed"){
+      } else if (b.kind === "fixed" && (b.width > 0 || b.fw > 0)){
         // v88.11 (Ahmed): fixed panel — width = bay net width, height inside-to-inside
         // (H - frame), 45 chamfer; manual fw/fh override; no handle/hinges
         var _fxw = b.fw > 0 ? b.fw : b.width;
@@ -2705,7 +2774,7 @@ function cutUnit(u, data, ded){
         addCut(doors, "عرض — ثابت (شطف 45°)", _fxw, 2);
         addCut(doors, "ارتفاع — ثابت (شطف 45°)", _fxh, 2);
         addSheet(infill, "ثابت — حشو", _fxw - gap, _fxh - gap, ded.doorFaces, sheet);
-      } else if (b.kind === "drawers" && b.count > 0){
+      } else if (b.kind === "drawers" && b.count > 0 && b.width > 0){
         var _fw = b.width + 23;
         var _fh = ((H - conn2) + 23) / b.count - (isGola ? 31.75 / b.count : 0);
         addCut(doors, "عرض — وش درج", _fw, b.count * 2);
@@ -2718,7 +2787,7 @@ function cutUnit(u, data, ded){
         }
       }
     });
-  } else if (doorCount > 0){
+  } else if (doorCount > 0 && !fronts){
     if (u.corner2d && doorCount === 2){
       // v49: two doors on perpendicular faces at their real widths — front door (W-armW) and side door (armD); v49.1: each arm side sized separately
       var dwF = Math.max(50, W - armW(u)), dwS = Math.max(50, armD(u));
@@ -2735,9 +2804,7 @@ function cutUnit(u, data, ded){
     } else {
       // door frame: 2 width + 2 height per door, at the typed size
       // (manual per-door size when Ahmed typed one — hinge deductions)
-      var segW = (W - getFixed(u).w) / doorCount;
-      var msR = doorMountSizes(u, data, Array.apply(null, {length: doorCount}).map(function(){ return segW; }), H, conn2, rows, isGola,
-        Array.apply(null, {length: doorCount}).map(function(){ return doorW; }));
+      var msR = rectDoorSizes(u, data, doorCount, H, conn2, rows, isGola);
       for (var di3 = 0; di3 < doorCount; di3++){
         var ds3 = doorSizeOf(u, di3, msR[di3].w, msR[di3].h);
         addCut(doors, "عرض — ضلفة", ds3.w, rows * 2);
@@ -2746,6 +2813,20 @@ function cutUnit(u, data, ded){
         else addSheet(infill, "ضلفة — حشو", ds3.w - gap, ds3.h - gap, rows * ded.doorFaces, sheet);
       }
     }
+  }
+  if (!_bays && u.drawers > 0){
+    // v88.20: drawer fronts (were missing entirely for plain drawer units)
+    var _fr = drawerFrontSize(u, H, conn2, isGola, fronts || !doorCount);
+    addCut(doors, "عرض — وش درج", _fr.w, u.drawers * 2);
+    addCut(doors, "ارتفاع — وش درج", _fr.h, u.drawers * 2);
+    addSheet(infill, "وش درج — حشو", _fr.w - gap, _fr.h - gap, u.drawers * ded.doorFaces, sheet);
+  }
+  if (!_bays && getFixed(u).w > 0){
+    // v88.20: side fixed panel pieces (its width was deducted from doors
+    // but the panel itself was never cut)
+    addCut(doors, "عرض — ثابت (شطف 45°)", getFixed(u).w, 2);
+    addCut(doors, "ارتفاع — ثابت (شطف 45°)", H - conn2, 2);
+    addSheet(infill, "ثابت — حشو", getFixed(u).w - gap, H - conn2 - gap, ded.doorFaces, sheet);
   }
   if (_st === "full" && u.shelves > 0 && !unitCarousel(u)){
     // v66: shelf width = its opening width, depth = unit depth, chamfer 45;
@@ -2776,13 +2857,12 @@ function cutUnit(u, data, ded){
     var hDed = hStyle === "full" ? 4 : 0; // built-in handle: door width - 4mm, one per door
     var msH = (u.corner2d && doorCount === 2)
       ? doorMountSizes(u, data, [Math.max(50, W - armW(u)), Math.max(50, armD(u))], H, conn2, rows, isGola)
-      : doorMountSizes(u, data, Array.apply(null, {length: doorCount}).map(function(){ return (W - getFixed(u).w) / doorCount; }), H, conn2, rows, isGola,
-          Array.apply(null, {length: doorCount}).map(function(){ return doorW; }));
+      : rectDoorSizes(u, data, doorCount, H, conn2, rows, isGola);
     if (_bays){
       _bayHandleLens.forEach(function(len){ addCut(handles, "مقبض — ضلفة/درج", len - hDed, 1); });
     } else {
-      for (var hi = 0; hi < doorCount; hi++) addCut(handles, "مقبض — ضلفة", doorSizeOf(u, hi, msH[hi].w, msH[hi].h).w - hDed, rows);
-      if (u.drawers > 0 && !fronts) addCut(handles, "مقبض — درج", W - hDed, drawerHandles);
+      if (!fronts) for (var hi = 0; hi < doorCount; hi++) addCut(handles, "مقبض — ضلفة", doorSizeOf(u, hi, msH[hi].w, msH[hi].h).w - hDed, rows);
+      if (u.drawers > 0) addCut(handles, "مقبض — درج", drawerFrontSize(u, H, conn2, isGola, fronts || !doorCount).w - hDed, drawerHandles);
     }
   }
   // infill (الحشو): cladding/fiber sheets, PDF formulas; partial structures
@@ -2806,12 +2886,15 @@ function cutUnit(u, data, ded){
   return { unit:u, profiles:profiles, sheets:sheets,
     sectors:{ frame:frame, frameDepth:frameDepth, doors:doors, shelves:shelves, drawers:drawers, handles:handles },
     infill:infill, glass:glass,
-    hinges: fronts ? 0 : doorCount * rows * 2, handles: handleCount, handleScrews: handleScrews,
-    runners:drawerTotal, legs: (kind === "base" && unitStructure(u) !== "face") ? 4 : 0, golaMm: isGola ? W : 0, shelfSupports: (unitCarousel(u) || unitStructure(u) !== "full") ? 0 : u.shelves * 4, carousels: unitCarousel(u) ? 1 : 0,
-    acc: unitAccessories(u, doorCount * rows, 4),
+    hinges: fronts ? 0 : (function(){ var hn = 0; for (var hi2 = 0; hi2 < doorCount; hi2++) if (doorMode(u, hi2) !== "slide") hn += rows * 2; return hn; })(),
+    handles: handleCount, handleScrews: handleScrews,
+    runners:drawerTotal, legs: (kind === "base" && unitStructure(u) !== "face") ? 4 : 0,
+    golaMm: isGola ? doors.reduce(function(a, p){ return a + ((p.label.indexOf("عرض — ضلفة") === 0 || p.label.indexOf("عرض — وش درج") === 0) ? p.length * p.count / 2 / rows : 0); }, 0) : 0,
+    shelfSupports: (unitCarousel(u) || unitStructure(u) !== "full") ? 0 : u.shelves * 4, carousels: unitCarousel(u) ? 1 : 0,
+    acc: unitAccessories(u, realDoors * rows, 4, rows),
     hasSink:unitSink(u), hasStove:unitStove(u), dishRack: unitDishRack(u) ? 1 : 0 };
 }
-function distributeBars(pieces, barLenCm, ded, pool){
+function distributeBars(pieces, barLenCm, ded, pool, sector){
   // v48.2.1: first-fit decreasing bar distribution. Each piece reserves length + cutting waste.
   // Stored leftovers (pool, cm) are tried first (smallest that fits); a piece longer than
   // the bar is excluded and reported.
@@ -2820,23 +2903,27 @@ function distributeBars(pieces, barLenCm, ded, pool){
   pieces.forEach(function(p){
     for (var i=0;i<p.count;i++){
       var len = p.length / 10; // cm
-      var res = len + waste;
-      if (res > barLenCm + 1e-9) tooLong.push({ label:p.label, len:len });
+      var res = Math.min(len + waste, barLenCm); // v88.20: a piece as long as the bar still fits
+      if (len > barLenCm + 1e-9) tooLong.push({ label:p.label, len:len });
       else items.push({ label:p.label, len:len, res:res });
     }
   });
   items.sort(function(a,b){ return b.res - a.res; });
-  var left = (pool || []).slice().sort(function(a,b){ return a-b; });
+  // v88.20: leftovers are sector-tagged — a handle-bar leftover must not
+  // "save" a door bar. Legacy untagged entries stay usable anywhere once.
+  var left = (pool || []).map(function(x){ return (typeof x === "number") ? { l:x, s:null } : x; })
+    .sort(function(a,b){ return a.l - b.l; });
   var bars = [];
   var usedStored = 0;
   items.forEach(function(it){
     if (ded.useLeftovers){
       for (var i=0;i<left.length;i++){
-        if (left[i] + 1e-9 >= it.res){
-          var rem = left[i] - it.res;
+        if (left[i].s && sector && left[i].s !== sector) continue;
+        if (left[i].l + 1e-9 >= it.res){
+          var rem = left[i].l - it.res;
           left.splice(i,1);
-          if (rem + 1e-9 >= ded.minLeftover) left.push(rem);
-          left.sort(function(a,b){ return a-b; });
+          if (rem + 1e-9 >= ded.minLeftover) left.push({ l: rem, s: sector || null });
+          left.sort(function(a,b){ return a.l - b.l; });
           usedStored++;
           return;
         }
@@ -2856,6 +2943,21 @@ function distributeBars(pieces, barLenCm, ded, pool){
     waste:items.length * waste, tooLong:tooLong, poolLeft:left };
 }
 function packSheets(pieces, sheetW, sheetH, ded){
+  // v88.20: pack each material on its own sheets — cladding and fiber
+  // pieces cannot share one physical board
+  var _mats = {};
+  pieces.forEach(function(p){ var m = p.material || "sheet"; (_mats[m] = _mats[m] || []).push(p); });
+  var _keys = Object.keys(_mats);
+  if (_keys.length > 1){
+    var _tot = { sheets: 0, unplaced: [], boards: [], byMaterial: {} };
+    _keys.forEach(function(m){
+      var r = packSheets(_mats[m], sheetW, sheetH, ded);
+      _tot.sheets += r.sheets; _tot.unplaced = _tot.unplaced.concat(r.unplaced);
+      r.boards.forEach(function(b){ b.material = m; _tot.boards.push(b); });
+      _tot.byMaterial[m] = r.sheets;
+    });
+    return _tot;
+  }
   // v63: guillotine free-rectangle packing, several sort orders tried,
   // fewest sheets wins. Rotation when ded.rotate; ded.sheetWaste = cut gap.
   var gap = ded.sheetWaste;
@@ -2948,7 +3050,7 @@ function infillCatOf(label){
   if (label.indexOf("جانب") === 0 || label.indexOf("وجه") === 0) return "sides";
   if (label.indexOf("فاصل") === 0) return "dividers";
   if (label.indexOf("ضهرية") === 0) return "back";
-  if (label.indexOf("ضلفة") === 0 || label.indexOf("وش درج") === 0) return "doorInfill";
+  if (label.indexOf("ضلفة") === 0 || label.indexOf("وش درج") === 0 || label.indexOf("ثابت") === 0) return "doorInfill";
   return null;
 }
 function applyInfillOverrides(u, c){
@@ -2980,6 +3082,7 @@ function applyInfillOverrides(u, c){
 }
 function cutProject(data){
   var ded = dedSet();
+  _droppedPieces = [];
   var perUnit = data.units.filter(function(u){ return u.width > 0 && u.height > 0; }).map(function(u){ return applyInfillOverrides(u, cutUnit(u, data, ded)); });
   var sectors = { frame:[], frameDepth:[], doors:[], shelves:[], drawers:[], handles:[] };
   var infill = [], glass = [];
@@ -2995,26 +3098,24 @@ function cutProject(data){
     hinges += c.hinges; handles += c.handles; handleScrews += c.handleScrews || 0; runners += c.runners; legs += c.legs; shelfSupports += c.shelfSupports;
     if (c.acc){ if (c.acc.runners) runnersBySize[c.acc.runnerSize] = (runnersBySize[c.acc.runnerSize] || 0) + c.acc.runners; gasArms += c.acc.gasArms; conn25 += c.acc.conn25; conn28 += c.acc.conn28; connDouble += c.acc.connDouble || 0; }
     connDafn += chamferPieces(c);
-    c.sectors.doors.forEach(function(p){ brushMm += p.length * p.count; }); // sector lengths are mm
-    if (!unitDrawerFronts(c.unit) && !hasBays(c.unit) && c.unit.drawers > 0){ // v87: bay fronts already in doors sector
-      var fh = c.unit.height / c.unit.drawers;
-      brushMm += c.unit.drawers * 2 * (c.unit.width + fh);
-    }
+    // v88.20: brush from actual door/front pieces only (fixed panels take
+    // no brush; drawer fronts are real pieces in the sector now)
+    c.sectors.doors.forEach(function(p){ if (p.label.indexOf("ثابت") < 0) brushMm += p.length * p.count; });
     if (c.hasSink) sinks += 1;
     dishRacks += c.dishRack || 0; golaMm += c.golaMm || 0; carousels += c.carousels || 0;
-    if (unitKind(c.unit) === "base"){ baseLinearMm += c.unit.width; baseUnits += 1; }
+    if (unitKind(c.unit) === "base" && unitStructure(c.unit) !== "face"){ baseLinearMm += c.unit.width; baseUnits += 1; }
   });
   var store = loadLeftovers();
   var pool = store.slice();
   var dist = {};
   var order = [["frame", ded.barLen], ["frameDepth", ded.barLen], ["doors", ded.barLen], ["shelves", ded.barLen], ["drawers", ded.barLen], ["handles", ded.handleBarLen]];
   order.forEach(function(pair){
-    var d = distributeBars(sectors[pair[0]], pair[1], ded, pool);
+    var d = distributeBars(sectors[pair[0]], pair[1], ded, pool, pair[0]);
     dist[pair[0]] = d; pool = d.poolLeft;
   });
   var baseBars = 0, withBars = 0;
   order.forEach(function(pair){
-    baseBars += distributeBars(sectors[pair[0]], pair[1], ded, []).barCount;
+    baseBars += distributeBars(sectors[pair[0]], pair[1], ded, [], pair[0]).barCount;
     withBars += dist[pair[0]].barCount;
   });
   var savedBars = Math.max(0, baseBars - withBars);
@@ -3038,8 +3139,9 @@ function cutProject(data){
     _seenSz[key] = 1;
     var pk = (sz[0] === ded.sheetW && sz[1] === ded.sheetH) ? pack : packSheets(infill, sz[0], sz[1], ded);
     var unp = pk.unplaced.reduce(function(a, t){ return a + (t.count || 1); }, 0);
+    var _unpArea = pk.unplaced.reduce(function(a, t){ return a + t.w * t.h; }, 0);
     sheetCompare.push({ w: sz[0], h: sz[1], sheets: pk.sheets, unplaced: unp,
-      wastePct: pk.sheets ? Math.max(0, (1 - _usedArea / (pk.sheets * sz[0] * sz[1])) * 100) : 0,
+      wastePct: pk.sheets ? Math.max(0, (1 - (_usedArea - _unpArea) / (pk.sheets * sz[0] * sz[1])) * 100) : 0,
       current: sz[0] === ded.sheetW && sz[1] === ded.sheetH });
   });
   // v63: optional suggestion — would shrinking back panels 1cm save a sheet?
@@ -3079,7 +3181,7 @@ function cutProject(data){
     totalProfileMm:totalProfileMm, barsNeeded:grandBars, grandBars:grandBars, handleBars:handleBars,
     frameBars:frameBars, frameDepthBars:frameDepthBars, doorBars:doorBars, shelfBars:shelfBars, drawerBars:drawerBars, frameType:ded.frameType,
     usableLeft:usableLeft, totalWaste:totalWaste, savedBars:savedBars, tooLong:tooLong,
-    sheetsNeeded:pack.sheets, sheetUnplaced:pack.unplaced, sheetBoards:pack.boards, backTip:backTip, storedLeft:store, poolLeft:pool, sheetCompare:sheetCompare,
+    sheetsNeeded:pack.sheets, sheetUnplaced:pack.unplaced, sheetBoards:pack.boards, sheetsByMaterial:pack.byMaterial || null, droppedPieces:_droppedPieces.slice(), backTip:backTip, storedLeft:store, poolLeft:pool, sheetCompare:sheetCompare,
     sheetAreaM2:sheetArea, glassAreaM2:glassArea, hinges:hinges, handles:handles, handleScrews:handleScrews, runners:runners,
     legs:legs, golaMm:golaMm, baseUnits:baseUnits, shelfSupports:shelfSupports, sinks:sinks, dishRacks:dishRacks, carousels:carousels, baseLinearMeters: baseLinearMm / 1000,
     runnersBySize:runnersBySize, gasArms:gasArms, conn25:conn25, conn28:conn28, connDouble:connDouble,
@@ -3149,7 +3251,7 @@ function unitInfillCounts(c){
     else if (s.label.indexOf("جانب") === 0 || s.label.indexOf("وجه") === 0) out.sides += s.count;
     else if (s.label.indexOf("فاصل") === 0) out.dividers += s.count;
     else if (s.label.indexOf("ضهرية") === 0) out.back += s.count;
-    else if (s.label.indexOf("ضلفة") === 0) out.doorInfill += s.count;
+    else if (s.label.indexOf("ضلفة") === 0 || s.label.indexOf("وش درج") === 0 || s.label.indexOf("ثابت") === 0) out.doorInfill += s.count;
   });
   return out;
 }
@@ -3322,63 +3424,84 @@ function exportCutPdf(){
   if (!w){ setStatus("المتصفح منع فتح نافذة الطباعة — فعّل النوافذ المنبثقة", "err"); return; }
   w.document.write(doc); w.document.close();
 }
-function cutListCsv(data){
-  var cut = cutProject(data);
-  var ded = dedSet();
-  var rows = [["جدول التقطيع — نظام التخصيم"], ["إعدادات: عود " + ded.barLen + " سم، عود مقابض " + ded.handleBarLen + " سم، وصلة " + ded.connector + " سم، هالك قص " + (0.5 + ded.extraWaste) + " سم، لوح حشو " + ded.sheetW + "×" + ded.sheetH + " سم"]];
-  var secNames = { frame:"العظم والفواصل", doors:"الضلف", shelves:"الأرفف", drawers:"الأدراج", handles:"المقابض" };
-  if (cut.frameType === "convergent" || cut.frameType === "divergent"){
-    secNames.frameDepth = cut.frameType === "convergent" ? "العظم — العمق (متقارب)" : "العظم — العمق (متباعد)";
-  }
-  var secBars = { frame:ded.barLen, frameDepth:ded.barLen, doors:ded.barLen, shelves:ded.barLen, drawers:ded.barLen, handles:ded.handleBarLen };
-  ["frame","frameDepth","doors","shelves","drawers","handles"].forEach(function(k){
-    if (k === "frameDepth" && cut.frameType === "normal") return;
-    rows.push([]);
-    rows.push(["قطاع: " + secNames[k] + " — " + cut.dist[k].barCount + " عود (" + secBars[k] + " سم)"]);
-    rows.push(["القطعة", "الوحدة", "الطول (سم)", "العدد", "الإجمالي (سم)"]);
-    cut.sectors[k].forEach(function(p){ rows.push([p.label, sourcesText(p), cmNum(p.length), p.count, cmNum(p.length * p.count)]); });
-    cut.dist[k].bars.forEach(function(b, bi){
-      rows.push(["عود " + (bi + 1), barItemsText(b.items), "", "باقي " + (Math.round(b.left * 100) / 100) + " سم"]);
-    });
-    cut.dist[k].tooLong.forEach(function(t){ rows.push(["تحذير: قطعة أطول من العود", t.label, (Math.round(t.len * 100) / 100) + " سم", ""]); });
-  });
-  rows.push([]);
-  rows.push(["الحشو والزجاج — ألواح مطلوبة: " + cut.sheetsNeeded + " (" + ded.sheetW + "×" + ded.sheetH + " سم)"]);
-  rows.push(["القطعة", "الوحدة", "العرض (سم)", "الطول (سم)", "العدد", "الخامة"]);
-  cut.sheets.forEach(function(s){ rows.push([s.label, sourcesText(s), cmNum(s.w), cmNum(s.h), s.count, s.material === "glass" ? "زجاج" : swatch(SHEET_TYPES, s.material).name]); });
-  cut.sheetUnplaced.forEach(function(t){ rows.push(["تحذير: قطعة أكبر من اللوح", t.label, (Math.round(t.w * 100) / 100) + "×" + (Math.round(t.h * 100) / 100) + " سم", "", ""]); });
-  rows.push([]);
-  rows.push(["التوتال"]);
-  rows.push([(cut.frameType === "normal" ? "أعواد الوحدات (العظم)" : "أعواد الوحدات (العظم — مفرد)"), "", "", cut.frameBars]);
-  if (cut.frameType === "convergent" || cut.frameType === "divergent"){
-    rows.push([(cut.frameType === "convergent" ? "أعواد متقارب (العمق)" : "أعواد متباعد (العمق)"), "", "", cut.frameDepthBars]);
-  }
-  rows.push(["أعواد الضلف", "", "", cut.doorBars]);
-  rows.push(["أعواد الأرفف", "", "", cut.shelfBars]);
-  rows.push(["أعواد الأدراج", "", "", cut.drawerBars]);
-  rows.push(["إجمالي أعواد " + ded.barLen + " سم", "", "", cut.grandBars]);
-  rows.push(["إجمالي أعواد " + ded.handleBarLen + " سم (مقابض)", "", "", cut.handleBars]);
-  rows.push(["إجمالي الباقي الصالح (سم)", "", "", Math.round(cut.usableLeft * 100) / 100]);
-  rows.push(["إجمالي هالك القص (سم)", "", "", Math.round(cut.totalWaste * 100) / 100]);
-  if (cut.savedBars > 0) rows.push(["وفّرت من الأعواد (بالبواقي المخزنة)", "", "", cut.savedBars]);
-  rows.push([]);
-  rows.push(["إكسسوارات"], ["البند", "العدد"]);
-  var _li3 = legInfo(cut, state.prices, data.legStyle);
-  rows.push(["مفصلات", cut.hinges],
-    (data.handleStyle || "bar") === "gola" ? ["بروفايل جولا (م)", (cut.golaMm / 1000).toFixed(2)] : ["مقابض (" + handleStyleName(data.handleStyle) + ")", cut.handles],
-    ["مسامير مقابض", cut.handleScrews], ["مجاري أدراج", cut.runners], [_li3.label, _li3.count], ["حوامل أرفف", cut.shelfSupports]);
-  if (cut.carousels) rows.push(["طقم دوّار (كاروسيل)", cut.carousels]);
-  return rows;
-}
+
 // ---------------- local storage (on this device only) ----------------
 var LS_PROJECTS = "alu3d.github.projects.v1";
 var LS_PRICES = "alu3d.github.prices.v1";
 var LS_DRAFT = "alu3d.github.draft.v1";
 function lsGet(key, fallback){
-  try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
+  try {
+    var v = localStorage.getItem(key);
+    if (!v) return fallback;
+    return JSON.parse(v);
+  } catch (e) {
+    // v88.20: keep a corrupt copy instead of silently discarding it
+    try {
+      var raw = localStorage.getItem(key);
+      if (raw && !localStorage.getItem(key + ".corrupt")) localStorage.setItem(key + ".corrupt", raw);
+    } catch (e2) {}
+    return fallback;
+  }
 }
+var _lsFailAt = 0;
 function lsSet(key, value){
-  try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+  catch (e) {
+    var now = Date.now();
+    if (now - _lsFailAt > 30000 && typeof toast === "function"){
+      _lsFailAt = now;
+      toast("ذاكرة الجهاز ممتلئة — آخر تعديل ما اتحفظش على الجهاز. صدّر نسخة من المشروع أو امسح مشاريع قديمة");
+    }
+    return false;
+  }
+}
+// v88.20 audit: one normalizer for any project data entering the app
+// (import / link / saved load / client link) — merge over emptyProject so
+// no field is dropped by a whitelist, sane room, broken entries filtered.
+function normalizeProjectData(src){
+  var d = emptyProject();
+  if (!src || typeof src !== "object") return d;
+  for (var k in src) if (src[k] !== undefined) d[k] = src[k];
+  var r = (src.room && typeof src.room === "object") ? src.room : {};
+  d.room = {
+    width: Math.max(1000, Math.min(20000, Number(r.width) || 3600)),
+    depth: Math.max(1000, Math.min(20000, Number(r.depth) || 3000)),
+    height: Math.max(2000, Math.min(5000, Number(r.height) || 2700))
+  };
+  function okUnit(u){
+    return u && typeof u === "object" && u.width > 0 && u.height > 0 && u.depth > 0 &&
+      ["back","left","right","front"].indexOf(u.wall) >= 0;
+  }
+  d.units = (Array.isArray(src.units) ? src.units : []).filter(okUnit);
+  d.columns = (Array.isArray(src.columns) ? src.columns : []).filter(function(c){ return c && c.width > 0 && c.depth > 0; });
+  d.openings = (Array.isArray(src.openings) ? src.openings : []).filter(function(o){ return o && o.width > 0; });
+  d.appliances = (Array.isArray(src.appliances) ? src.appliances : []).filter(function(a){ return a && a.type; });
+  d.wallTexts = Array.isArray(src.wallTexts) ? src.wallTexts : [];
+  d.notes = typeof src.notes === "string" ? src.notes : "";
+  // v88.20 migration: right-wall footprints stored depth-from-face; flip once
+  d.units.forEach(function(u){
+    if (u.wall === "right" && u.footprint && u.footprint.length >= 3 && !u.fpV){
+      u.footprint = u.footprint.map(function(p){ return [p[0], u.depth - p[1]]; });
+    }
+    if (u.footprint) u.fpV = 2;
+  });
+  return d;
+}
+// v88.20 audit: unsaved-changes guard — current data vs its saved entry
+function projectIsDirty(){
+  try {
+    if (!state.data || !(state.data.units || []).length) return false;
+    if (!state.projectId) return true;
+    var found = null;
+    loadProjects().forEach(function(p){ if (p.id === state.projectId) found = p; });
+    if (!found) return true;
+    return JSON.stringify(found.data) !== JSON.stringify(state.data);
+  } catch (e) { return false; }
+}
+
+function confirmDiscardIfDirty(action){
+  if (!projectIsDirty()) return true;
+  return confirm("عندك تعديلات على المشروع الحالي ما اتحفظتش بزر «حفظ».\n" + action + " هيمسحها ومش هتقدر ترجعها.\n\nموافق = امسح وكمل. إلغاء = ارجع احفظ الأول.");
 }
 function loadProjects(){
   var list = lsGet(LS_PROJECTS, []);
@@ -3420,7 +3543,7 @@ function selectedUnit(){
 }
 function saveDraft(){
   if (document.body && document.body.classList.contains("client-locked")) return; // v59: a client link never writes an editable draft
-  lsSet(LS_DRAFT, { projectId: state.projectId, projectName: state.projectName, clientName: state.clientName, data: state.data });
+  lsSet(LS_DRAFT, { projectId: state.projectId, projectName: state.projectName, clientName: state.clientName, data: state.data, editedAt: Date.now() });
 }
 
 // ---------------- field builders ----------------
@@ -3482,26 +3605,84 @@ function stepper(opts){
 }
 var syncers = [];
 function rebuildSyncers(){ syncers = []; }
-function runSyncers(){ syncers.forEach(function(w){ if (w._sync) w._sync(); }); }
+function runSyncers(){
+  syncers = syncers.filter(function(w){ return w && w.isConnected !== false; });
+  syncers.forEach(function(w){ if (w._sync) w._sync(); });
+}
 
 // ---------------- design mutations ----------------
 function patchUnit(id, patch){
   var target = null;
   state.data.units.forEach(function(x){ if (x.id === id) target = x; });
-  if (target && target.locked && patch.locked == null){ toast("الوحدة مقفولة — افتح القفل من محررها الأول"); return; }
-  if (target && (patch.offset != null || patch.wall != null)){
+  if (!target) return false;
+  if (target.locked && patch.locked == null){ toast("الوحدة مقفولة — افتح القفل من محررها الأول"); afterChange(false); return false; }
+  // v88.20 audit: clamp editor values to the unit itself (3D clamped
+  // silently while cutting used the raw numbers)
+  (function(){
+    var W = patch.width != null ? patch.width : target.width;
+    var H = patch.height != null ? patch.height : target.height;
+    var D = patch.depth != null ? patch.depth : target.depth;
+    if (patch.width != null) patch.width = Math.max(150, Math.min(3000, patch.width));
+    if (patch.height != null) patch.height = Math.max(200, Math.min(3000, patch.height));
+    if (patch.depth != null) patch.depth = Math.max(150, Math.min(1200, patch.depth));
+    if (patch.armW != null) patch.armW = Math.max(100, Math.min(Math.max(100, W - 50), patch.armW));
+    if (patch.armD != null) patch.armD = Math.max(100, Math.min(1500, patch.armD));
+    if (patch.notch && typeof patch.notch === "object")
+      patch.notch = { w: Math.max(0, Math.min(Math.max(0, W - 50), patch.notch.w || 0)),
+                      d: Math.max(0, Math.min(Math.max(0, D - 50), patch.notch.d || 0)),
+                      side: patch.notch.side === "right" ? "right" : "left" };
+    if (patch.fixed && typeof patch.fixed === "object")
+      patch.fixed = { w: Math.max(0, Math.min(Math.max(0, W - 100), patch.fixed.w || 0)),
+                      side: patch.fixed.side === "right" ? "right" : "left" };
+    if (patch.doorFrom != null) patch.doorFrom = Math.max(0, Math.min(W, patch.doorFrom));
+    if (patch.doorSpan != null) patch.doorSpan = Math.max(0, Math.min(W - (patch.doorFrom != null ? patch.doorFrom : (target.doorFrom || 0)), patch.doorSpan));
+    if (Array.isArray(patch.dividerPos))
+      patch.dividerPos = patch.dividerPos.map(function(v){ return Math.max(50, Math.min(Math.max(50, W - 50), v)); })
+        .sort(function(a, b){ return a - b; });
+    if (Array.isArray(patch.shelfHeights))
+      patch.shelfHeights = patch.shelfHeights.map(function(v){ return v == null ? v : Math.max(50, Math.min(Math.max(50, H - 50), v)); });
+    if (Array.isArray(patch.bays))
+      patch.bays = patch.bays.map(function(b){
+        var o = { kind: b.kind, count: b.count || 0, w: Math.max(0, b.w || 0), fw: Math.max(0, b.fw || 0), fh: Math.max(0, b.fh || 0) };
+        if ((o.kind === "doors" || o.kind === "drawers") && o.count < 1) o.count = 1;
+        if (o.kind === "open" || o.kind === "fixed") o.count = 0;
+        return o;
+      });
+    // per-door arrays follow the door count — a link/manual size must not
+    // land on the wrong door or resurrect when doors are re-added
+    var _nd = patch.doors != null ? patch.doors : target.doors;
+    ["doorFollow","doorModes","doorMats","doorSizes","doorTypes"].forEach(function(k){
+      var arr = patch[k] != null ? patch[k] : target[k];
+      if (Array.isArray(arr) && arr.length > _nd) patch[k] = arr.slice(0, _nd);
+    });
+    if (patch.drawers != null && Array.isArray(target.drawerSizes) && target.drawerSizes.length > patch.drawers)
+      patch.drawerSizes = target.drawerSizes.slice(0, patch.drawers);
+  })();
+  // v88.20 audit: ANY geometric change (size/y/arm/fixed, not only move)
+  // goes through the overlap + wall-bounds guard
+  var _geo = ["offset","wall","width","height","y","depth","armW","armD","fixed"].some(function(k){ return patch[k] != null; });
+  if (_geo){
     var probe = {}; for (var k in target) probe[k] = target[k];
     for (var k2 in patch) probe[k2] = patch[k2];
-    if (unitDiagonal(probe)) probe.offset = Math.max(0, wallLength(state.data, probe.wall) - probe.width);
-    // v60.4: re-typing the same offset / re-selecting the same wall is not a
-    // move — never block it because of a pre-existing overlap at that spot
-    var sameSpot = probe.wall === target.wall && probe.offset === target.offset;
+    var _len = wallLength(state.data, probe.wall);
+    if (unitDiagonal(probe)) probe.offset = Math.max(0, _len - probe.width);
+    else probe.offset = Math.max(0, Math.min(Math.max(0, _len - probe.width), probe.offset || 0));
+    if (patch.offset != null) patch.offset = probe.offset;
+    var sameSpot = probe.wall === target.wall && probe.offset === target.offset &&
+      probe.width === target.width && probe.height === target.height && unitY(probe) === unitY(target);
     if (!sameSpot){
       var blocker = overlapBlocker(state.data, probe.wall, probe.offset, probe.width, unitY(probe), probe.height, id, notchDepthOf(probe));
+      // manual notch smaller than the column it would sit on does not wrap it
+      if (!blocker && notchEligible(probe) && !probe.notchAuto){
+        var _cn = columnNotchFor(state.data, probe.wall, probe.offset, probe.width, probe.depth);
+        var _mn = getNotch(probe);
+        if (_cn && (_mn.w < _cn.w - 1 || _mn.d < _cn.d - 1 || _mn.side !== _cn.side) && (_mn.w > 0 || _mn.d > 0))
+          blocker = "عمود مبني في الحيطة والخلع اليدوي أصغر منه — كبّر الخلع أو حرّك الوحدة";
+      }
       if (blocker){
         toast("المكان ده مش فاضي — الوحدة هتتداخل مع " + blocker);
-        afterChange();
-        return;
+        afterChange(false);
+        return false;
       }
     }
   }
@@ -3528,6 +3709,7 @@ function patchUnit(id, patch){
     else if (patch.offset != null || patch.wall != null || patch.width != null || patch.depth != null) syncColumnNotch(patched);
   }
   afterChange();
+  return true;
 }
 function patchCorner(id, cpatch){
   var u = null; state.data.units.forEach(function(x){ if (x.id === id) u = x; });
@@ -3699,6 +3881,7 @@ function repairOverlaps(data){
   ["back", "left", "right", "front"].forEach(function(wall){
     var us = data.units.filter(function(u){ return u.wall === wall; }).sort(function(a, b){ return a.offset - b.offset; });
     us.forEach(function(u){
+      if (u.locked || unitDiagonal(u)) return; // v88.20: locked stays; diagonal must stay at wall end
       var bad = data.units.some(function(o){ return o.id !== u.id && o.wall === wall && vOverlap(u, o) && u.offset < o.offset + o.width && u.offset + u.width > o.offset; });
       if (!bad) return;
       var gap = firstFreeOffset(data, wall, unitY(u), u.height, u.width, u.id);
@@ -3760,7 +3943,8 @@ function buildCornerPanel(sel){
     var ax = (u.width - cornerB(u)) / 10, az = (u.depth - cornerD(u)) / 10;
     var diag = cornerDiagCm(u);
     var tilt = (Math.atan2(az, ax) * 180 / Math.PI).toFixed(1);
-    var area = ((u.width / 10) * (u.depth / 10) - ax * az / 2) / 10000;
+    var _ang = cornerAngle(u);
+    var area = ((u.width / 10) * (u.depth / 10) - ax * az / 2) / 10000; // 90-degree walls
     // v88.17 (Ahmed): miter (cutting) angle at each end of the diagonal piece.
     // Interior angles are 180-tilt and 90+tilt, so miters are tilt/2 and
     // (90-tilt)/2; both are 22.5 only when the two cut legs ax and az are equal.
@@ -3772,9 +3956,19 @@ function buildCornerPanel(sel){
       cutHtml = "زاوية تقطيع الضلع المائل: <b class='tabnums' style='color:#1a7f37'>22.5° عند الطرفين ✓</b><br>";
     } else {
       var Wc = u.width / 10, Dc = u.depth / 10, bc = cornerB(u) / 10, dc = cornerD(u) / 10;
-      var sug = ax < az
-        ? "كبّر العرض (ج) إلى <b class='tabnums'>" + (Wc + diff).toFixed(1) + "</b> سم، أو صغّر العمق (أ) إلى <b class='tabnums'>" + (Dc - diff).toFixed(1) + "</b> سم، أو صغّر الضلع ب إلى <b class='tabnums'>" + (bc - diff).toFixed(1) + "</b> سم، أو كبّر الضلع د إلى <b class='tabnums'>" + (dc + diff).toFixed(1) + "</b> سم"
-        : "صغّر العرض (ج) إلى <b class='tabnums'>" + (Wc - diff).toFixed(1) + "</b> سم، أو كبّر العمق (أ) إلى <b class='tabnums'>" + (Dc + diff).toFixed(1) + "</b> سم، أو كبّر الضلع ب إلى <b class='tabnums'>" + (bc + diff).toFixed(1) + "</b> سم، أو صغّر الضلع د إلى <b class='tabnums'>" + (dc - diff).toFixed(1) + "</b> سم";
+      var _sugArr = [];
+      if (ax < az){
+        _sugArr.push("كبّر العرض (ج) إلى <b class='tabnums'>" + (Wc + diff).toFixed(1) + "</b> سم");
+        if (Dc - diff >= 20) _sugArr.push("صغّر العمق (أ) إلى <b class='tabnums'>" + (Dc - diff).toFixed(1) + "</b> سم");
+        if (bc - diff >= 1) _sugArr.push("صغّر الضلع ب إلى <b class='tabnums'>" + (bc - diff).toFixed(1) + "</b> سم");
+        if (dc + diff <= Dc - 5) _sugArr.push("كبّر الضلع د إلى <b class='tabnums'>" + (dc + diff).toFixed(1) + "</b> سم");
+      } else {
+        if (Wc - diff >= 20) _sugArr.push("صغّر العرض (ج) إلى <b class='tabnums'>" + (Wc - diff).toFixed(1) + "</b> سم");
+        _sugArr.push("كبّر العمق (أ) إلى <b class='tabnums'>" + (Dc + diff).toFixed(1) + "</b> سم");
+        if (bc + diff <= Wc - 5) _sugArr.push("كبّر الضلع ب إلى <b class='tabnums'>" + (bc + diff).toFixed(1) + "</b> سم");
+        if (dc - diff >= 1) _sugArr.push("صغّر الضلع د إلى <b class='tabnums'>" + (dc - diff).toFixed(1) + "</b> سم");
+      }
+      var sug = _sugArr.join("، أو ");
       cutHtml = "زاوية تقطيع الضلع المائل: <b class='tabnums' style='color:#c0392b'>" + cut1.toFixed(1) + "° عند طرف ب و" + cut2.toFixed(1) + "° عند طرف د — مش 22.5 ⚠️</b><br>"
         + "<span class='small'>عشان تبقى 22.5 عند الطرفين لازم رجلي القص يتساووا (" + ax.toFixed(1) + " مقابل " + az.toFixed(1) + " سم، الفرق " + diff.toFixed(1) + " سم): " + sug + ".</span><br>";
     }
@@ -3784,6 +3978,7 @@ function buildCornerPanel(sel){
       + cutHtml
       + "مساحة قاعدة الركنة: <b class='tabnums'>" + area.toFixed(2) + " م²</b><br>"
       + "مقاس الضلفة المائلة: <b class='tabnums'>" + diag.toFixed(1) + " × " + (u.height / 10).toFixed(1) + " سم</b><br>"
+      + (_ang !== 90 ? "<span class='small' style='color:#b91c1c'>⚠️ زاوية الحائط " + _ang + "° مش قائمة — زوايا التقطيع والمساحة اللي فوق محسوبة على 90°، راجعها على الطبيعة قبل القص.</span><br>" : "")
       + "<span class='small dim'>زاوية الحائط تدخل في حساب الضلع المائل؛ شكل الركنة في الـ 3D مربع على الحيطة.</span>";
     res.style.display = "block";
   }
@@ -3797,20 +3992,32 @@ function buildCornerPanel(sel){
 function setRoom(patch){
   var room = {}; for (var k in state.data.room) room[k] = state.data.room[k];
   for (var k2 in patch) room[k2] = patch[k2];
+  room.width = Math.max(1000, room.width || 3600);
+  room.depth = Math.max(1000, room.depth || 3000);
+  room.height = Math.max(2000, room.height || 2700);
   var probe = { room: room };
+  var movedLocked = 0;
   state.data.units = state.data.units.map(function(u){
+    if (u.locked) return u; // v88.20: locked units never move on room resize
     var maxOff = Math.max(0, wallLength(probe, u.wall) - u.width);
-    if (u.offset <= maxOff) return u;
-    var out = {}; for (var kk in u) out[kk] = u[kk]; out.offset = maxOff; return out;
-  });
-  state.data.units = state.data.units.map(function(u){
-    if (u.y == null) return u;
-    var maxY = Math.max(0, room.height - u.height);
-    if (u.y <= maxY) return u;
-    var out = {}; for (var k in u) out[k] = u[k]; out.y = maxY; return out;
+    var out = u;
+    if (u.offset > maxOff){ out = {}; for (var kk in u) out[kk] = u[kk]; out.offset = maxOff; }
+    // y: only clamp when the unit would poke through the ceiling AND it is
+    // not a top-tier unit mounted at its standard height
+    if (out.y != null && unitKind(out) !== "top"){
+      var maxY = Math.max(0, room.height - out.height);
+      if (out.y > maxY){ var o2 = {}; for (var k3 in out) o2[k3] = out[k3]; o2.y = maxY; out = o2; }
+    }
+    return out;
   });
   state.data.room = room;
+  state.data.units.forEach(function(u){ if (!u.locked) syncColumnNotch(u); });
   afterChange();
+  var _ov = [];
+  state.data.units.forEach(function(u){
+    if (overlapsAt(state.data, u.wall, u.offset, u.width, unitY(u), u.height, u.id, notchDepthOf(u))) _ov.push(unitLabel(u));
+  });
+  if (_ov.length) toast("تنبيه: بعد تغيير مقاس الغرفة فيه تداخل عند: " + _ov.slice(0, 3).join("، "));
 }
 // v54: ready-made kitchen — replaces the whole current project (room + units) with
 // a preset layout the user can then edit. When the project is not empty it asks for a
@@ -3821,7 +4028,8 @@ function applyKitchenPreset(presetId){
   var p = null;
   for (var i = 0; i < KITCHEN_PRESETS.length; i++) if (KITCHEN_PRESETS[i].id === presetId){ p = KITCHEN_PRESETS[i]; break; }
   if (!p) return;
-  if ((state.data.units || []).length && armedPresetId !== presetId){
+  if (((state.data.units || []).length || (state.data.columns || []).length || (state.data.openings || []).length ||
+       (state.data.appliances || []).length || (state.data.notes || "").trim()) && armedPresetId !== presetId){
     armedPresetId = presetId;
     if (armedPresetTimer) clearTimeout(armedPresetTimer);
     armedPresetTimer = setTimeout(function(){ armedPresetId = null; }, 10000); // v54.2: 10s window — 5s was too tight for a user who reads the confirm message first
@@ -3851,7 +4059,7 @@ function addUnit(typeId){
   var shrunkTo = 0; // v50: auto-fit — width (mm) the unit was shrunk to (0 = not shrunk)
   if (unitDiagonal(unit)){
     unit.offset = Math.max(0, len - unit.width);
-    if (overlapsAt(state.data, wall, unit.offset, unit.width, y0, unit.height)){
+    if (overlapsAt(state.data, wall, unit.offset, unit.width, y0, unit.height, null, notchDepthOf(unit))){
       toast("الركنة محتاجة آخر الحيطة فاضي — فضّي المكان الأول");
       return;
     }
@@ -3875,7 +4083,8 @@ function addUnit(typeId){
     }
     if (off < 0){
       off = nextOffset(state.data, wall, t.kind, t.defH);
-      if (off + unit.width > len) off = firstFreeOffset(state.data, wall, y0, unit.height, unit.width);
+      if (off + unit.width > len || overlapsAt(state.data, wall, off, unit.width, y0, unit.height, null, notchDepthOf(unit)))
+        off = firstFreeOffset(state.data, wall, y0, unit.height, unit.width);
     }
     if (off < 0){
       // v50: auto-fit — no gap fits the full width: shrink the unit to the largest
@@ -3939,19 +4148,28 @@ function addCustomUnit(){
       doorStyle: custom.doorStyle, sink: custom.sink, stove: custom.stove },
     wall, 0);
   var y0 = unitY(unit);
-  var off = nextOffset(state.data, wall, custom.kind, custom.height);
-  if (off + unit.width > len) off = firstFreeOffset(state.data, wall, y0, unit.height, unit.width);
+  var off = nextOffset(state.data, wall, custom.kind, custom.h);
+  if (off + unit.width > len || overlapsAt(state.data, wall, off, unit.width, y0, unit.height, null, notchDepthOf(unit)))
+    off = firstFreeOffset(state.data, wall, y0, unit.height, unit.width);
   if (off < 0){
     toast("مفيش مكان فاضي على الحيطة دي للوحدة دي — كبّر الحيطة أو احذف وحدة");
     return;
   }
   unit.offset = off;
   state.data.units.push(unit);
+  syncColumnNotch(unit);
   state.selectedId = unit.id;
   afterChange();
 }
 function removeUnit(id){
+  var _t = null;
+  state.data.units.forEach(function(u){ if (u.id === id) _t = u; });
+  if (_t && _t.locked){ toast("الوحدة مقفولة — افتح القفل من محررها الأول"); return; }
   state.data.units = state.data.units.filter(function(u){ return u.id !== id; });
+  // v88.20: no orphan bifold links pointing at the deleted unit
+  state.data.units.forEach(function(u){
+    if (Array.isArray(u.doorFollow)) u.doorFollow = u.doorFollow.map(function(f){ return (f && f.unit === id) ? null : f; });
+  });
   if (state.selectedId === id) state.selectedId = null;
   afterChange();
 }
@@ -4019,7 +4237,7 @@ function syncColumnNotch(u){
   var cur = getNotch(u);
   if (cn){
     var same = cur.w === cn.w && cur.d === cn.d && cur.side === cn.side;
-    if (same){ if (!u.notchAuto){ u.notchAuto = true; return true; } return false; }
+    if (same) return false; // v88.20: a manual notch equal to the column's stays manual
     if (u.notchAuto || (cur.w === 0 && cur.d === 0)){
       u.notch = cn; u.notchAuto = true; return true;
     }
@@ -4079,9 +4297,10 @@ function legInfo(cut, prices, style){
   return { count: cut.legs, price: prices.leg || 0, label: "أرجل" };
 }
 function duplicateUnit(u){
-  var copy = {}; for (var k in u) copy[k] = u[k];
+  var copy = JSON.parse(JSON.stringify(u)); // v88.20: deep — openParts/arrays not shared
   copy.id = newUid();
   copy.doorFollow = null; // v88: a copy does not inherit bifold links
+  copy.locked = false; // v88.20: the copy is editable
   var tryOff = Math.min(u.offset + u.width, Math.max(0, wallLength(state.data, u.wall) - u.width));
   if (overlapsAt(state.data, u.wall, tryOff, copy.width, unitY(copy), copy.height, null, notchDepthOf(copy))){
     var free = firstFreeOffset(state.data, u.wall, unitY(copy), copy.height, copy.width);
@@ -4102,15 +4321,19 @@ function swapWithNeighbor(u, dir){
   siblings.forEach(function(x, i){ if (x.id === u.id) idx = i; });
   var other = siblings[idx + dir];
   if (idx < 0 || !other) return;
-  var reordered = siblings.slice();
-  reordered[idx] = other; reordered[idx + dir] = u;
-  var cursor = siblings[0] ? siblings[0].offset : 0;
-  var offsets = {};
-  reordered.forEach(function(s){ offsets[s.id] = cursor; cursor += s.width; });
-  state.data.units = state.data.units.map(function(x){
-    if (offsets[x.id] == null) return x;
-    var out = {}; for (var k in x) out[k] = x[k]; out.offset = offsets[x.id]; return out;
-  });
+  if (u.locked || other.locked){ toast("فيه وحدة مقفولة في التبديل — افتح قفلها الأول"); return; }
+  if (unitDiagonal(u) || unitDiagonal(other)){ toast("الركنية المائلة مكانها آخر الحيطة — ما بتتبدلش"); return; }
+  // v88.20: swap only these two (keep the pair's combined span), check first
+  var left = dir > 0 ? u : other, right = dir > 0 ? other : u;
+  var newLeftOff = left.offset, newRightOff = left.offset + right.width;
+  var spanEnd = right.offset + right.width;
+  if (newRightOff + left.width > spanEnd + 1 && overlapsAt(state.data, u.wall, newRightOff, left.width, unitY(left), left.height, left.id, notchDepthOf(left))){
+    toast("مفيش مكان للتبديل من غير تداخل"); return;
+  }
+  var a = null, b = null;
+  state.data.units.forEach(function(x){ if (x.id === left.id) a = x; if (x.id === right.id) b = x; });
+  a.offset = newRightOff; b.offset = newLeftOff;
+  syncColumnNotch(a); syncColumnNotch(b);
   afterChange();
 }
 
@@ -4121,7 +4344,7 @@ function renderProjectBar(){
   var html = '<option value="">مشروع جديد غير محفوظ</option>';
   list.forEach(function(p){
     html += '<option value="' + esc(p.id) + '"' + (state.projectId === p.id ? " selected" : "") + ">" +
-      esc(p.name) + " (" + p.data.units.length + " وحدة)</option>";
+      esc(p.name) + " (" + ((p.data && p.data.units) || []).length + " وحدة)</option>";
   });
   sel.innerHTML = html;
   sel.value = state.projectId || "";
@@ -4138,11 +4361,7 @@ function loadProjectById(id){
   state.projectId = found.id;
   state.projectName = found.name;
   state.clientName = found.clientName || "";
-  var d = emptyProject();
-  var src = found.data || {};
-  d.room = src.room || d.room; d.profileColor = src.profileColor || d.profileColor; d.customProfile = src.customProfile || ""; d.customSheet = src.customSheet || ""; d.customDoor = src.customDoor || "";
-  d.sheetType = src.sheetType || d.sheetType; d.countertop = src.countertop || d.countertop;
-  d.units = Array.isArray(src.units) ? src.units : []; d.columns = Array.isArray(src.columns) ? src.columns : []; d.appliances = Array.isArray(src.appliances) ? src.appliances : []; d.openings = Array.isArray(src.openings) ? src.openings : []; d.handleStyle = src.handleStyle || "bar"; d.handleColor = src.handleColor || "#e6ebf0"; d.legStyle = src.legStyle || "adjustable"; d.legHeight = src.legHeight || 100; d.plinthRecess = src.plinthRecess || 75; d.backsplashMat = src.backsplashMat || "ceramic"; d.backsplashH = src.backsplashH || 60; d.wallColor = src.wallColor || "#cfc6b4"; d.showFrontWall = !!src.showFrontWall; d.wallTexts = Array.isArray(src.wallTexts) ? src.wallTexts : []; d.toeKickLed = !!src.toeKickLed; d.notes = src.notes || "";
+  var d = normalizeProjectData(found.data); // v88.20: no whitelist — doorMount & future fields survive
   state.data = d;
   var _fixed = repairOverlaps(d);
   state.selectedId = null;
@@ -4169,6 +4388,8 @@ function saveProject(){
   var name = state.projectName.trim();
   if (!name){ setStatus("اكتب اسم المشروع أولًا عشان يتحفظ", "err"); $("inpName").focus(); return; }
   var list = loadProjects();
+  var _dupName = list.some(function(p){ return p.name === name && p.id !== state.projectId; });
+  if (_dupName) toast("تنبيه: فيه مشروع تاني محفوظ بنفس الاسم «" + name + "» — روابط التكملة بتتعرف بالاسم، غيّر اسم واحد منهم");
   if (state.projectId){
     var found = false;
     list = list.map(function(p){
@@ -4192,7 +4413,9 @@ function projectFileName(){
   return base + ".alm3d.json";
 }
 function exportProjectFile(){
+  var _draft = lsGet(LS_DRAFT, null);
   var payload = { app: "alumetal-kitchen-3d", format: 1, exportedAt: new Date().toISOString(),
+    editedAt: (_draft && _draft.editedAt) ? new Date(_draft.editedAt).toISOString() : new Date().toISOString(),
     name: state.projectName || "مشروع مطبخ", clientName: state.clientName || "",
     data: state.data, prices: state.prices, dedSet: state.dedSet }; // v67.4: deduction choices travel with the file
   var json = JSON.stringify(payload);
@@ -4219,9 +4442,12 @@ function exportProjectFile(){
 }
 function applyImportedProject(obj){
     if (!obj || !obj.data || !Array.isArray(obj.data.units)){ setStatus("ده مش مشروع سليم من المصمم", "err"); return false; }
-    // v88.18: an old continuation link / exported file must not silently
-    // overwrite a newer save of the same project on this device
-    var _payT = Date.parse(obj.exportedAt || obj.savedAt || "");
+    if (!confirmDiscardIfDirty("فتح اللي جاي")){ setStatus("اتلغى الفتح — تعديلاتك الحالية زي ما هي", "err"); return false; }
+    // v88.18/20: an old continuation link / exported file must not silently
+    // overwrite a newer save of the same project on this device. Compare by
+    // last EDIT time (editedAt), not send time — re-sending an old draft
+    // today must not look newer than today's work on this device.
+    var _payT = Date.parse(obj.editedAt || obj.exportedAt || obj.savedAt || "");
     var _ex = null;
     loadProjects().forEach(function(p){ if (p.name === (obj.name || "مشروع مستورد")) _ex = p; });
     if (_ex && !_payT){
@@ -4243,22 +4469,56 @@ function applyImportedProject(obj){
         }
       }
     }
+    // v88.20: deduction settings and prices are global on this device, not
+    // per project — an imported link/file must not silently replace them
+    // (e.g. opening an old file of a different project reverting newer
+    // deduction rules for every project's cutting). Ask only when they differ.
+    var _inDs = null, _inPr = null, _diff = [];
     if (obj.dedSet && typeof obj.dedSet === "object"){
-      var _ds = {};
-      for (var _k in DED_DEFAULTS) _ds[_k] = (obj.dedSet[_k] != null) ? obj.dedSet[_k] : DED_DEFAULTS[_k];
-      state.dedSet = _ds; saveDedSet();
+      _inDs = {};
+      var _curDs0 = state.dedSet || DED_DEFAULTS;
+      for (var _k in DED_DEFAULTS){
+        var _v = obj.dedSet[_k];
+        if (typeof DED_DEFAULTS[_k] === "number") _inDs[_k] = (typeof _v === "number" && isFinite(_v) && _v >= 0) ? _v : _curDs0[_k];
+        else if (typeof DED_DEFAULTS[_k] === "boolean") _inDs[_k] = (typeof _v === "boolean") ? _v : _curDs0[_k];
+        else _inDs[_k] = (_v != null && typeof _v === "string") ? _v : _curDs0[_k];
+      }
+      if (!(_inDs.barLen > 0)) _inDs.barLen = _curDs0.barLen;
+      if (!(_inDs.sheetW > 0) || !(_inDs.sheetH > 0)){ _inDs.sheetW = _curDs0.sheetW; _inDs.sheetH = _curDs0.sheetH; }
+      var _curDs = state.dedSet || DED_DEFAULTS;
+      for (var _k2 in DED_DEFAULTS) if (String(_inDs[_k2]) !== String(_curDs[_k2])) { _diff.push("إعدادات التخصيم"); break; }
     }
     if (obj.prices && typeof obj.prices === "object"){
-      state.prices = Object.assign({}, DEFAULT_PRICES, obj.prices);
-      lsSet(LS_PRICES, state.prices);
+      _inPr = {};
+      var _curPr0 = state.prices || DEFAULT_PRICES;
+      for (var _kp in DEFAULT_PRICES) _inPr[_kp] = (typeof obj.prices[_kp] === "number" && isFinite(obj.prices[_kp]) && obj.prices[_kp] >= 0) ? obj.prices[_kp] : _curPr0[_kp];
+      var _curPr = state.prices || DEFAULT_PRICES;
+      for (var _k3 in DEFAULT_PRICES) if (String(_inPr[_k3]) !== String(_curPr[_k3])) { _diff.push("الأسعار"); break; }
+    }
+    var _applySettings = true;
+    if (_diff.length){
+      _applySettings = confirm("خلي بالك: اللي جاي فيه " + _diff.join(" و") + " مختلفة عن اللي على الجهاز ده، وهي إعدادات عامة بتأثر على تقطيع وأسعار كل مشاريعك مش المشروع ده بس.\n" +
+        "موافق = تطبّق اللي جاي على الجهاز كله.\nإلغاء = تفتح المشروع وتسيب إعدادات الجهاز زي ما هي.");
     }
     // v30.1: skip units whose type this version does not know (e.g. sent from a newer version)
     // instead of silently mangling them into a base unit on the floor
     var dropped = 0;
+    obj.data = normalizeProjectData(obj.data);
     obj.data.units = obj.data.units.filter(function(u){
       var known = u && (u.type === "custom" || UNIT_TYPES.some(function(t){ return t.id === u.type; }));
       if (!known) dropped++;
       return !!known;
+    });
+    // v88.20: duplicate/missing unit ids break patch/remove/bifold — regenerate
+    var _seenIds = {}, _remap = {};
+    obj.data.units.forEach(function(u){
+      if (!u.id || _seenIds[u.id]){ var _old = u.id; u.id = newUid(); if (_old && !_remap[_old]) _remap[_old] = u.id; }
+      _seenIds[u.id] = 1;
+    });
+    obj.data.units.forEach(function(u){
+      (Array.isArray(u.doorFollow) ? u.doorFollow : []).forEach(function(f){
+        if (f && _remap[f.unit]) f.unit = _remap[f.unit];
+      });
     });
     var list = loadProjects();
     var name = obj.name || "مشروع مستورد";
@@ -4274,7 +4534,12 @@ function applyImportedProject(obj){
       id = "p" + Date.now().toString(36);
       list.unshift({ id: id, name: name, clientName: obj.clientName || "", data: obj.data, updatedAt: Date.now() });
     }
-    if (!storeProjects(list)){ setStatus("اتفتح المشروع بس ما اتحفظش على الجهاز (مساحة التخزين ممتلئة؟)", "err"); }
+    if (!storeProjects(list)){
+      setStatus("ما اتفتحش المشروع — ذاكرة الجهاز ممتلئة، فما بدّلتش حاجة (لا المشروع ولا الإعدادات). فضّي مساحة وحاول تاني", "err");
+      return false;
+    }
+    if (_applySettings && _inDs){ state.dedSet = _inDs; saveDedSet(); }
+    if (_applySettings && _inPr){ state.prices = _inPr; lsSet(LS_PRICES, state.prices); }
     loadProjectById(id);
     setStatus("اتفتح المشروع «" + name + "» " + (updated ? "واتحدّثت نسخته عندك" : "واتحفظ عندك") + " — كمل تصميمك من آخر حفظ" + (dropped ? " — وتخطيت " + dropped + " وحدة مش مدعومة في النسخة دي" : ""), "ok", true);
     return true;
@@ -4389,10 +4654,12 @@ function buildStaticSections(){
       b.addEventListener("click", function(){
         var unit = JSON.parse(JSON.stringify(tpl.unit));
         unit.id = newUid(); unit.wall = state.activeWall;
+        unit.doorFollow = null; unit.locked = false; unit.notchAuto = false;
         var off = firstFreeOffset(state.data, unit.wall, unitY(unit), unit.height, unit.width);
         if (off < 0){ toast("مفيش مكان فاضي للقالب على الحيطة دي"); return; }
-        unit.offset = off;
+        unit.offset = unitDiagonal(unit) ? Math.max(0, wallLength(state.data, unit.wall) - unit.width) : off;
         state.data.units.push(unit);
+        syncColumnNotch(unit);
         state.selectedId = unit.id;
         afterChange();
         toast("اتضافت وحدة من قالب «" + tpl.name + "»");
@@ -4468,7 +4735,7 @@ function buildStaticSections(){
     input.setAttribute("aria-label", pair[1]); input.setAttribute("data-price", pair[0]);
     input.addEventListener("input", function(){
       var v = Number(input.value);
-      if (isFinite(v) && v >= 0) state.prices[pair[0]] = v;
+      if (isFinite(v) && v >= 0){ state.prices[pair[0]] = v; lsSet(LS_PRICES, state.prices); }
       renderQuote();
     });
     wrap.appendChild(span); wrap.appendChild(input);
@@ -4714,7 +4981,7 @@ function renderEditor(sel){
   $("edTitle").textContent = "تعديل: " + unitLabel(sel);
   var nameInput = $("edName");
   if (document.activeElement !== nameInput) nameInput.value = sel.customName || "";
-  nameInput.placeholder = unitType(sel.type).name;
+  nameInput.placeholder = sel.type === "custom" ? "وحدة مخصصة" : unitType(sel.type).name;
   var isCustom = sel.type === "custom";
   $("edKindWrap").classList.toggle("hidden", !isCustom);
   if (isCustom) $("edKind").value = unitKind(sel);
@@ -5103,12 +5370,19 @@ function renderEditor(sel){
     var _ded = dedSet();
     var _rows = (unitKind(u) === "tall" && u.doors > 1) ? 2 : 1;
     var _segs = (u.corner2d && u.doors === 2)
-      ? [Math.max(50, u.width - armW(u)), Math.max(50, armD(u))]
+      ? [Math.max(50, u.width - armW(u)), Math.max(50, armD(u) + u.depth)]
+      : unitDiagonal(u)
+      ? [Math.hypot(u.width - cornerB(u), u.depth - cornerD(u))]
+      : (u.footprint && u.footprint.length >= 3 && (u.doorEdges || []).length)
+      ? (u.doorEdges || []).map(function(ei){ var a = u.footprint[ei], b = u.footprint[(ei + 1) % u.footprint.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]); })
+      : u.cornerL
+      ? Array.apply(null, {length: u.doors}).map(function(){ return Math.max(50, u.width - armW(u)) / u.doors; })
       : Array.apply(null, {length: u.doors}).map(function(){ return (u.width - getFixed(u).w) / u.doors; });
     var _ms = doorMountSizes(u, state.data, _segs, u.height, (_ded.connector + _ded.extraConnector) * 20, _rows,
-      (state.data.handleStyle || "bar") === "gola",
-      Array.apply(null, {length: u.doors}).map(function(){ return u.width / u.doors; }));
+      (state.data.handleStyle || "bar") === "gola", _segs.slice());
     if (hasBays(u)) _ms = bayDoorSizes(u, state.data); // v87.2: placeholder = its own opening, not the whole unit
+    else if (!u.cornerL && !u.corner2d && !unitDiagonal(u) && !(u.footprint && u.footprint.length >= 3))
+      _ms = rectDoorSizes(u, state.data, u.doors, u.height, (_ded.connector + _ded.extraConnector) * 20, _rows, (state.data.handleStyle || "bar") === "gola");
     for (var di4 = 0; di4 < (u.doors || 0); di4++){
       (function(idx){
         var m = Array.isArray(u.doorSizes) ? u.doorSizes[idx] : null;
@@ -5133,10 +5407,10 @@ function renderEditor(sel){
           });
           return inp;
         }
-        line.appendChild(mkInput(m && m.w, _ms[idx].w / 10, "w"));
+        line.appendChild(mkInput(m && m.w, _ms[idx] ? _ms[idx].w / 10 : null, "w"));
         var lab2 = document.createElement("span"); lab2.className = "dim"; lab2.textContent = "× ارتفاع";
         line.appendChild(lab2);
-        line.appendChild(mkInput(m && m.h, _ms[idx].h / 10, "h"));
+        line.appendChild(mkInput(m && m.h, _ms[idx] ? _ms[idx].h / 10 : null, "h"));
         var tsel = document.createElement("select");
         [["", "حسب المطبخ"], ["builtin", "بلت إن"], ["normal", "عادي"]].forEach(function(o){
           var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; tsel.appendChild(op);
@@ -5307,7 +5581,8 @@ function renderEditor(sel){
     for (var si = 0; si < u.shelves; si++){
       (function(idx){
         var m = Array.isArray(u.shelfHeights) ? u.shelfHeights[idx] : null;
-        var auto = (u.height / 10) * (idx + 1) / (u.shelves + 1);
+        var _legCm = unitKind(u) === "base" && (state.data.legStyle || "adjustable") !== "none" ? (state.data.legHeight || 100) / 10 : 0;
+        var auto = (u.height / 10) * (idx + 1) / (u.shelves + 1); // from unit bottom, as typed
         var line = document.createElement("div"); line.className = "swatch-row";
         var lab = document.createElement("span"); lab.className = "dim";
         lab.textContent = "رف " + (idx + 1) + ": ارتفاعه";
@@ -5448,7 +5723,7 @@ function renderCut(){
     ["إجمالي أعواد " + ded.barLen + " سم", String(cut.grandBars)],
     ["الباقي الصالح", (Math.round(cut.usableLeft * 100) / 100) + " سم"],
     ["هالك القص", (Math.round(cut.totalWaste * 100) / 100) + " سم"],
-    ["ألواح الحشو المطلوبة", String(cut.sheetsNeeded)],
+    ["ألواح الحشو المطلوبة", String(cut.sheetsNeeded) + (cut.sheetsByMaterial ? " (" + Object.keys(cut.sheetsByMaterial).map(function(m){ return (m === "glass" ? "زجاج" : swatch(SHEET_TYPES, m).name) + " " + cut.sheetsByMaterial[m]; }).join(" + ") + ")" : "")],
     ["مساحة الحشو", fmt2(cut.sheetAreaM2) + " م²"],
     ["مساحة الزجاج", fmt2(cut.glassAreaM2) + " م²"],
     ["مساحة سطح العمل", fmt2(cut.worktopAreaM2) + " م²"],
@@ -5492,6 +5767,22 @@ function renderCut(){
         _warns.push(unitLabel(u) + ": مجموع الفتحات الصافي " + Math.round(_sumW / 10) + " سم أصغر من صافي الوحدة " + Math.round(_netW / 10) + " سم — باقي " + Math.round((_netW - _sumW) / 10) + " سم مش متوزع");
     }
   });
+  if (cut.droppedPieces && cut.droppedPieces.length)
+    _warns.push("قطع ما اتحسبتش لأن مقاسها صفر أو سالب (راجع مقاسات الوحدة): " + cut.droppedPieces.join("، "));
+  data.units.forEach(function(u){
+    var _poly = u.cornerL || u.corner2d || unitDiagonal(u) || (u.footprint && u.footprint.length >= 3) || (getNotch(u).w > 0 && getNotch(u).d > 0);
+    if (_poly && hasBays(u)) _warns.push(unitLabel(u) + ": تخصيص الفتحات مش بيتحسب في تقطيع الوحدات الخاصة/المخلوة — التقطيع على الشكل الحقيقي");
+    if (_poly && unitStructure(u) !== "full") _warns.push(unitLabel(u) + ": الهيكل الجزئي مش بيتحسب في تقطيع الوحدات الخاصة/المخلوة");
+    if ((u.drawers || 0) > 0 && u.depth < 250) _warns.push(unitLabel(u) + ": عمق " + (u.depth / 10) + " سم أقل من أصغر مجرى درج (25 سم) — المجرى ما اتحسبش");
+    if ((u.cornerL || u.corner2d) && armW(u) >= u.width) _warns.push(unitLabel(u) + ": عرض الذراع أكبر من أو يساوي عرض الوحدة");
+    var _fxw = getFixed(u);
+    if (_fxw.w >= u.width) _warns.push(unitLabel(u) + ": الثابت الجانبي أعرض من الوحدة نفسها");
+    if (Array.isArray(u.drawerSizes)) u.drawerSizes.forEach(function(m, di3){
+      if (m && m.w && m.w > u.width) _warns.push(unitLabel(u) + ": وش درج " + (di3 + 1) + " اليدوي أعرض من الوحدة");
+    });
+    var _ntw = getNotch(u);
+    if (_ntw.w > 0 && _ntw.d >= u.depth) _warns.push(unitLabel(u) + ": عمق الخلع أكبر من أو يساوي عمق الوحدة — الخلع هيتجاهل في التقطيع");
+  });
   var _warnHtml = _warns.length ? "<div class='stat' style='grid-column:1/-1;border-color:var(--danger)'><p class='sl' style='color:var(--danger)'>⚠️ تنبيهات مقاسات</p><p class='sv' style='font-size:14px'>" + _warns.map(esc).join("<br>") + "</p></div>" : "";
   $("cutStats").innerHTML = _warnHtml + stats.map(function(s2){
     return "<div class='stat'><p class='sl'>" + s2[0] + "</p><p class='sv tabnums'>" + s2[1] + "</p></div>";
@@ -5500,13 +5791,14 @@ function renderCut(){
   $("cutEmpty").classList.toggle("hidden", !empty);
   $("cutBody").classList.toggle("hidden", empty);
   var stored = cut.storedLeft;
-  var storedTxt = stored.length ? ("البواقي المخزنة: " + stored.length + " باقي — " + stored.map(function(l){ return Math.round(l * 100) / 100; }).join("، ") + " سم") : "مفيش بواقي مخزنة.";
+  var _secAr = { frame:"عظم", frameDepth:"عمق", doors:"ضلف", shelves:"أرفف", drawers:"أدراج", handles:"مقابض" };
+  var storedTxt = stored.length ? ("البواقي المخزنة: " + stored.length + " باقي — " + stored.map(function(l){ return (Math.round(l.l * 100) / 100) + (l.s ? " (" + (_secAr[l.s] || l.s) + ")" : ""); }).join("، ") + " سم") : "مفيش بواقي مخزنة.";
   if (cut.savedBars > 0) storedTxt += " — وفّرت " + cut.savedBars + " عود بالبواقي المخزنة.";
   var ls = $("leftStatus"); if (ls) ls.textContent = storedTxt;
   var inv = $("leftInventory");
   if (inv){
     inv.innerHTML = stored.length ? stored.map(function(l, li){
-      return "<span class='chip' style='display:inline-flex;gap:6px;align-items:center;margin:2px'>" + (Math.round(l * 100) / 100) + " سم <button type='button' class='btn' data-leftdel='" + li + "' aria-label='حذف باقي'>✕</button></span>";
+      return "<span class='chip' style='display:inline-flex;gap:6px;align-items:center;margin:2px'>" + (Math.round(l.l * 100) / 100) + " سم" + (l.s ? " (" + (_secAr[l.s] || l.s) + ")" : "") + " <button type='button' class='btn' data-leftdel='" + li + "' aria-label='حذف باقي'>✕</button></span>";
     }).join("") : "";
     inv.querySelectorAll("[data-leftdel]").forEach(function(b){
       b.addEventListener("click", function(){
@@ -5676,6 +5968,166 @@ function renderQuote(){
 }
 
 
+  // door/drawer split lines + handle bars + glass frame inside a unit front rect (px coords)
+function unitFrontParts(px, py, wPx, hPx, u, mirror){ // mirror: side walls viewed facing the wall
+    var out = "", i, j;
+    if (hasBays(u)){ // v87: bay divisions + drawer rows at real opening positions
+      var lay = bayLayout(u), scF = wPx / u.width;
+      var k2 = unitKind(u), topH2 = (k2 === "wall" || k2 === "top");
+      function hBar2(cx, cy, hw){
+        return '<rect x="' + (cx - hw / 2).toFixed(1) + '" y="' + (cy - 1.4).toFixed(1) + '" width="' + hw.toFixed(1) + '" height="2.8" fill="#333"/>';
+      }
+      var _thickMm = ((dedSet().connector || 2.5) + (dedSet().extraConnector || 0)) * 10;
+      lay.forEach(function(b, bi){
+        var bx = px + (mirror ? (u.width - b.x0 - b.width) : b.x0) * scF, bw2 = b.width * scF;
+        if (bi > 0 && b.kind !== "fixed" && lay[bi - 1].kind !== "fixed"){
+          var _dx = mirror ? bx + bw2 + _thickMm * scF / 2 : bx - _thickMm * scF / 2;
+          out += '<line x1="' + _dx.toFixed(1) + '" y1="' + py.toFixed(1) + '" x2="' + _dx.toFixed(1) + '" y2="' + (py + hPx).toFixed(1) + '" stroke="#333" stroke-width="1.6"/>';
+        }
+        if (b.kind === "doors" && b.count > 0){
+          for (i = 1; i < b.count; i++){
+            var lx2 = bx + bw2 * i / b.count;
+            out += '<line x1="' + lx2.toFixed(1) + '" y1="' + py.toFixed(1) + '" x2="' + lx2.toFixed(1) + '" y2="' + (py + hPx).toFixed(1) + '" stroke="#333" stroke-width="1"/>';
+          }
+          var hy2 = topH2 ? py + hPx - Math.max(5, hPx * 0.07) : py + Math.max(5, hPx * 0.07);
+          for (i = 0; i < b.count; i++)
+            out += hBar2(bx + bw2 * (i + 0.5) / b.count, hy2, Math.max(8, Math.min(22, (bw2 / b.count) * 0.35)));
+        } else if (b.kind === "fixed"){
+          out += '<text x="' + (bx + bw2 / 2).toFixed(1) + '" y="' + (py + hPx / 2).toFixed(1) + '" text-anchor="middle" font-size="10" fill="#555">ثابت</text>';
+        } else if (b.kind === "open"){
+          var _nSh = Math.max(1, u.shelves || 0);
+          for (j = 1; j <= _nSh; j++){
+            var _sy = py + hPx * j / (_nSh + 1);
+            out += '<line x1="' + bx.toFixed(1) + '" y1="' + _sy.toFixed(1) + '" x2="' + (bx + bw2).toFixed(1) + '" y2="' + _sy.toFixed(1) + '" stroke="#888" stroke-width="1"/>';
+          }
+          out += '<text x="' + (bx + bw2 / 2).toFixed(1) + '" y="' + (py + 12).toFixed(1) + '" text-anchor="middle" font-size="9" fill="#555">مفتوحة</text>';
+        } else if (b.kind === "drawers" && b.count > 0){
+          for (j = 1; j < b.count; j++){
+            var ly2 = py + hPx * j / b.count;
+            out += '<line x1="' + bx.toFixed(1) + '" y1="' + ly2.toFixed(1) + '" x2="' + (bx + bw2).toFixed(1) + '" y2="' + ly2.toFixed(1) + '" stroke="#333" stroke-width="1"/>';
+          }
+          for (j = 0; j < b.count; j++)
+            out += hBar2(bx + bw2 / 2, py + hPx * j / b.count + Math.max(4, hPx * 0.05), Math.max(10, Math.min(28, bw2 * 0.35)));
+        }
+      });
+      return out;
+    }
+    var _seg = unitFrontSegments(u);
+    if (_seg){
+      var scF2 = wPx / u.width;
+      var _segDoors = _seg.doors.slice();
+      if ((u.cornerL && !u.corner2d) && (u.doors || 0) >= 2 && _segDoors.length === 1){
+        var _sp = _segDoors[0], _mid = (_sp[0] + _sp[1]) / 2;
+        _segDoors = [[_sp[0], _mid], [_mid, _sp[1]]];
+        if (_seg.lines.indexOf(_mid) < 0) _seg.lines.push(_mid);
+      }
+      _seg.lines.forEach(function(lxMm){
+        var lx3 = px + (mirror ? (u.width - lxMm) : lxMm) * scF2;
+        out += '<line x1="' + lx3.toFixed(1) + '" y1="' + py.toFixed(1) + '" x2="' + lx3.toFixed(1) + '" y2="' + (py + hPx).toFixed(1) + '" stroke="#333" stroke-width="1"/>';
+      });
+      var k3 = unitKind(u), topH3 = (k3 === "wall" || k3 === "top");
+      var hy3 = topH3 ? py + hPx - Math.max(5, hPx * 0.07) : py + Math.max(5, hPx * 0.07);
+      _segDoors.forEach(function(sp, di3){
+        var sx0 = px + (mirror ? (u.width - sp[1]) : sp[0]) * scF2, sx1 = px + (mirror ? (u.width - sp[0]) : sp[1]) * scF2;
+        var hw3 = Math.max(8, Math.min(22, (sx1 - sx0) * 0.22));
+        out += '<rect x="' + ((sx0 + sx1) / 2 - hw3 / 2).toFixed(1) + '" y="' + (hy3 - 1.4).toFixed(1) + '" width="' + hw3.toFixed(1) + '" height="2.8" fill="#333"/>';
+        if (doorGlazed(u, di3)){
+          var ins3 = Math.max(3, Math.min(8, (sx1 - sx0) * 0.05));
+          out += '<rect x="' + (sx0 + ins3).toFixed(1) + '" y="' + (py + ins3).toFixed(1) + '" width="' + ((sx1 - sx0) - 2 * ins3).toFixed(1) + '" height="' + (hPx - 2 * ins3).toFixed(1) + '" fill="none" stroke="#333" stroke-width="0.8"/>';
+        }
+      });
+      if ((u.drawers || 0) > 0){
+        var _dzH = Math.min(hPx * 0.25, 170 * (hPx / u.height));
+        for (var dj = 0; dj <= u.drawers; dj++){
+          var _dy = py + _dzH * dj / u.drawers;
+          out += '<line x1="' + px.toFixed(1) + '" y1="' + _dy.toFixed(1) + '" x2="' + (px + wPx).toFixed(1) + '" y2="' + _dy.toFixed(1) + '" stroke="#333" stroke-width="1"/>';
+        }
+        out += '<text x="' + (px + wPx / 2).toFixed(1) + '" y="' + (py + _dzH / 2 + 3).toFixed(1) + '" text-anchor="middle" font-size="9" fill="#555">أدراج ×' + u.drawers + '</text>';
+      }
+      if (!_segDoors.length && (u.shelves || 0) > 0)
+        out += '<text x="' + (px + wPx / 2).toFixed(1) + '" y="' + (py + 12).toFixed(1) + '" text-anchor="middle" font-size="9" fill="#555">مفتوح</text>';
+      return out;
+    }
+    var doors = (u.corner2d && (u.doors || 0) === 2) ? 1 : (u.doors || 0), drawers = u.drawers || 0;
+    var k = unitKind(u), topHandle = (k === "wall" || k === "top");
+    function handleBar(cx, cy, hw){
+      return '<rect x="' + (cx - hw / 2).toFixed(1) + '" y="' + (cy - 1.4).toFixed(1) + '" width="' + hw.toFixed(1) + '" height="2.8" fill="#333"/>';
+    }
+    // v88.20: front layout in viewer-left mm — side fixed panel, door zone
+    // (doorFrom/doorSpan), drawer strip on top when doors+drawers, tall rows
+    var _scG = wPx / u.width;
+    var _X = function(vmm){ return px + (mirror ? (u.width - vmm) : vmm) * _scG; };
+    var _fx = getFixed(u);
+    var _zoneX = (u.doorFrom > 0) ? u.doorFrom : (_fx.side === "left" ? _fx.w : 0);
+    var _zoneW = (u.doorSpan > 0) ? Math.min(u.doorSpan, u.width - _zoneX) : (u.width - _fx.w);
+    if (_fx.w > 0){
+      var _fx0 = _fx.side === "left" ? 0 : u.width - _fx.w;
+      var _fxPx = Math.min(_X(_fx0), _X(_fx0 + _fx.w));
+      out += '<line x1="' + _X(_fx.side === "left" ? _fx.w : u.width - _fx.w).toFixed(1) + '" y1="' + py.toFixed(1) + '" x2="' + _X(_fx.side === "left" ? _fx.w : u.width - _fx.w).toFixed(1) + '" y2="' + (py + hPx).toFixed(1) + '" stroke="#333" stroke-width="1.6"/>';
+      out += '<text x="' + (_fxPx + _fx.w * _scG / 2).toFixed(1) + '" y="' + (py + hPx / 2).toFixed(1) + '" text-anchor="middle" font-size="9" fill="#555">ثابت</text>';
+    }
+    var _dzPx = (doors >= 1 && drawers >= 1) ? Math.min(hPx * 0.25, 170 * (hPx / u.height)) : (drawers >= 1 ? hPx : 0);
+    var _doorTop = py + _dzPx, _doorH = hPx - _dzPx;
+    var _rows = (k === "tall" && doors > 1) ? 2 : 1;
+    if (doors >= 1){
+      for (i = 1; i < doors; i++){
+        var lx = _X(_zoneX + _zoneW * i / doors);
+        out += '<line x1="' + lx.toFixed(1) + '" y1="' + _doorTop.toFixed(1) + '" x2="' + lx.toFixed(1) + '" y2="' + (py + hPx).toFixed(1) + '" stroke="#333" stroke-width="1"/>';
+      }
+      if (_rows === 2) out += '<line x1="' + Math.min(_X(_zoneX), _X(_zoneX + _zoneW)).toFixed(1) + '" y1="' + (_doorTop + _doorH / 2).toFixed(1) + '" x2="' + Math.max(_X(_zoneX), _X(_zoneX + _zoneW)).toFixed(1) + '" y2="' + (_doorTop + _doorH / 2).toFixed(1) + '" stroke="#333" stroke-width="1"/>';
+      var hw = Math.max(8, Math.min(22, (_zoneW * _scG / doors) * 0.35));
+      for (i = 0; i < doors; i++){
+        var _mode = doorMode(u, i);
+        var _cx = _X(_zoneX + _zoneW * (i + 0.5) / doors);
+        if (_rows === 2){
+          out += handleBar(_cx, _doorTop + _doorH / 2 - Math.max(4, hPx * 0.03), hw);
+          out += handleBar(_cx, _doorTop + _doorH / 2 + Math.max(4, hPx * 0.03), hw);
+        } else {
+          var _hy = (_mode === "up") ? _doorTop + _doorH - Math.max(5, hPx * 0.07)
+            : (_mode === "down") ? _doorTop + Math.max(5, hPx * 0.07)
+            : topHandle ? py + hPx - Math.max(5, hPx * 0.07) : _doorTop + Math.max(5, hPx * 0.07);
+          out += handleBar(_cx, _hy, hw);
+        }
+        if (doorGlazed(u, i)){
+          var inset = Math.max(3, Math.min(8, (_zoneW * _scG / doors) * 0.05));
+          var _gx0 = Math.min(_X(_zoneX + _zoneW * i / doors), _X(_zoneX + _zoneW * (i + 1) / doors));
+          out += '<rect x="' + (_gx0 + inset).toFixed(1) + '" y="' + (_doorTop + inset).toFixed(1) + '" width="' + ((_zoneW * _scG / doors) - 2 * inset).toFixed(1) + '" height="' + (_doorH - 2 * inset).toFixed(1) + '" fill="none" stroke="#333" stroke-width="0.8"/>';
+        }
+      }
+    }
+    if (drawers >= 1){
+      var _zx0 = Math.min(_X(_zoneX), _X(_zoneX + _zoneW)), _zx1 = Math.max(_X(_zoneX), _X(_zoneX + _zoneW));
+      for (j = 1; j < drawers; j++){
+        var ly = py + _dzPx * j / drawers;
+        out += '<line x1="' + _zx0.toFixed(1) + '" y1="' + ly.toFixed(1) + '" x2="' + _zx1.toFixed(1) + '" y2="' + ly.toFixed(1) + '" stroke="#333" stroke-width="1"/>';
+      }
+      if (doors >= 1) out += '<line x1="' + _zx0.toFixed(1) + '" y1="' + _doorTop.toFixed(1) + '" x2="' + _zx1.toFixed(1) + '" y2="' + _doorTop.toFixed(1) + '" stroke="#333" stroke-width="1.4"/>';
+      var hw2 = Math.max(10, Math.min(28, (_zoneW * _scG) * 0.35));
+      for (j = 0; j < drawers; j++) out += handleBar((_zx0 + _zx1) / 2, py + _dzPx * j / drawers + Math.max(4, hPx * 0.04), hw2);
+    }
+    if (!doors && !drawers && (u.shelves || 0) > 0){
+      for (j = 1; j <= u.shelves; j++){
+        var _sy2 = py + hPx * j / (u.shelves + 1);
+        out += '<line x1="' + px.toFixed(1) + '" y1="' + _sy2.toFixed(1) + '" x2="' + (px + wPx).toFixed(1) + '" y2="' + _sy2.toFixed(1) + '" stroke="#888" stroke-width="1"/>';
+      }
+      out += '<text x="' + (px + wPx / 2).toFixed(1) + '" y="' + (py + 12).toFixed(1) + '" text-anchor="middle" font-size="9" fill="#555">مفتوح</text>';
+    }
+    if (unitOvenMw(u)){ // v54: oven + microwave tower — dark oven and microwave panels on the front (positions match the 3D: oven lower, microwave upper)
+      out += '<rect x="' + (px + wPx * 0.03).toFixed(1) + '" y="' + (py + hPx * 0.305).toFixed(1) + '" width="' + (wPx * 0.94).toFixed(1) + '" height="' + (hPx * 0.55).toFixed(1) + '" fill="#222" stroke="#333" stroke-width="1"/>';
+      out += '<rect x="' + (px + wPx * 0.03).toFixed(1) + '" y="' + (py + hPx * 0.10).toFixed(1) + '" width="' + (wPx * 0.94).toFixed(1) + '" height="' + (hPx * 0.36).toFixed(1) + '" fill="#222" stroke="#333" stroke-width="1"/>';
+      out += handleBar(px + wPx / 2, py + hPx * 0.32, Math.min(22, wPx * 0.5));
+    }
+    if (unitBaluhat(u)){ // v54: بالوهات — ventilation slots on each drawer front
+      for (var bi = 0; bi < drawers; bi++){
+        var bcy = py + _dzPx * (bi + 0.5) / drawers;
+        for (var bs = 0; bs < 3; bs++){
+          out += '<line x1="' + (px + wPx * 0.2).toFixed(1) + '" y1="' + (bcy - 4 + bs * 4).toFixed(1) + '" x2="' + (px + wPx * 0.8).toFixed(1) + '" y2="' + (bcy - 4 + bs * 4).toFixed(1) + '" stroke="#333" stroke-width="1"/>';
+        }
+      }
+    }
+    return out;
+  }
+
 // ---------------- sketch PDF for the craftsman (top view + back-wall elevation) ----------------
 function renderPlan(){
   var el = $("planBody"); if (!el) return;
@@ -5709,98 +6161,6 @@ function renderPlan(){
       '<line x1="' + (x - 4) + '" y1="' + y1.toFixed(1) + '" x2="' + (x + 4) + '" y2="' + y1.toFixed(1) + '" stroke="#333" stroke-width="1"/>' +
       '<line x1="' + (x - 4) + '" y1="' + y2.toFixed(1) + '" x2="' + (x + 4) + '" y2="' + y2.toFixed(1) + '" stroke="#333" stroke-width="1"/>' +
       '<text x="' + (x + 6) + '" y="' + ((y1 + y2) / 2 + 3).toFixed(1) + '" font-size="10" fill="#333" font-weight="bold">' + label + '</text>';
-  }
-  // door/drawer split lines + handle bars + glass frame inside a unit front rect (px coords)
-  function unitFrontParts(px, py, wPx, hPx, u){
-    var out = "", i, j;
-    if (hasBays(u)){ // v87: bay divisions + drawer rows at real opening positions
-      var lay = bayLayout(u), scF = wPx / u.width;
-      var k2 = unitKind(u), topH2 = (k2 === "wall" || k2 === "top");
-      function hBar2(cx, cy, hw){
-        return '<rect x="' + (cx - hw / 2).toFixed(1) + '" y="' + (cy - 1.4).toFixed(1) + '" width="' + hw.toFixed(1) + '" height="2.8" fill="#333"/>';
-      }
-      lay.forEach(function(b, bi){
-        var bx = px + b.x0 * scF, bw2 = b.width * scF;
-        if (bi > 0) out += '<line x1="' + (bx - 2.5 * 10 * scF / 2).toFixed(1) + '" y1="' + py.toFixed(1) + '" x2="' + (bx - 2.5 * 10 * scF / 2).toFixed(1) + '" y2="' + (py + hPx).toFixed(1) + '" stroke="#333" stroke-width="1.6"/>';
-        if (b.kind === "doors" && b.count > 0){
-          for (i = 1; i < b.count; i++){
-            var lx2 = bx + bw2 * i / b.count;
-            out += '<line x1="' + lx2.toFixed(1) + '" y1="' + py.toFixed(1) + '" x2="' + lx2.toFixed(1) + '" y2="' + (py + hPx).toFixed(1) + '" stroke="#333" stroke-width="1"/>';
-          }
-          var hy2 = topH2 ? py + hPx - Math.max(5, hPx * 0.07) : py + Math.max(5, hPx * 0.07);
-          for (i = 0; i < b.count; i++)
-            out += hBar2(bx + bw2 * (i + 0.5) / b.count, hy2, Math.max(8, Math.min(22, bw2 * 0.22)));
-        } else if (b.kind === "fixed"){
-          out += '<text x="' + (bx + bw2 / 2).toFixed(1) + '" y="' + (py + hPx / 2).toFixed(1) + '" text-anchor="middle" font-size="10" fill="#555">ثابت</text>';
-        } else if (b.kind === "drawers" && b.count > 0){
-          for (j = 1; j < b.count; j++){
-            var ly2 = py + hPx * j / b.count;
-            out += '<line x1="' + bx.toFixed(1) + '" y1="' + ly2.toFixed(1) + '" x2="' + (bx + bw2).toFixed(1) + '" y2="' + ly2.toFixed(1) + '" stroke="#333" stroke-width="1"/>';
-          }
-          for (j = 0; j < b.count; j++)
-            out += hBar2(bx + bw2 / 2, py + hPx * (j + 0.5) / b.count, Math.max(10, Math.min(28, bw2 * 0.35)));
-        }
-      });
-      return out;
-    }
-    var _seg = unitFrontSegments(u);
-    if (_seg){
-      var scF2 = wPx / u.width;
-      _seg.lines.forEach(function(lxMm){
-        var lx3 = px + lxMm * scF2;
-        out += '<line x1="' + lx3.toFixed(1) + '" y1="' + py.toFixed(1) + '" x2="' + lx3.toFixed(1) + '" y2="' + (py + hPx).toFixed(1) + '" stroke="#333" stroke-width="1"/>';
-      });
-      var k3 = unitKind(u), topH3 = (k3 === "wall" || k3 === "top");
-      var hy3 = topH3 ? py + hPx - Math.max(5, hPx * 0.07) : py + Math.max(5, hPx * 0.07);
-      _seg.doors.forEach(function(sp, di3){
-        var sx0 = px + sp[0] * scF2, sx1 = px + sp[1] * scF2;
-        var hw3 = Math.max(8, Math.min(22, (sx1 - sx0) * 0.22));
-        out += '<rect x="' + ((sx0 + sx1) / 2 - hw3 / 2).toFixed(1) + '" y="' + (hy3 - 1.4).toFixed(1) + '" width="' + hw3.toFixed(1) + '" height="2.8" fill="#333"/>';
-        if (doorGlazed(u, di3)){
-          var ins3 = Math.max(3, Math.min(8, (sx1 - sx0) * 0.05));
-          out += '<rect x="' + (sx0 + ins3).toFixed(1) + '" y="' + (py + ins3).toFixed(1) + '" width="' + ((sx1 - sx0) - 2 * ins3).toFixed(1) + '" height="' + (hPx - 2 * ins3).toFixed(1) + '" fill="none" stroke="#333" stroke-width="0.8"/>';
-        }
-      });
-      return out;
-    }
-    var doors = (u.corner2d && (u.doors || 0) === 2) ? 1 : (u.doors || 0), drawers = u.drawers || 0; // v49: 2-door corner unit shows only its front door on the front elevation (the side door is on the other wall)
-    if (doors >= 2){ for (i = 1; i < doors; i++){ var lx = px + wPx * i / doors; out += '<line x1="' + lx.toFixed(1) + '" y1="' + py.toFixed(1) + '" x2="' + lx.toFixed(1) + '" y2="' + (py + hPx).toFixed(1) + '" stroke="#333" stroke-width="1"/>'; } }
-    if (drawers >= 1){ for (j = 1; j < drawers; j++){ var ly = py + hPx * j / drawers; out += '<line x1="' + px.toFixed(1) + '" y1="' + ly.toFixed(1) + '" x2="' + (px + wPx).toFixed(1) + '" y2="' + ly.toFixed(1) + '" stroke="#333" stroke-width="1"/>'; } }
-    var k = unitKind(u), topHandle = (k === "wall" || k === "top");
-    function handleBar(cx, cy, hw){
-      return '<rect x="' + (cx - hw / 2).toFixed(1) + '" y="' + (cy - 1.4).toFixed(1) + '" width="' + hw.toFixed(1) + '" height="2.8" fill="#333"/>';
-    }
-    if (doors >= 1){
-      var hw = Math.max(8, Math.min(22, wPx * 0.22));
-      var hy = topHandle ? py + hPx - Math.max(5, hPx * 0.07) : py + Math.max(5, hPx * 0.07);
-      for (i = 0; i < doors; i++){ out += handleBar(px + wPx * (i + 0.5) / doors, hy, hw); }
-    }
-    if (drawers >= 1){
-      var hw2 = Math.max(10, Math.min(28, wPx * 0.35));
-      for (j = 0; j < drawers; j++){ out += handleBar(px + wPx / 2, py + hPx * (j + 0.5) / drawers, hw2); }
-    }
-    if (doors >= 1){ // v48.2.1: glass inner frame per glass door only
-      var inset = Math.max(3, Math.min(8, wPx * 0.05));
-      for (var gi2 = 0; gi2 < doors; gi2++){
-        if (!doorGlazed(u, gi2)) continue;
-        var gx = px + wPx * gi2 / doors + inset, gw = wPx / doors - 2 * inset;
-        out += '<rect x="' + gx.toFixed(1) + '" y="' + (py + inset).toFixed(1) + '" width="' + gw.toFixed(1) + '" height="' + (hPx - 2 * inset).toFixed(1) + '" fill="none" stroke="#333" stroke-width="0.8"/>';
-      }
-    }
-    if (unitOvenMw(u)){ // v54: oven + microwave tower — dark oven and microwave panels on the front (positions match the 3D: oven lower, microwave upper)
-      out += '<rect x="' + (px + wPx * 0.03).toFixed(1) + '" y="' + (py + hPx * 0.305).toFixed(1) + '" width="' + (wPx * 0.94).toFixed(1) + '" height="' + (hPx * 0.55).toFixed(1) + '" fill="#222" stroke="#333" stroke-width="1"/>';
-      out += '<rect x="' + (px + wPx * 0.03).toFixed(1) + '" y="' + (py + hPx * 0.10).toFixed(1) + '" width="' + (wPx * 0.94).toFixed(1) + '" height="' + (hPx * 0.36).toFixed(1) + '" fill="#222" stroke="#333" stroke-width="1"/>';
-      out += handleBar(px + wPx / 2, py + hPx * 0.32, Math.min(22, wPx * 0.5));
-    }
-    if (unitBaluhat(u)){ // v54: بالوهات — ventilation slots on each drawer front
-      for (var bi = 0; bi < drawers; bi++){
-        var bcy = py + hPx * (bi + 0.5) / drawers;
-        for (var bs = 0; bs < 3; bs++){
-          out += '<line x1="' + (px + wPx * 0.2).toFixed(1) + '" y1="' + (bcy - 4 + bs * 4).toFixed(1) + '" x2="' + (px + wPx * 0.8).toFixed(1) + '" y2="' + (bcy - 4 + bs * 4).toFixed(1) + '" stroke="#333" stroke-width="1"/>';
-        }
-      }
-    }
-    return out;
   }
   function wallItems(wall){
     return data.units.filter(function(u){ return u.wall === wall; }).sort(function(a, b){ return a.offset - b.offset; });
@@ -5857,7 +6217,53 @@ function renderPlan(){
       svg += '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (y + h / 2 - 2).toFixed(1) + '" text-anchor="middle" font-size="9" font-weight="bold">' + esc(unitLabel(u)) + '</text>' +
         '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (y + h / 2 + 10).toFixed(1) + '" text-anchor="middle" font-size="9">' + (u.width / 10) + ' سم</text>';
     } else {
-      svg += planRect(x, y, w, h, "#f4e8d8", "#8a6844", unitLabel(u), (u.width / 10) + " سم");
+      var _struct = unitStructure(u);
+      if (_struct === "face" || _struct === "faceFloor"){
+        // v88.20: partial structure drawn at its real depth, not full unit depth
+        var _pd = _struct === "face" ? 40 : u.depth;
+        var _px2 = x, _py2 = y, _pw2 = w, _ph2 = h;
+        if (u.wall === "back") _ph2 = _pd * sc;
+        else if (u.wall === "front"){ _ph2 = _pd * sc; _py2 = oy + PH - _pd * sc; }
+        else if (u.wall === "left") _pw2 = _pd * sc;
+        else { _pw2 = _pd * sc; _px2 = ox + PW - _pd * sc; }
+        svg += planRect(_px2, _py2, _pw2, _ph2, "#efe3d0", "#8a6844", unitLabel(u), structureLabel(u));
+      } else {
+        svg += planRect(x, y, w, h, "#f4e8d8", "#8a6844", unitLabel(u), (u.width / 10) + " سم");
+      }
+      var _fxP = getFixed(u);
+      if (_fxP.w > 0){
+        var _fl = _fxP.side === "left" ? 0 : u.width - _fxP.w;
+        var _fxr = function(v, d){
+          if (u.wall === "back") return [ox + (u.offset + v) * sc, oy + d * sc];
+          if (u.wall === "left") return [ox + d * sc, oy + (u.offset + v) * sc];
+          if (u.wall === "front") return [ox + (RW - u.offset - v) * sc, oy + (RD - d) * sc];
+          return [ox + PW - d * sc, oy + (RD - u.offset - v) * sc];
+        };
+        var _fa = _fxr(_fl, 0), _fb = _fxr(_fl + _fxP.w, 0), _fc = _fxr(_fl + _fxP.w, u.depth), _fd = _fxr(_fl, u.depth);
+        svg += '<polygon points="' + [_fa, _fb, _fc, _fd].map(function(q){ return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ') + '" fill="#d8c9ae" stroke="#8a6844" stroke-width="1"/>';
+      }
+      if (hasBays(u)){
+        var _bt = function(v){
+          var d0 = u.depth - 120, d1 = u.depth;
+          if (u.wall === "back") return [ox + (u.offset + v) * sc, oy + d0 * sc, ox + (u.offset + v) * sc, oy + d1 * sc];
+          if (u.wall === "left") return [ox + d0 * sc, oy + (u.offset + v) * sc, ox + d1 * sc, oy + (u.offset + v) * sc];
+          if (u.wall === "front") return [ox + (RW - u.offset - v) * sc, oy + (RD - d0) * sc, ox + (RW - u.offset - v) * sc, oy + (RD - d1) * sc];
+          return [ox + PW - d0 * sc, oy + (RD - u.offset - v) * sc, ox + PW - d1 * sc, oy + (RD - u.offset - v) * sc];
+        };
+        bayLayout(u).forEach(function(b, bi){
+          if (!bi) return;
+          var t = _bt(b.x0);
+          svg += '<line x1="' + t[0].toFixed(1) + '" y1="' + t[1].toFixed(1) + '" x2="' + t[2].toFixed(1) + '" y2="' + t[3].toFixed(1) + '" stroke="#8a6844" stroke-width="1.2"/>';
+        });
+      }
+    }
+    if (u.footprint && (u.openEdges || []).length && _olPlan){
+      (u.openEdges || []).forEach(function(ei){
+        var q = _olPlan.pts[ei], r = _olPlan.pts[(ei + 1) % _olPlan.pts.length];
+        if (!q || !r) return;
+        var a2 = _roomPt(q), b2 = _roomPt(r);
+        svg += '<line x1="' + (ox + a2[0]*sc).toFixed(1) + '" y1="' + (oy + a2[1]*sc).toFixed(1) + '" x2="' + (ox + b2[0]*sc).toFixed(1) + '" y2="' + (oy + b2[1]*sc).toFixed(1) + '" stroke="#2c8a4a" stroke-width="3" stroke-dasharray="5 3"/>';
+      });
     }
     if (false && unitDiagonal(u)){
       var _LA = (u.width - cornerB(u)) * sc, _LB = (u.depth - cornerD(u)) * sc;
@@ -5922,42 +6328,53 @@ function renderPlan(){
   svg += '<text x="' + (ox + PW / 2) + '" y="' + (oy + PH + 52) + '" text-anchor="middle" font-size="12" font-weight="bold">مسقط أفقي — حيطة الظهر فوق، الشمال على الشمال، اليمين على اليمين، الأمامية تحت</text>';
   svg += "</svg>";
   function elevation(wall, title){
-    var len = wallLength(data, wall), es = 700 / len, base = Math.round(2700 * es) + 40;
+    var len = wallLength(data, wall), es = 700 / len, _roomH = data.room.height || 2700, base = Math.round(_roomH * es) + 40;
+    var _mir = (wall === "left" || wall === "right");
+    var _pxOf = function(off, w){ return 20 + (_mir ? (len - off - w) : off) * es; };
     var out = '<h3 class="dim" style="margin-top:16px">' + title + ' — الطول ' + (len / 10) + ' سم</h3>';
     out += '<svg width="760" height="' + (base + 40) + '" viewBox="0 0 760 ' + (base + 40) + '" style="max-width:100%;height:auto;background:#fff">';
-    out += '<rect x="20" y="20" width="' + (len * es).toFixed(1) + '" height="' + (2700 * es).toFixed(1) + '" fill="#fff" stroke="#999" stroke-width="1"/>';
+    out += '<rect x="20" y="20" width="' + (len * es).toFixed(1) + '" height="' + (_roomH * es).toFixed(1) + '" fill="#fff" stroke="#999" stroke-width="1"/>';
     out += '<line x1="20" y1="' + base + '" x2="' + (20 + len * es).toFixed(1) + '" y2="' + base + '" stroke="#333" stroke-width="2"/>';
     // (elevations are drawn as clean black-line fronts now — see the unit loop below)
     wallItems(wall).forEach(function(u){
-      var px = 20 + u.offset * es, py = base - (unitY(u) + u.height) * es;
+      var px = _pxOf(u.offset, u.width), py = base - (unitY(u) + u.height) * es;
       var wPx = u.width * es, hPx = u.height * es;
       out += '<rect x="' + px.toFixed(1) + '" y="' + py.toFixed(1) + '" width="' + wPx.toFixed(1) + '" height="' + hPx.toFixed(1) + '" fill="#fff" stroke="#333" stroke-width="1.5"/>';
-      out += unitFrontParts(px, py, wPx, hPx, u);
+      out += unitFrontParts(px, py, wPx, hPx, u, _mir);
+      var _stLbl = structureLabel(u);
+      if (_stLbl && wPx >= 34) out += '<text x="' + (px + wPx / 2).toFixed(1) + '" y="' + (py + hPx - 4).toFixed(1) + '" text-anchor="middle" font-size="8" fill="#555">' + _stLbl + '</text>';
       if (wPx >= 30) out += '<text x="' + (px + wPx / 2).toFixed(1) + '" y="' + (py + hPx / 2 + 3).toFixed(1) + '" text-anchor="middle" font-size="9" fill="#333">' + esc(unitLabel(u)) + '</text>';
     });
     // countertop slab over the base run + sink faucets (like the reference drawing)
     var baseUnits = wallItems(wall).filter(function(u){ return unitKind(u) === "base"; });
     var slabTop = 0;
-    if (baseUnits.length){
-      var minO = Math.min.apply(null, baseUnits.map(function(u){ return u.offset; }));
-      var maxO = Math.max.apply(null, baseUnits.map(function(u){ return u.offset + u.width; }));
-      var maxTop = Math.max.apply(null, baseUnits.map(function(u){ return unitY(u) + u.height; }));
-      slabTop = maxTop + 28;
-      var sx = 20 + minO * es, sw = (maxO - minO) * es, sy = base - slabTop * es, sh = Math.max(3, 28 * es);
+    // v88.20: worktop only over contiguous full-structure base runs
+    var _runs = [], _curRun = null;
+    baseUnits.slice().sort(function(a, b){ return a.offset - b.offset; }).forEach(function(u){
+      if (unitStructure(u) !== "full"){ _curRun = null; return; }
+      if (_curRun && u.offset <= _curRun.end + 10){ _curRun.end = Math.max(_curRun.end, u.offset + u.width); _curRun.top = Math.max(_curRun.top, unitY(u) + u.height); }
+      else { _curRun = { start: u.offset, end: u.offset + u.width, top: unitY(u) + u.height }; _runs.push(_curRun); }
+    });
+    _runs.forEach(function(r, ri){
+      slabTop = Math.max(slabTop, r.top + 28);
+      var sx = _pxOf(r.start, r.end - r.start), sw = (r.end - r.start) * es;
+      var sy = base - (r.top + 28) * es, sh = Math.max(3, 28 * es);
       out += '<rect x="' + sx.toFixed(1) + '" y="' + sy.toFixed(1) + '" width="' + sw.toFixed(1) + '" height="' + sh.toFixed(1) + '" fill="#fff" stroke="#333" stroke-width="1.5"/>';
-      out += '<text x="' + (sx + 2).toFixed(1) + '" y="' + (sy - 4).toFixed(1) + '" font-size="9" fill="#333">سطح عمل 2.8 سم</text>';
-    }
+      if (ri === 0) out += '<text x="' + (sx + 2).toFixed(1) + '" y="' + (sy - 4).toFixed(1) + '" font-size="9" fill="#333">سطح عمل 2.8 سم</text>';
+    });
     baseUnits.forEach(function(u){
       if (!unitSink(u)) return;
-      var fx = 20 + (u.offset + u.width / 2) * es, fy = base - slabTop * es;
+      var _sb = shelfBaysOf(u), _sBay = (u.sinkBay != null && _sb[u.sinkBay]) ? _sb[u.sinkBay] : null;
+      var _sinkCxMm = _sBay ? (u.width - _sBay.x0 - _sBay.width / 2) : u.width / 2; // viewer-left mm
+      var fx = _pxOf(u.offset, u.width) + (_mir ? (u.width - _sinkCxMm) : _sinkCxMm) * es, fy = base - slabTop * es;
       out += '<path d="M ' + fx.toFixed(1) + ' ' + fy.toFixed(1) + ' L ' + fx.toFixed(1) + ' ' + (fy - 14).toFixed(1) + ' L ' + (fx + 10).toFixed(1) + ' ' + (fy - 14).toFixed(1) + ' L ' + (fx + 10).toFixed(1) + ' ' + (fy - 10).toFixed(1) + '" stroke="#333" stroke-width="1.5" fill="none"/>';
-      var bx = 20 + (u.offset + u.width * 0.2) * es, bw = u.width * 0.6 * es;
+      var bw = u.width * 0.6 * es, bx = fx - bw / 2;
       out += '<rect x="' + bx.toFixed(1) + '" y="' + (base - (unitY(u) + u.height) * es + 3).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="8" fill="none" stroke="#333" stroke-width="1"/>';
     });
     getAppliances(data).forEach(function(a){
       if (a.wall !== wall) return;
       var t = applianceType(a.type);
-      var ax = 20 + a.offset * es, ay = base - (applianceMountY(a) + t.h) * es, aw = t.w * es, ah = t.h * es;
+      var ax = _pxOf(a.offset, t.w), ay = base - (applianceMountY(a) + t.h) * es, aw = t.w * es, ah = t.h * es;
       if (a.type === "hood-app" || a.type === "hood-900"){
         var cx = ax + aw / 2, cw = Math.max(14, 200 * es), cyTop = ay, cyMid = ay + ah * 0.55, cyBot = ay + ah;
         out += '<rect x="' + (cx - cw / 2).toFixed(1) + '" y="' + cyTop.toFixed(1) + '" width="' + cw.toFixed(1) + '" height="' + (cyMid - cyTop).toFixed(1) + '" fill="#fff" stroke="#333" stroke-width="1.5"/>';
@@ -5973,7 +6390,7 @@ function renderPlan(){
     (data.openings || []).forEach(function(o){
       if (o.wall !== wall) return;
       var y0 = openingY0(o), hh = openingH(o);
-      var ox2 = 20 + o.offset * es, oy2 = base - (y0 + hh) * es, ow = o.width * es, oh = hh * es;
+      var ox2 = _pxOf(o.offset, o.width), oy2 = base - (y0 + hh) * es, ow = o.width * es, oh = hh * es;
       out += '<rect x="' + ox2.toFixed(1) + '" y="' + oy2.toFixed(1) + '" width="' + ow.toFixed(1) + '" height="' + oh.toFixed(1) + '" fill="#fff" stroke="#333" stroke-width="1.5"/>';
       if (o.kind === "window"){
         out += '<line x1="' + ox2.toFixed(1) + '" y1="' + (oy2 + oh / 2).toFixed(1) + '" x2="' + (ox2 + ow).toFixed(1) + '" y2="' + (oy2 + oh / 2).toFixed(1) + '" stroke="#333" stroke-width="1"/>';
@@ -5981,19 +6398,19 @@ function renderPlan(){
       }
       if (ow >= 30) out += '<text x="' + (ox2 + ow / 2).toFixed(1) + '" y="' + (oy2 + oh / 2 + 3).toFixed(1) + '" text-anchor="middle" font-size="9" fill="#333">' + (o.kind === "door" ? "باب" : "شباك") + '</text>';
     });
-    [900, 1450, 2170, 2700].forEach(function(h){
+    [900, 1450, 2170, _roomH].forEach(function(h){ if (h > _roomH) return;
       var y = base - h * es;
       out += '<line x1="' + (20 + len * es).toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + (20 + len * es + 14).toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#333" stroke-width="1"/>' +
         '<text x="' + (20 + len * es + 18).toFixed(1) + '" y="' + (y + 3).toFixed(1) + '" font-size="10" fill="#333" font-weight="bold">' + (h / 10) + '</text>';
     });
     wallItems(wall).forEach(function(u){
-      out += dimHk(20 + u.offset * es, 20 + (u.offset + u.width) * es, base + 22, (u.width / 10) + "");
+      out += dimHk(_pxOf(u.offset, u.width), _pxOf(u.offset, u.width) + u.width * es, base + 22, (u.width / 10) + "");
     });
     getAppliances(data).forEach(function(a){
       if (a.wall !== wall) return;
       if (a.type !== "hood-app" && a.type !== "hood-900") return;
       var t = applianceType(a.type);
-      out += dimHk(20 + a.offset * es, 20 + (a.offset + t.w) * es, base + 22, (t.w / 10) + "");
+      out += dimHk(_pxOf(a.offset, t.w), _pxOf(a.offset, t.w) + t.w * es, base + 22, (t.w / 10) + "");
     });
     out += "</svg>";
     return out;
@@ -6314,9 +6731,12 @@ function renderPlan(){
         }
       }
       s += '<rect x="' + px.toFixed(1) + '" y="' + py.toFixed(1) + '" width="' + wPx.toFixed(1) + '" height="' + hPx.toFixed(1) + '" fill="#fff" stroke="#333" stroke-width="1.5"/>';
-      s += unitFrontParts(px, py, wPx, hPx, u);
+      s += unitFrontParts(px, py, wPx, hPx, u, u.wall === "left" || u.wall === "right");
       if (unitSink(u)){
-        var fx = px + wPx / 2;
+        var _sbC = shelfBaysOf(u), _sBayC = (u.sinkBay != null && _sbC[u.sinkBay]) ? _sbC[u.sinkBay] : null;
+        var _mirCard = (u.wall === "left" || u.wall === "right");
+        var _sinkMm = _sBayC ? (u.width - _sBayC.x0 - _sBayC.width / 2) : u.width / 2;
+        var fx = px + (_mirCard ? (u.width - _sinkMm) : _sinkMm) * (wPx / u.width);
         s += '<path d="M ' + fx.toFixed(1) + ' ' + py.toFixed(1) + ' L ' + fx.toFixed(1) + ' ' + (py - 12).toFixed(1) + ' L ' + (fx + 9).toFixed(1) + ' ' + (py - 12).toFixed(1) + ' L ' + (fx + 9).toFixed(1) + ' ' + (py - 8).toFixed(1) + '" stroke="#333" stroke-width="1.5" fill="none"/>';
       }
       s += dimHk(px, px + wPx, py + hPx + 16, (u.width / 10) + "");
@@ -6362,11 +6782,14 @@ function renderPlan(){
       if (hasBays(u) && !u.cornerL && !u.corner2d){
         var _fmtB = function(v){ return Math.round(v / 10 * 100) / 100; };
         var _layB = bayLayout(u), _frontsB = [];
+        var _diB = 0, _connB = (((state.dedSet && state.dedSet.connector) || 2.5) + ((state.dedSet && state.dedSet.extraConnector) || 0)) * 20;
         _layB.forEach(function(b){
           if (b.kind === "doors" && b.count > 0)
-            for (var q = 0; q < b.count; q++) _frontsB.push(_fmtB((b.width + 23) / b.count));
+            for (var q = 0; q < b.count; q++, _diB++) _frontsB.push(_fmtB(doorSizeOf(u, _diB, (b.width + 23) / b.count, u.height - _connB).w) + "×" + _fmtB(doorSizeOf(u, _diB, (b.width + 23) / b.count, u.height - _connB).h));
           else if (b.kind === "drawers" && b.count > 0)
-            _frontsB.push("وش درج " + _fmtB(b.width + 23) + "×" + b.count);
+            _frontsB.push("وش درج " + _fmtB(b.width + 23) + "×" + _fmtB(((u.height - _connB) + 23) / b.count) + " (×" + b.count + ")");
+          else if (b.kind === "open")
+            _frontsB.push("مفتوحة " + _fmtB(b.width));
           else if (b.kind === "fixed")
             _frontsB.push("ثابت " + _fmtB(b.fw > 0 ? b.fw : b.width) + "×" + _fmtB(b.fh > 0 ? b.fh : u.height - (((state.dedSet && state.dedSet.connector) || 2.5) + ((state.dedSet && state.dedSet.extraConnector) || 0)) * 20));
         });
@@ -6392,16 +6815,32 @@ function renderPlan(){
         var _fmt3 = function(v){ return Math.round(v / 10 * 100) / 100; };
         _openLine = '<p>الفتحة المائلة صافي: ' + _fmt3(Math.max(0, _diagLen - _conn23)) +
           ' سم — الضلفة: ' + _fmt3(doorSizeOf(u, 0, _ms3[0].w, _ms3[0].h).w) + ' سم</p>';
-      } else if ((u.doors || 0) > 0 && !u.cornerL && !u.corner2d){
+      } else if ((u.cornerL || u.corner2d) && (u.doors || 0) > 0){
+        var _ded5 = state.dedSet || {};
+        var _conn25 = ((_ded5.connector || 2.5) + (_ded5.extraConnector || 0)) * 20;
+        var _fmt5 = function(v){ return Math.round(v / 10 * 100) / 100; };
+        var _frontW5 = u.width - armW(u), _sideW5 = armD(u) + u.depth;
+        var _segs5 = u.corner2d ? [_frontW5, _sideW5] : [_frontW5];
+        if (u.cornerL && !u.corner2d && (u.doors || 0) >= 2) _segs5 = [_frontW5 / 2, _frontW5 / 2];
+        var _ms5 = doorMountSizes(u, data, _segs5, u.height, _conn25, 1, (data.handleStyle || "bar") === "gola", _segs5);
+        _openLine = '<p>فتحة الواجهة صافي: ' + _fmt5(Math.max(0, _frontW5 - _conn25)) + (u.corner2d ? ' + فتحة الجنب: ' + _fmt5(Math.max(0, _sideW5 - _conn25)) : '') +
+          ' سم — الضلف: ' + _ms5.map(function(m, di){ var d5 = doorSizeOf(u, di, m.w, m.h); return _fmt5(d5.w) + "×" + _fmt5(d5.h); }).join(' / ') + ' سم</p>';
+      } else if (((u.doors || 0) > 0 || (u.drawers || 0) > 0) && !u.cornerL && !u.corner2d){
         var _bays = shelfBaysOf(u);
         var _ded2 = state.dedSet || {};
         var _conn22 = ((_ded2.connector || 2.5) + (_ded2.extraConnector || 0)) * 20;
-        var _segs = Array.apply(null, {length: u.doors}).map(function(){ return (u.width - getFixed(u).w) / u.doors; });
-        var _ms = doorMountSizes(u, data, _segs, u.height, _conn22, 1, (data.handleStyle || "bar") === "gola",
-          _segs.map(function(v){ return v; }));
         var _fmt = function(v){ return Math.round(v / 10 * 100) / 100; };
+        var _parts6 = [];
+        if ((u.doors || 0) > 0){
+          var _ms = rectDoorSizes(u, data, u.doors, u.height, _conn22, 1, (data.handleStyle || "bar") === "gola");
+          _parts6.push('الضلف: ' + _ms.map(function(m, di){ var d6 = doorSizeOf(u, di, m.w, m.h); return _fmt(d6.w) + "×" + _fmt(d6.h); }).join(' / '));
+        }
+        if ((u.drawers || 0) > 0){
+          var _fr6 = drawerFrontSize(u, u.height, _conn22, (data.handleStyle || "bar") === "gola", !(u.doors > 0));
+          _parts6.push('وش درج: ' + _fmt(_fr6.w) + "×" + _fmt(_fr6.h) + ' (×' + u.drawers + ')');
+        }
         _openLine = '<p>الفتحات صافي: ' + _bays.map(function(b){ return _fmt(b.width); }).join(' + ') +
-          ' سم — الضلف: ' + _ms.map(function(m, di){ return _fmt(doorSizeOf(u, di, m.w, m.h).w); }).join(' / ') + ' سم</p>';
+          ' سم — ' + _parts6.join(' — ') + ' سم</p>';
       }
       out += '<div class="unit-card' + (cornerArm ? ' unit-card-wide' : '') + '"><h4>' + esc(unitLabel(u)) + ' — ' + esc(wallName(u.wall)) + '</h4>' +
         '<p>على بُعد ' + (u.offset / 10) + ' سم من بداية الحيطة' + (structureLabel(u) ? ' — <b>' + structureLabel(u) + '</b>' : '') + '</p>' + s +
@@ -6453,7 +6892,7 @@ function d2dFootprintPoint(u, p){
   if (u.wall === "back") return { x: u.offset + p[0], y: p[1] };
   if (u.wall === "left") return { x: p[1], y: u.offset + p[0] };
   if (u.wall === "front") return { x: RW - u.offset - p[0], y: RD - p[1] };
-  return { x: RW - u.depth + p[1], y: RD - u.offset - p[0] };
+  return { x: RW - p[1], y: RD - u.offset - p[0] }; // v88.20: p[1] = depth from wall on every wall
 }
 function d2dAxis(wall, x, y){
   if (wall === "back") return x;
@@ -6643,6 +7082,8 @@ function d2dRenderElev(){
   var d = state.data, wall = d2dElevWall;
   var len = wallLength(d, wall), RH = d.room.height;
   var sc = 600 / Math.max(len, RH);
+  var _mirE = (wall === "left" || wall === "right");
+  var _xOf = function(off, w){ return 70 + (_mirE ? (len - off - w) : off) * sc; };
   var ox = 70, oy = 50, PW = Math.round(len * sc), PH = Math.round(RH * sc);
   var W = PW + 150, H = PH + 120;
   var s = '<svg id="d2dElevSvg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">';
@@ -6664,7 +7105,7 @@ function d2dRenderElev(){
     // v55.5: every gap shows; >= 20 cm is green and usable, smaller ones draw grey
     var gaps = freeGaps(d, wall, band[1], 900);
     gaps.forEach(function(g){
-      var gx = ox + g.off * sc, gy = oy + (RH - band[1] - band[2]) * sc;
+      var gx = _xOf(g.off, g.width), gy = oy + (RH - band[1] - band[2]) * sc;
       var gw = g.width * sc, gh = band[2] * sc;
       var usable = g.width >= 200;
       s += '<rect x="' + gx.toFixed(1) + '" y="' + gy.toFixed(1) + '" width="' + gw.toFixed(1) + '" height="' + gh.toFixed(1) + '" fill="' + (usable ? '#e6f4e6' : '#cfcfcf') + '" fill-opacity="0.6" stroke="' + (usable ? '#2e7d32' : '#616161') + '" stroke-width="1.5" stroke-dasharray="' + (usable ? '5,3' : '2,2') + '" pointer-events="none"/>';
@@ -6675,45 +7116,17 @@ function d2dRenderElev(){
   var units = d.units.filter(function(u){ return u.wall === wall; });
   units.forEach(function(u){
     var uy = unitY(u), uh = u.height;
-    var rx = ox + u.offset * sc, ry = oy + (RH - uy - uh) * sc;
+    var rx = _xOf(u.offset, u.width), ry = oy + (RH - uy - uh) * sc;
     var rw = u.width * sc, rh = uh * sc;
     var kind = unitKind(u);
     var fill = kind === "base" ? "#f4e8d8" : kind === "wall" ? "#dfe8f0" : kind === "top" ? "#e8e0f0" : "#e0f0e0";
     var sel = d2dSelId === u.id;
     s += '<g class="d2d-unit' + (sel ? ' sel' : '') + '" data-id="' + u.id + '">';
     s += '<rect x="' + rx.toFixed(1) + '" y="' + ry.toFixed(1) + '" width="' + rw.toFixed(1) + '" height="' + rh.toFixed(1) + '" fill="' + fill + '" stroke="#8a6844" stroke-width="2"/>';
-    // door split lines (vertical, one between each pair of doors);
-    // special units split at their real outline vertices (v88.9)
-    var nd = u.doors || 0;
-    var _segE = unitFrontSegments(u);
-    if (_segE){
-      _segE.lines.forEach(function(lxMm){
-        var lx = rx + lxMm * sc;
-        s += '<line x1="' + lx.toFixed(1) + '" y1="' + ry.toFixed(1) + '" x2="' + lx.toFixed(1) + '" y2="' + (ry + rh).toFixed(1) + '" stroke="#8a6844" stroke-width="1"/>';
-      });
-    } else {
-      for (var di = 0; di < nd - 1; di++){
-        var lx = rx + rw * (di + 1) / nd;
-        s += '<line x1="' + lx.toFixed(1) + '" y1="' + ry.toFixed(1) + '" x2="' + lx.toFixed(1) + '" y2="' + (ry + rh).toFixed(1) + '" stroke="#8a6844" stroke-width="1"/>';
-      }
-    }
-    var ndr = u.drawers || 0;
-    if (ndr > 0){
-      var zoneH = nd > 0 ? rh * 0.35 : rh;
-      var zoneY = ry + rh - zoneH;
-      for (var dr = 1; dr < ndr; dr++){
-        var ly = zoneY + zoneH * dr / ndr;
-        s += '<line x1="' + rx.toFixed(1) + '" y1="' + ly.toFixed(1) + '" x2="' + (rx + rw).toFixed(1) + '" y2="' + ly.toFixed(1) + '" stroke="#8a6844" stroke-width="1"/>';
-      }
-    }
-    // divider lines (v55)
-    if (!unitDiagonal(u) && !u.corner2d){
-      var ndiv = unitDividers(u);
-      for (var dv = 0; dv < ndiv; dv++){
-        var dx = rx + rw * (dv + 1) / (ndiv + 1);
-        s += '<line x1="' + dx.toFixed(1) + '" y1="' + ry.toFixed(1) + '" x2="' + dx.toFixed(1) + '" y2="' + (ry + rh).toFixed(1) + '" stroke="#8a6844" stroke-width="1" stroke-dasharray="3,2"/>';
-      }
-    }
+    s += unitFrontParts(rx, ry, rw, rh, u, _mirE);
+    if (u.locked) s += '<text x="' + (rx + rw - 4).toFixed(1) + '" y="' + (ry + 13).toFixed(1) + '" text-anchor="end" font-size="11" pointer-events="none">🔒</text>';
+    var _stE = structureLabel(u);
+    if (_stE && rw >= 40) s += '<text x="' + (rx + rw / 2).toFixed(1) + '" y="' + (ry + rh - 4).toFixed(1) + '" text-anchor="middle" font-size="8" fill="#555" pointer-events="none">' + _stE + '</text>';
     s += '<text x="' + (rx + rw / 2).toFixed(1) + '" y="' + (ry + rh / 2 - 2).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="bold" pointer-events="none">' + esc(unitLabel(u)) + '</text>';
     s += '<text x="' + (rx + rw / 2).toFixed(1) + '" y="' + (ry + rh / 2 + 13).toFixed(1) + '" text-anchor="middle" font-size="10" pointer-events="none">' + (u.width / 10) + '×' + (u.height / 10) + ' سم</text>';
     // height resize handle on the top edge
@@ -6878,28 +7291,12 @@ function d2dExportClean(){
     s2 += '<rect x="' + ex + '" y="' + ey + '" width="' + EW + '" height="' + EH + '" fill="none" stroke="#000" stroke-width="2"/>';
     s2 += '<text x="' + (ex - 8) + '" y="' + (ey + EH + 4) + '" text-anchor="end" font-size="10">0</text>';
     s2 += '<text x="' + (ex - 8) + '" y="' + (ey + 4) + '" text-anchor="end" font-size="10">' + (RH / 10) + ' سم</text>';
+    var _mirC = (wall === "left" || wall === "right");
     wunits.sort(function(a, b){ return a.offset - b.offset; }).forEach(function(u){
-      var ux = ex + u.offset * esc2, uw = u.width * esc2;
+      var ux = ex + (_mirC ? (len - u.offset - u.width) : u.offset) * esc2, uw = u.width * esc2;
       var uy = ey + (RH - unitY(u) - u.height) * esc2, uh = u.height * esc2;
       s2 += '<rect x="' + ux.toFixed(1) + '" y="' + uy.toFixed(1) + '" width="' + uw.toFixed(1) + '" height="' + uh.toFixed(1) + '" fill="none" stroke="#000" stroke-width="1.5"/>';
-      var doors = (u.doors || 0);
-      var _segC = unitFrontSegments(u);
-      if (_segC){
-        _segC.lines.forEach(function(lxMm){
-          var lx = ux + lxMm * esc2;
-          s2 += '<line x1="' + lx.toFixed(1) + '" y1="' + uy.toFixed(1) + '" x2="' + lx.toFixed(1) + '" y2="' + (uy + uh).toFixed(1) + '" stroke="#000" stroke-width="1"/>';
-        });
-      } else {
-        for (var i = 1; i < doors; i++){
-          var lx = ux + uw * i / doors;
-          s2 += '<line x1="' + lx.toFixed(1) + '" y1="' + uy.toFixed(1) + '" x2="' + lx.toFixed(1) + '" y2="' + (uy + uh).toFixed(1) + '" stroke="#000" stroke-width="1"/>';
-        }
-      }
-      var dr = u.drawers || 0;
-      for (var j = 1; j < dr; j++){
-        var ly = uy + uh * j / dr;
-        s2 += '<line x1="' + ux.toFixed(1) + '" y1="' + ly.toFixed(1) + '" x2="' + (ux + uw).toFixed(1) + '" y2="' + ly.toFixed(1) + '" stroke="#000" stroke-width="1"/>';
-      }
+      s2 += unitFrontParts(ux, uy, uw, uh, u, _mirC);
       s2 += '<text x="' + (ux + uw / 2).toFixed(1) + '" y="' + (uy + uh / 2 - 2).toFixed(1) + '" text-anchor="middle" font-size="10" font-weight="bold">' + esc(unitLabel(u)) + '</text>';
       s2 += '<text x="' + (ux + uw / 2).toFixed(1) + '" y="' + (uy + uh / 2 + 12).toFixed(1) + '" text-anchor="middle" font-size="10">' + (u.width / 10) + '×' + (u.height / 10) + ' سم</text>';
       s2 += dimH(ux, ux + uw, ey + EH + 26, (u.width / 10) + "");
@@ -6912,7 +7309,7 @@ function d2dExportClean(){
   if (!w){ setStatus("المتصفح منع فتح نافذة الطباعة — فعّل النوافذ المنبثقة", "err"); return; }
   var today = new Date();
   var dateStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
-  w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>رسمة 2D نظيفة — ' + esc(state.data.name || "مطبخ") + '</title><style>body{font-family:sans-serif;padding:16px;color:#111}h1{font-size:18px}h2{font-size:15px;margin-top:26px}svg{max-width:100%;height:auto}@media print{body{padding:0}}</style></head><body><h1>رسمة 2D نظيفة بالأبعاد — ' + esc(state.data.name || "مطبخ") + '</h1><p>الغرفة ' + (RW / 10) + ' × ' + (RD / 10) + ' سم، الارتفاع ' + (RH / 10) + ' سم — كل المقاسات بالسنتيمتر — ' + dateStr + '</p>' + html + '</body></html>');
+  w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>رسمة 2D نظيفة — ' + esc(state.data.name || "مطبخ") + '</title><style>body{font-family:sans-serif;padding:16px;color:#111}h1{font-size:18px}h2{font-size:15px;margin-top:26px}svg{max-width:100%;height:auto}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}h2{break-after:avoid}svg{break-inside:avoid;page-break-inside:avoid}@media print{body{padding:0}}</style></head><body><h1>رسمة 2D نظيفة بالأبعاد — ' + esc(state.data.name || "مطبخ") + '</h1><p>الغرفة ' + (RW / 10) + ' × ' + (RD / 10) + ' سم، الارتفاع ' + (RH / 10) + ' سم — كل المقاسات بالسنتيمتر — ' + dateStr + '</p>' + html + '</body></html>');
   w.document.close();
   w.focus(); w.print();
 }
@@ -6926,8 +7323,11 @@ function d2dElevSvgToRoom(evt){
   var len = wallLength(d, wall), RH = d.room.height;
   var sc = 600 / Math.max(len, RH);
   var ox = 70, oy = 50;
-  // returns {offset (mm along wall), height (mm above floor)}
-  return { offset: (p.x - ox) / sc, height: RH - (p.y - oy) / sc };
+  // returns {offset (mm along wall), height (mm above floor)} — side walls
+  // are drawn viewer-true (mirrored), so convert back here
+  var _along = (p.x - ox) / sc;
+  if (wall === "left" || wall === "right") _along = len - _along;
+  return { offset: _along, height: RH - (p.y - oy) / sc };
 }
 function d2dElevPointerDown(evt){
   var rm = d2dElevSvgToRoom(evt); if (!rm) return;
@@ -6936,6 +7336,7 @@ function d2dElevPointerDown(evt){
   var rid = t && t.getAttribute ? t.getAttribute("data-id") : null;
   if (t && t.classList && t.classList.contains("d2d-resize") && rid){
     var u = d2dFindUnit(rid); if (!u) return;
+    if (u.locked){ toast("الوحدة مقفولة 🔒 — افتح القفل الأول"); return; }
     d2dDrag = { mode:"height", id: u.id, wall: u.wall, startH: u.height };
     d2dSelId = u.id; state.selectedId = u.id;
     renderPlan2D();
@@ -6947,6 +7348,7 @@ function d2dElevPointerDown(evt){
       var uid = g.getAttribute("data-id");
       var uu = d2dFindUnit(uid); if (!uu) return;
       d2dSelId = uid; state.selectedId = uid;
+      if (uu.locked){ renderPlan2D(); return; }
       d2dDrag = { mode:"move", id: uid, wall: uu.wall, grab: rm.offset - uu.offset, startOff: uu.offset, moved: false };
       renderPlan2D();
       return;
@@ -6976,7 +7378,7 @@ function d2dElevPointerMove(evt){
   } else if (d2dDrag.mode === "height"){
     var RH = state.data.room.height;
     var nh = Math.max(200, Math.min(RH - unitY(u), Math.round((rm.height - unitY(u)) / 10) * 10));
-    if (nh !== u.height){
+    if (nh !== u.height && !overlapsAt(state.data, u.wall, u.offset, u.width, unitY(u), nh, u.id, notchDepthOf(u))){
       u.height = nh; d2dDrag.moved = true;
       renderPlan2D();
     }
@@ -7539,14 +7941,15 @@ function d2dSaveEditedShape(){
   if (wall === "back") local = pts.map(function(p){ return [p[0] - minX, p[1] - minZ]; });
   else if (wall === "left") local = pts.map(function(p){ return [p[1] - minZ, p[0] - minX]; });
   else if (wall === "front") local = pts.map(function(p){ return [maxX - p[0], maxZ - p[1]]; });
-  else local = pts.map(function(p){ return [maxZ - p[1], p[0] - minX]; });
+  else local = pts.map(function(p){ return [maxZ - p[1], maxX - p[0]]; }); // v88.20: depth from wall
   var uw = (wall === "back" || wall === "front") ? w : d, ud = (wall === "back" || wall === "front") ? d : w;
   var off;
   if (wall === "back") off = Math.max(0, Math.min(len - uw, minX));
   else if (wall === "left") off = Math.max(0, Math.min(len - uw, minZ));
   else if (wall === "front") off = Math.max(0, Math.min(len - uw, RW - maxX));
   else off = Math.max(0, Math.min(len - uw, RD - maxZ));
-  var blocker = overlapBlocker(state.data, wall, off, uw, unitY(u), u.height, u.id, ud);
+  if (u.locked){ toast("الوحدة مقفولة 🔒 — افتح القفل الأول"); return; }
+  var blocker = overlapBlocker(state.data, wall, off, uw, unitY(u), u.height, u.id, 0);
   if (blocker){
     toast("الشكل الجديد بيتداخل مع " + blocker + " — حرّكه أو صغّره");
     return;
@@ -7558,15 +7961,22 @@ function d2dSaveEditedShape(){
   var dropped = [];
   if (u.drawers > 0) dropped.push("الأدراج");
   if (unitOven(u) || unitOvenMw(u)) dropped.push("الفرن");
-  patchUnit(u.id, {
+  if (unitWashing(u)) dropped.push("الغسالة");
+  if (unitBaluhat(u)) dropped.push("البالوهات");
+  if (hasBays(u)) dropped.push("تخصيص الفتحات");
+  if (unitStructure(u) !== "full") dropped.push("الهيكل الجزئي");
+  var _savedOk = patchUnit(u.id, {
     type: "custom", customName: unitLabel(u), customKind: unitKind(u),
     footprint: local, doorEdges: doorArr, openEdges: openArr, doors: doorArr.length,
     shelves: openArr.length && !(u.shelves > 0) ? 3 : u.shelves,
     dividers: unitDividers(u), dividerAfter: u.dividerAfter || null,
     width: uw, depth: ud, offset: off,
     notch: { w: 0, d: 0, side: "left" }, diagonal: false,
-    drawers: 0, sink: unitSink(u), stove: unitStove(u), dishRack: unitDishRack(u), oven: false, ovenMw: false, washing: false, baluhat: false
+    drawers: 0, sink: unitSink(u), stove: unitStove(u), dishRack: unitDishRack(u), oven: false, ovenMw: false, washing: false, baluhat: false,
+    bays: null, structure: null, fixed: null, doorFrom: 0, doorSpan: 0, dividerPos: null,
+    doorFollow: null, doorSizes: null, shelfBays: null, fpV: 2
   });
+  if (!_savedOk){ toast("الشكل ما اتحفظش — الوحدة مقفولة أو المكان مش فاضي"); return; }
   d2dDraw = null;
   d2dSelId = u.id; state.selectedId = u.id;
   renderPlan2D();
@@ -7600,8 +8010,18 @@ function d2dDeletePoint(){
       else nd[e] = true;
     }
   }
+  var oldOpen = d2dDraw.openEdges || {}, no = {};
+  if (m >= 3){
+    for (var e2 = 0; e2 < n; e2++){
+      if (!oldOpen[e2]) continue;
+      if (e2 === k || e2 === (k - 1 + n) % n) no[(k - 1 + m) % m] = true;
+      else if (e2 > k) no[e2 - 1] = true;
+      else no[e2] = true;
+    }
+  }
   pts.splice(k, 1);
   d2dDraw.doorEdges = nd;
+  d2dDraw.openEdges = no;
   d2dDraw.selIdx = null;
   // v55.8: reopening the shape after a delete is only for a NEW draw — in
   // edit mode the polygon stays closed (it just has one fewer vertex), so
@@ -7636,7 +8056,7 @@ function d2dDrawCreate(){
   if (wall === "back") local = pts.map(function(p){ return [p[0] - minX, p[1] - minZ]; });
   else if (wall === "left") local = pts.map(function(p){ return [p[1] - minZ, p[0] - minX]; });
   else if (wall === "front") local = pts.map(function(p){ return [maxX - p[0], maxZ - p[1]]; });
-  else local = pts.map(function(p){ return [maxZ - p[1], p[0] - minX]; });
+  else local = pts.map(function(p){ return [maxZ - p[1], maxX - p[0]]; }); // v88.20: depth from wall
   var uw = (wall === "back" || wall === "front") ? w : d, ud = (wall === "back" || wall === "front") ? d : w;
   var y0 = mountYFor(d2dDraw.kind);
   // v55.3: if the drawn spot is occupied, or the shape is wider than the whole
@@ -7815,40 +8235,21 @@ function exportSketch(){
     var out = '<h2>واجهة حيطة ' + wallAr(wall) + '</h2>';
     out += '<svg width="' + EW + '" height="' + (EH + 20) + '" viewBox="0 0 ' + EW + ' ' + (EH + 20) + '" style="border:3px solid #333;background:#fff">';
     out += '<line x1="0" y1="' + EH + '" x2="' + EW + '" y2="' + EH + '" stroke="#333" stroke-width="2"/>';
+    var _mirS = (wall === "left" || wall === "right");
     wunits.forEach(function(u){
-      var ux = u.offset * es, uw = u.width * es;
+      var ux = (_mirS ? (len - u.offset - u.width) : u.offset) * es, uw = u.width * es;
       var uy = (RH - unitY(u) - u.height) * es, uh = u.height * es;
       out += '<rect x="' + ux.toFixed(1) + '" y="' + uy.toFixed(1) + '" width="' + uw.toFixed(1) + '" height="' + uh.toFixed(1) + '" fill="#e8ecf1" stroke="#333" stroke-width="2"/>';
-      var seg = unitFrontSegments(u);
-      if (seg){
-        seg.lines.forEach(function(lxMm){
-          var lx = ux + lxMm * es;
-          out += '<line x1="' + lx.toFixed(1) + '" y1="' + uy.toFixed(1) + '" x2="' + lx.toFixed(1) + '" y2="' + (uy + uh).toFixed(1) + '" stroke="#333" stroke-width="1"/>';
-        });
-        seg.doors.forEach(function(sp){
-          var hx = ux + (sp[0] + sp[1]) / 2 * es;
-          out += '<line x1="' + (hx - 8).toFixed(1) + '" y1="' + (uy + uh / 2).toFixed(1) + '" x2="' + (hx + 8).toFixed(1) + '" y2="' + (uy + uh / 2).toFixed(1) + '" stroke="#333" stroke-width="3"/>';
-        });
-      } else {
-        var nd = u.doors || 0;
-        for (var di = 1; di < nd; di++){
-          var lx2 = ux + uw * di / nd;
-          out += '<line x1="' + lx2.toFixed(1) + '" y1="' + uy.toFixed(1) + '" x2="' + lx2.toFixed(1) + '" y2="' + (uy + uh).toFixed(1) + '" stroke="#333" stroke-width="1"/>';
-        }
-      }
-      var ndr = u.drawers || 0;
-      for (var dr = 1; dr < ndr; dr++){
-        var ly = uy + uh * dr / ndr;
-        out += '<line x1="' + ux.toFixed(1) + '" y1="' + ly.toFixed(1) + '" x2="' + (ux + uw).toFixed(1) + '" y2="' + ly.toFixed(1) + '" stroke="#333" stroke-width="1"/>';
-      }
+      out += unitFrontParts(ux, uy, uw, uh, u, _mirS);
       out += '<text x="' + (ux + uw / 2).toFixed(1) + '" y="' + (uy + uh / 2 - 14).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="bold">' + esc(unitLabel(u)) + ' ' + (u.width/10) + ' سم</text>';
     });
     wops.forEach(function(o){
       var oy0 = openingY0(o), oh = openingH(o);
       var oy = (RH - oy0 - oh) * es;
       var fill = o.kind === "door" ? "#e8dcc8" : "#dfe8f0";
-      out += '<rect x="' + (o.offset*es).toFixed(1) + '" y="' + oy.toFixed(1) + '" width="' + (o.width*es).toFixed(1) + '" height="' + (oh*es).toFixed(1) + '" fill="' + fill + '" stroke="#333" stroke-width="2"/>' +
-        '<text x="' + ((o.offset + o.width/2)*es).toFixed(1) + '" y="' + (oy + (oh*es)/2).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="bold">' + esc(openingName(o) + " " + (o.width/10) + " سم") + '</text>';
+      var _oxS = (_mirS ? (len - o.offset - o.width) : o.offset) * es;
+      out += '<rect x="' + _oxS.toFixed(1) + '" y="' + oy.toFixed(1) + '" width="' + (o.width*es).toFixed(1) + '" height="' + (oh*es).toFixed(1) + '" fill="' + fill + '" stroke="#333" stroke-width="2"/>' +
+        '<text x="' + (_oxS + o.width*es/2).toFixed(1) + '" y="' + (oy + (oh*es)/2).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="bold">' + esc(openingName(o) + " " + (o.width/10) + " سم") + '</text>';
     });
     out += '</svg>';
     return out;
@@ -7867,7 +8268,7 @@ function exportSketch(){
     return '<tr><td>' + openingName(o) + '</td><td>' + wallAr(o.wall) + '</td><td>' + (o.offset/10) + '</td><td>عرض ' + (o.width/10) + ' سم — ' + extra + '</td><td>—</td><td>—</td></tr>';
   }).join("");
   var html = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كروكي مطبخ — ' + esc(state.projectName || "مطبخ") + '</title>' +
-    '<style>body{font-family:sans-serif;padding:24px;color:#111}h1{font-size:22px}h2{font-size:17px;margin-top:28px}table{border-collapse:collapse;width:100%;margin-top:8px}td,th{border:1px solid #999;padding:6px 8px;text-align:right;font-size:13px}svg{max-width:100%;height:auto}@media print{body{padding:0}}</style></head><body>' +
+    '<style>body{font-family:sans-serif;padding:24px;color:#111}h1{font-size:22px}h2{font-size:17px;margin-top:28px}table{border-collapse:collapse;width:100%;margin-top:8px}td,th{border:1px solid #999;padding:6px 8px;text-align:right;font-size:13px}svg{max-width:100%;height:auto}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}h2{break-after:avoid}svg,table{break-inside:avoid;page-break-inside:avoid}@media print{body{padding:0}}</style></head><body>' +
     '<h1>كروكي مطبخ ألوميتال — ' + esc(state.projectName || "بدون اسم") + '</h1>' +
     '<p>العميل: ' + esc(state.clientName || "—") + ' — الغرفة: ' + (RW/10) + ' × ' + (RD/10) + ' × ' + (data.room.height/10) + ' سم — عدد الوحدات: ' + data.units.length + ' — الأعمدة: ' + (data.columns || []).length + ' — الأبواب والشبابيك: ' + (data.openings || []).length + '</p>' +
     '<h2>منظر علوي (من فوق)</h2>' + topSvg + elevHtml +
@@ -7887,7 +8288,7 @@ function exportSketch(){
 var undoStack = [], redoStack = [], undoing = false, lastUndoJson = "";
 function pushUndoSnapshot(){
   if (undoing) return;
-  var j = JSON.stringify(state.data);
+  var j = JSON.stringify({ data: state.data, dedSet: state.dedSet }); // v88.20: ded settings undo too
   if (j === lastUndoJson) return;
   undoStack.push(j);
   if (undoStack.length > 50) undoStack.shift();
@@ -7900,7 +8301,11 @@ function resetUndo(){
   pushUndoSnapshot();
 }
 function restoreUndoState(json){
-  try { state.data = JSON.parse(json); } catch (e){ return; }
+  try {
+    var _o = JSON.parse(json);
+    if (_o && _o.data){ state.data = _o.data; if (_o.dedSet){ state.dedSet = _o.dedSet; lsSet(LS_DEDSET, state.dedSet); } }
+    else state.data = _o;
+  } catch (e){ return; }
   lastUndoJson = json;
   if (state.selectedId && !selectedUnit()) state.selectedId = null;
   undoing = true;
@@ -7958,6 +8363,7 @@ function clientShareUrl(){
 }
 function copyClientLink(){
   var url = clientShareUrl();
+  if (url.length > 8000) toast("تنبيه: رابط العميل طويل (" + url.length + " حرف) — واتساب ممكن يقطعه، جرّبه قبل ما تبعته");
   function done(){ setStatus("اتنسخ رابط العميل — ابعته له واتساب وهيفتح التصميم على طول", "ok"); }
   if (navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(url).then(done, function(){ prompt("انسخ رابط العميل:", url); }); }
   else { prompt("انسخ رابط العميل:", url); }
@@ -7978,7 +8384,9 @@ function _unb64url(str){
   return out;
 }
 async function shareEditLink(){
-  var payload = { app:"alumetal-kitchen-3d", format:1, exportedAt: new Date().toISOString(), name: state.projectName || "مشروع مطبخ",
+  var _dr2 = lsGet(LS_DRAFT, null);
+  var payload = { app:"alumetal-kitchen-3d", format:1, exportedAt: new Date().toISOString(),
+    editedAt: (_dr2 && _dr2.editedAt) ? new Date(_dr2.editedAt).toISOString() : new Date().toISOString(), name: state.projectName || "مشروع مطبخ",
     clientName: state.clientName || "", data: state.data, prices: state.prices, dedSet: state.dedSet };
   var json = JSON.stringify(payload);
   var url;
@@ -8012,17 +8420,18 @@ async function loadEditFromHash(){
       payload = JSON.parse(decodeURIComponent(escape(atob(h.slice(8)))));
     } else return false;
   } catch (e) { setStatus("رابط تكملة المشروع مش سليم أو ناقص — ابعته من الأول كامل", "err"); return false; }
-  if (!payload || !payload.data) return false;
-  history.replaceState(null, "", location.pathname + location.search);
-  return applyImportedProject(payload);
+  if (!payload || !payload.data){ setStatus("رابط تكملة المشروع مش سليم أو ناقص — ابعته من الأول كامل", "err"); return false; }
+  var _okImp = applyImportedProject(payload);
+  if (_okImp) history.replaceState(null, "", location.pathname + location.search);
+  return _okImp;
 }
 function loadClientFromHash(){
   var h = location.hash || "";
   if (h.indexOf("#client=") !== 0) return false;
   try {
     var payload = JSON.parse(decodeURIComponent(escape(atob(h.slice(8)))));
-    if (!payload || !payload.data) return false;
-    state.data = payload.data;
+    if (!payload || !payload.data) throw new Error("no data");
+    state.data = normalizeProjectData(payload.data);
     state.projectName = payload.name || "";
     state.clientName = payload.clientName || "";
     state.projectId = null;
@@ -8033,7 +8442,13 @@ function loadClientFromHash(){
     // and Ahmed opening his own link does not overwrite his working draft.
     enterClientView(true); // v59: locked — the client sees the 3D box only
     return true;
-  } catch (e){ return false; }
+  } catch (e){
+    // v88.20: a broken/truncated client link must not fall into the editor
+    state.data = emptyProject(); state.selectedId = null;
+    enterClientView(true);
+    setStatus("رابط العميل مش سليم أو ناقص — اطلب من المصمم يبعته تاني كامل", "err");
+    return true;
+  }
 }
 function afterChange(rerender3d){
   if (rerender3d !== false && window.GL3D) GL3D.rebuild(state.data, state.selectedId);
@@ -8511,6 +8926,7 @@ var GL3D = (function(){
     // base-unit legs / plinth by the chosen leg style (plinth is a recessed
     // dark toe-kick block, 75 mm back from the front; diagonal units keep legs)
     function addBaseLegs(inset){
+      if (unitStructure(u) === "face") return; // v88.20: face-only has no legs (cutting counts 0)
       var ls = data.legStyle || "adjustable";
       if (ls === "none" || legH <= 0) return;
       if (ls === "plinth" && !unitDiagonal(u)){
@@ -8537,10 +8953,11 @@ var GL3D = (function(){
     // positioned exactly like a normal unit. The cut list treats the unit by its bounding
     // box (an overestimate for an L-shape) — the top/bottom sheets are cut to the shape.
     if (u.footprint && u.footprint.length >= 3){
-      if (isBase) addBaseLegs(0.05);
       var _shape = new THREE.Shape();
+      var _fpSide = (u.wall === "left" || u.wall === "right");
+      var _fpX = function(p){ return _fpSide ? (W / 2 - p[0] * S) : (p[0] * S - W / 2); };
       u.footprint.forEach(function(p, i){
-        var _lx = p[0] * S - W / 2, _lz = p[1] * S - D / 2;
+        var _lx = _fpX(p), _lz = p[1] * S - D / 2;
         if (i === 0) _shape.moveTo(_lx, -_lz); else _shape.lineTo(_lx, -_lz);
       });
       _shape.closePath();
@@ -8556,8 +8973,8 @@ var GL3D = (function(){
         u.footprint.forEach(function(p, ei){
           if (_open.indexOf(ei) >= 0 || (u.doorEdges || []).indexOf(ei) >= 0) return;
           var q = u.footprint[(ei + 1) % u.footprint.length];
-          var ax = p[0] * S - W / 2, az = p[1] * S - D / 2;
-          var bx = q[0] * S - W / 2, bz = q[1] * S - D / 2;
+          var ax = _fpX(p), az = p[1] * S - D / 2;
+          var bx = _fpX(q), bz = q[1] * S - D / 2;
           var len = Math.hypot(bx - ax, bz - az);
           if (len < 0.02) return;
           var panelMesh = new THREE.Mesh(new THREE.BoxGeometry(len, bodyH, 0.018), sheetMat);
@@ -8566,7 +8983,7 @@ var GL3D = (function(){
           panelMesh.castShadow = true; panelMesh.receiveShadow = true;
           grp.add(panelMesh);
         });
-        var nSh = u.shelves > 0 ? u.shelves : 3;
+        var nSh = u.shelves > 0 ? u.shelves : 0;
         for (var si2 = 1; si2 <= nSh; si2++){
           var g3 = new THREE.ExtrudeGeometry(_shape, { depth: 0.012, bevelEnabled: false });
           g3.rotateX(-Math.PI / 2);
@@ -8586,11 +9003,11 @@ var GL3D = (function(){
       var _cx = 0, _cz = 0;
       u.footprint.forEach(function(p){ _cx += p[0]; _cz += p[1]; });
       _cx /= u.footprint.length; _cz /= u.footprint.length;
-      var _ccx = _cx * S - W / 2, _ccz = _cz * S - D / 2;
+      var _ccx = _fpSide ? (W / 2 - _cx * S) : (_cx * S - W / 2), _ccz = _cz * S - D / 2;
       (u.doorEdges || []).forEach(function(ei, di){
         var a = u.footprint[ei], b = u.footprint[(ei + 1) % u.footprint.length];
-        var ax = a[0] * S - W / 2, az = a[1] * S - D / 2;
-        var bx = b[0] * S - W / 2, bz = b[1] * S - D / 2;
+        var ax = _fpX(a), az = a[1] * S - D / 2;
+        var bx = _fpX(b), bz = b[1] * S - D / 2;
         var len = Math.hypot(bx - ax, bz - az);
         if (len < 0.1) return;
         var mx = (ax + bx) / 2, mz = (az + bz) / 2;
@@ -8638,7 +9055,7 @@ var GL3D = (function(){
       var _ax = (u.width - cornerB(u)) * S, _az = (u.depth - cornerD(u)) * S, _diag = Math.sqrt(_ax * _ax + _az * _az);
       var _right = (u.offset + u.width) >= wallLength(data, u.wall) - 10;
       var _sgn = _right ? 1 : -1, _rot = _right ? -(Math.PI - Math.atan2(_az, _ax)) : -Math.atan2(_az, _ax);
-      if (isBase) addBaseLegs(0.06);
+
       // v88.1 (Ahmed): hollow pentagon carcass — top/bottom on the pentagon outline,
       // back/side/front panels, real shelves inside, and an OPENABLE angled door
       // (was two solid boxes with a fixed door panel: no shelves, door never opened)
@@ -8734,14 +9151,18 @@ var GL3D = (function(){
     // sections; visible in 3D when the doors are open, and in the 2D top view as lines.
     // Skipped for diagonal and two-door corner units (their L/diagonal geometry has no
     // straight width to split); the cut list still counts their dividers as before.
-    if (!unitDiagonal(u) && !u.corner2d){
-      var _bays0 = shelfBaysOf(u);
-      var _nDiv = Math.max(0, _bays0.length - 1);
+    if (!unitDiagonal(u) && !u.corner2d && unitStructure(u) === "full"){
       var _divMat = new THREE.MeshStandardMaterial({ color: "#9aa4ae", metalness: 0.55, roughness: 0.45 });
-      var _bays = shelfBaysOf(u);
-      for (var _di = 0; _di < _nDiv; _di++){
-        var _dx = (_bays.length > _di + 1) ? (-W / 2 + _bays[_di + 1].x0 * S) : (-W / 2 + W * (_di + 1) / (_nDiv + 1));
-        box(0.028, bodyH - 2 * panel, D - 2 * panel, _divMat, _dx, yc, 0);
+      if (hasBays(u)){
+        var _layD = bayLayout(u);
+        _layD.forEach(function(b, bi){
+          if (!bi || b.kind === "fixed" || _layD[bi - 1].kind === "fixed") return;
+          box(0.028, bodyH - 2 * panel, D - 2 * panel, _divMat, -W / 2 + b.x0 * S, yc, 0);
+        });
+      } else {
+        var _bays = shelfBaysOf(u);
+        for (var _di = 1; _di < _bays.length; _di++)
+          box(0.028, bodyH - 2 * panel, D - 2 * panel, _divMat, -W / 2 + _bays[_di].x0 * S, yc, 0);
       }
     }
     var frontZ = D / 2;
@@ -9518,8 +9939,11 @@ var GL3D = (function(){
     room.add(underLight);
     scene.add(room);
     // units
+    var _buildErrs = [];
     data.units.forEach(function(u){
-      var grp = buildUnit(u, data, profileMat, topMat, sheetDef);
+      var grp;
+      try { grp = buildUnit(u, data, profileMat, topMat, sheetDef); }
+      catch (e) { _buildErrs.push(unitLabel(u)); return; }
       grp.userData.unitId = u.id;
       grp.traverse(function(o){ o.userData.unitId = u.id; });
       unitsGroup.add(grp);
@@ -9531,6 +9955,7 @@ var GL3D = (function(){
         grp.add(lab);
       }
     });
+    if (_buildErrs.length) toast("وحدة ما اترسمتش في الـ 3D: " + _buildErrs.slice(0, 3).join("، ") + " — راجع مقاساتها");
     applyDoorLinks(data); // v88: bifold followers ride on their primary doors
     // appliances
     getAppliances(data).forEach(function(a){
@@ -9671,6 +10096,7 @@ var GL3D = (function(){
     var id = pickUnit(e);
     if (!id) return;
     var u = findUnit(id); if (!u) return;
+    if (u.locked){ toast("الوحدة مقفولة 🔒 — افتح القفل الأول"); return; }
     var pt = floorPoint(e); if (!pt) return;
     drag = { id: id, wall: u.wall, grab: alongWall(pt, u) - u.offset, moved: false, offset: u.offset, targetOffset: u.offset, targetWall: u.wall };
     renderer.domElement.style.cursor = "grabbing";
@@ -9706,7 +10132,7 @@ var GL3D = (function(){
         var u2 = findUnit(d.id);
         if (u2){
           var snap = {}; for (var k3 in u2) snap[k3] = u2[k3]; snap.wall = d.targetWall;
-          var finalOff = clampOffset(snap, d.offset);
+          var finalOff = clampOffset(snap, d.targetOffset); // v88.20: drop where aimed, not mid-animation
           if (u2.offset !== finalOff || u2.wall !== d.targetWall) patchUnit(d.id, { offset: finalOff, wall: d.targetWall });
           else afterChange();
         } else afterChange();
@@ -9812,7 +10238,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.19 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.20 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -10056,9 +10482,14 @@ function wire(){
   });
   $("projSelect").addEventListener("change", function(){
     var v = $("projSelect").value;
-    if (v) loadProjectById(v);
+    if (!v || v === state.projectId) return;
+    if (!confirmDiscardIfDirty("فتح مشروع تاني")){ renderProjectBar(); return; }
+    loadProjectById(v);
   });
-  $("btnNew").addEventListener("click", newProject);
+  $("btnNew").addEventListener("click", function(){
+    if (!confirmDiscardIfDirty("بدء مشروع جديد")) return;
+    newProject();
+  });
   $("btnSave").addEventListener("click", saveProject);
   $("btnUndo").addEventListener("click", undo);
   $("btnRedo").addEventListener("click", redo);
@@ -10066,87 +10497,19 @@ function wire(){
   $("btnCopyClientLink").addEventListener("click", copyClientLink);
   $("btnExitClient").addEventListener("click", exitClientView);
   document.addEventListener("keydown", function(e){
-    if (document.body.classList.contains("client-mode")) return; // v59: no undo/redo shortcuts in client view
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === "z" || e.key === "Z")){ e.preventDefault(); undo(); }
-    else if ((e.ctrlKey || e.metaKey) && (e.key === "y" || e.key === "Y" || (e.shiftKey && (e.key === "z" || e.key === "Z")))){ e.preventDefault(); redo(); }
-  });
-  $("btnExportFile").addEventListener("click", exportProjectFile);
-  var _sel = $("btnShareEditLink"); if (_sel) _sel.addEventListener("click", shareEditLink);
-  $("btnImportFile").addEventListener("click", function(){ $("fileImport").click(); });
-  $("fileImport").addEventListener("change", function(){
-    var f = $("fileImport").files && $("fileImport").files[0];
-    $("fileImport").value = "";
-    if (f) importProjectFile(f);
-  });
-  $("btnDup").addEventListener("click", function(){
-    if (!state.projectId) return;
-    var list = loadProjects();
-    var src = null;
-    list.forEach(function(p){ if (p.id === state.projectId) src = p; });
-    if (!src) return;
-    var copy = { id: "p" + Date.now().toString(36), name: src.name + " — نسخة", clientName: src.clientName,
-      data: JSON.parse(JSON.stringify(src.data)), updatedAt: Date.now() };
-    list.unshift(copy);
-    if (storeProjects(list)) setStatus("تم نسخ المشروع على هذا الجهاز", "ok");
-    renderProjectBar();
-    loadProjectById(copy.id);
-  });
-  $("btnDel").addEventListener("click", function(){
-    if (!state.projectId) return;
-    if (!state.confirmDelete){ state.confirmDelete = true; renderProjectBar(); return; }
-    var list = loadProjects().filter(function(p){ return p.id !== state.projectId; });
-    storeProjects(list);
-    state.confirmDelete = false;
-    newProject();
-    setStatus("تم حذف المشروع من هذا الجهاز", "ok");
-  });
-  $("inpName").addEventListener("input", function(){ state.projectName = $("inpName").value; state.confirmDelete = false; renderProjectBar(); renderQuote(); saveDraft(); });
-  $("inpClient").addEventListener("input", function(){ state.clientName = $("inpClient").value; renderQuote(); saveDraft(); });
-  $("inpNotes").addEventListener("input", function(){ state.data.notes = $("inpNotes").value; renderQuote(); saveDraft(); });
-  // viewport tools (sandwich: show/hide the toolbar)
-  $("btnToolsToggle").addEventListener("click", function(){
-    var vt = $("vtools");
-    var collapsed = vt.classList.toggle("collapsed");
-    var b = $("btnToolsToggle");
-    b.textContent = collapsed ? "☰ الأدوات" : "☰";
-    b.setAttribute("aria-expanded", collapsed ? "false" : "true");
-    if (window.GL3D && GL3D.reframe) GL3D.reframe();
-  });
-  $("viewPersp").addEventListener("click", function(){ if (window.GL3D) GL3D.setView("perspective", state.data.room); });
-  $("btnFloatEdit").addEventListener("click", function(){ floatToggle("edit"); });
-  $("btnFloatCatalog").addEventListener("click", function(){ floatToggle("catalog"); });
-  $("btnArrange").addEventListener("click", function(){
-    ["back","left","right","front"].forEach(function(wall){
-      ["base","wall","top","tall"].forEach(function(kind){
-        var list = state.data.units.filter(function(u){ return u.wall === wall && unitKind(u) === kind && !u.locked; })
-          .sort(function(a,b){ return a.offset - b.offset; });
-        var locked = state.data.units.filter(function(u){ return u.wall === wall && unitKind(u) === kind && u.locked; });
-        var pos = 0;
-        list.forEach(function(u){
-          var guard = 0;
-          while (locked.some(function(l){ return pos < l.offset + l.width && pos + u.width > l.offset; }) && guard++ < 20){
-            var hit = locked.filter(function(l){ return pos < l.offset + l.width && pos + u.width > l.offset; })[0];
-            pos = hit.offset + hit.width;
-          }
-          u.offset = pos;
-          pos += u.width;
-        });
-      });
-    });
-    afterChange();
-    toast("اترتّبت الوحدات جنب بعض على كل حيطة (المقفولة ثابتة)");
-  });
-  document.addEventListener("keydown", function(e){
+    if (document.body.classList.contains("client-mode") || document.body.classList.contains("client-locked")) return;
     var tag = (e.target && e.target.tagName) || "";
     if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
     var u = selectedUnit(); if (!u) return;
     var step = e.shiftKey ? 50 : 10;
-    if (e.key === "ArrowLeft"){ patchUnit(u.id, { offset: Math.max(0, u.offset - step) }); e.preventDefault(); }
-    else if (e.key === "ArrowRight"){ patchUnit(u.id, { offset: u.offset + step }); e.preventDefault(); }
+    // visual left/right on screen: front/right walls run opposite to offset
+    var dirSign = (u.wall === "front" || u.wall === "right") ? -1 : 1;
+    if (e.key === "ArrowLeft"){ patchUnit(u.id, { offset: Math.max(0, u.offset - step * dirSign) }); e.preventDefault(); }
+    else if (e.key === "ArrowRight"){ patchUnit(u.id, { offset: u.offset + step * dirSign }); e.preventDefault(); }
     else if (e.key === "Delete" || e.key === "Backspace"){
       if (u.locked){ toast("الوحدة مقفولة"); return; }
-      state.data.units = state.data.units.filter(function(x){ return x.id !== u.id; });
-      state.selectedId = null; afterChange(); toast("اتحذفت الوحدة");
+      removeUnit(u.id);
+      toast("اتحذفت الوحدة");
     }
     else if ((e.ctrlKey || e.metaKey) && (e.key === "d" || e.key === "D")){ duplicateUnit(u); e.preventDefault(); }
   });
@@ -10196,7 +10559,10 @@ function wire(){
     state.data.legHeight = newH;
     // keep the carcass height constant: the total unit height follows the leg
     if (delta !== 0 && (state.data.legStyle || "adjustable") !== "none"){
-      state.data.units.forEach(function(u){ if (unitKind(u) === "base") u.height = Math.max(400, u.height + delta); });
+      state.data.units.forEach(function(u){
+        if (unitKind(u) !== "base" || u.locked || unitStructure(u) === "face") return;
+        u.height = Math.max(200, u.height + delta);
+      });
     }
     afterChange();
   });
@@ -10282,7 +10648,7 @@ function wire(){
   $("cuStove").addEventListener("change", function(){ custom.stove = $("cuStove").checked; });
   $("btnAddCustom").addEventListener("click", addCustomUnit);
   // editor
-  $("edName").addEventListener("input", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { customName: $("edName").value }); });
+  $("edName").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { customName: $("edName").value }); });
   $("edKind").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { customKind: $("edKind").value }); });
   $("edSink").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { sink: $("edSink").checked }); });
   $("edSinkBay").addEventListener("change", function(){ var u = selectedUnit(); if (u) patchUnit(u.id, { sinkBay: $("edSinkBay").value === "" ? null : Number($("edSinkBay").value) }); });
@@ -10294,9 +10660,10 @@ function wire(){
     var u = selectedUnit(); if (!u) return;
     var list = [];
     try { list = JSON.parse(localStorage.getItem("alu3d.github.templates.v1") || "[]"); } catch(e){}
-    var copy = JSON.parse(JSON.stringify(u)); delete copy.id; delete copy.offset; delete copy.locked;
+    var copy = JSON.parse(JSON.stringify(u)); delete copy.id; delete copy.offset; delete copy.locked; delete copy.doorFollow; delete copy.openParts;
     list.push({ name: unitLabel(u) + " " + Math.round(u.width / 10) + "×" + Math.round(u.height / 10), unit: copy });
-    localStorage.setItem("alu3d.github.templates.v1", JSON.stringify(list));
+    try { localStorage.setItem("alu3d.github.templates.v1", JSON.stringify(list)); }
+    catch(e){ toast("تعذّر حفظ القالب — ذاكرة الجهاز ممتلئة"); return; }
     toast("اتحفظ قالب «" + list[list.length - 1].name + "» — هتلاقيه في قائمة الوحدات");
     buildStaticSections();
   });
@@ -10398,38 +10765,41 @@ function wire(){
     var el = $(pair[0]); if (!el) return;
     el.addEventListener("change", function(){ state.dedSet[pair[1]] = !!el.checked; saveDedSet(); afterChange(); });
   });
-  var _dr = $("btnDedReset"); if (_dr) _dr.addEventListener("click", function(){ state.dedSet = JSON.parse(JSON.stringify(DED_DEFAULTS)); saveDedSet(); afterChange(); setStatus("رجّعت إعدادات التخصيم للافتراضي", "ok"); });
-  var _ls2 = $("btnLeftSave"); if (_ls2) _ls2.addEventListener("click", function(){
+  var _dr = $("btnDedReset"); if (_dr) _dr.addEventListener("click", function(){
+    if (!confirm("ترجع إعدادات التخصيم للافتراضي؟ اختياراتك الحالية هتتمسح")) return;
+    state.dedSet = JSON.parse(JSON.stringify(DED_DEFAULTS)); saveDedSet(); afterChange(); setStatus("رجّعت إعدادات التخصيم للافتراضي", "ok");
+  });
+  function _cutFingerprint(cut){
+    var parts = [];
+    ["frame","frameDepth","doors","shelves","drawers","handles"].forEach(function(k){
+      cut.sectors[k].forEach(function(p){ parts.push(k + ":" + p.label + ":" + p.length + "x" + p.count); });
+    });
+    return parts.sort().join("|") + "#" + dedSet().barLen + "/" + dedSet().handleBarLen;
+  }
+  function _commitLeftovers(){
     var cut = cutProject(state.data);
-    var left = loadLeftovers();
+    var fp = _cutFingerprint(cut);
+    if (lsGet("alu3d.github.leftcommit.v1", "") === fp){
+      setStatus("التقطيعة دي معتمدة قبل كده — ما ضفتش بواقيها تاني عشان المخزن ما يتضخمش", "err"); return;
+    }
+    var left = (cut.poolLeft || []).map(function(v){ return { l: Math.round(v.l * 100) / 100, s: v.s || null }; });
     var added = 0;
     ["frame","frameDepth","doors","shelves","drawers","handles"].forEach(function(k){
       cut.dist[k].bars.forEach(function(b){
-        if (b.left + 1e-9 >= dedSet().minLeftover){
-          left.push(Math.round(b.left * 100) / 100); added++;
-        }
+        if (b.left + 1e-9 >= dedSet().minLeftover){ left.push({ l: Math.round(b.left * 100) / 100, s: k }); added++; }
       });
     });
     saveLeftovers(left);
-    setStatus(added > 0 ? "اتحفظت " + added + " باقي في المخزن" : "مفيش بواقي جديدة للحفظ", "ok");
+    lsSet("alu3d.github.leftcommit.v1", fp);
+    setStatus("اعتمدت التقطيعة — المخزن بقى " + left.length + " باقي (اتضاف " + added + " من التقطيعة دي، والمستعمل اتخصم)", "ok");
     afterChange();
+  }
+  var _ls2 = $("btnLeftSave"); if (_ls2) _ls2.addEventListener("click", _commitLeftovers);
+  var _lcm = $("btnLeftCommit"); if (_lcm) _lcm.addEventListener("click", _commitLeftovers);
+  var _lc = $("btnLeftClear"); if (_lc) _lc.addEventListener("click", function(){
+    if (!confirm("تمسح مخزن البواقي كله؟")) return;
+    saveLeftovers([]); lsSet("alu3d.github.leftcommit.v1", ""); setStatus("اتمسح مخزن البواقي", "ok"); afterChange();
   });
-  var _lcm = $("btnLeftCommit"); if (_lcm) _lcm.addEventListener("click", function(){
-    // v88.13 (Ahmed #1): commit this cutting — stored leftovers actually used are
-    // removed from inventory and this cutting's usable bar leftovers are added
-    var cut = cutProject(state.data);
-    var left = (cut.poolLeft || []).map(function(v){ return Math.round(v * 100) / 100; });
-    var added = 0;
-    ["frame","frameDepth","doors","shelves","drawers","handles"].forEach(function(k){
-      cut.dist[k].bars.forEach(function(b){
-        if (b.left + 1e-9 >= dedSet().minLeftover){ left.push(Math.round(b.left * 100) / 100); added++; }
-      });
-    });
-    saveLeftovers(left);
-    setStatus("اعتمدت التقطيعة — المخزن بقى " + left.length + " باقي (اتضاف " + added + " من التقطيعة دي)", "ok");
-    afterChange();
-  });
-  var _lc = $("btnLeftClear"); if (_lc) _lc.addEventListener("click", function(){ saveLeftovers([]); setStatus("اتمسح مخزن البواقي", "ok"); afterChange(); });
   $("btnPlanPdf").addEventListener("click", function(){ exportPlanPdf(); });
   $("btnCraftsman").addEventListener("click", function(){ exportCraftsman(); });
   $("btnPlan2d").addEventListener("click", d2dToggle);
@@ -10543,11 +10913,9 @@ function wire(){
     btn.style.cssText = "background:#fff;color:#1a7f37;border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;white-space:nowrap";
     btn.onclick = function(){
       try { sessionStorage.setItem("alu_just_updated", "1"); } catch(e) {}
-      try {
-        var snap = {};
-        for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); snap[k] = localStorage.getItem(k); }
-        localStorage.setItem("alumetal_update_backup", JSON.stringify(snap));
-      } catch(e) {}
+      // v88.20: localStorage is untouched by the SW update; the old full
+      // backup copy doubled storage use forever and was never read.
+      try { localStorage.removeItem("alumetal_update_backup"); } catch(e) {}
       if (waitingWorker) waitingWorker.postMessage({type:"SKIP_WAITING"});
       else location.reload();
     };
