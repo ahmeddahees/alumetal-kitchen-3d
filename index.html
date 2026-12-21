@@ -664,7 +664,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.20</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.21</b></p>
   </footer>
 </main>
 
@@ -10238,7 +10238,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.20 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.21 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
@@ -10512,6 +10512,72 @@ function wire(){
       toast("اتحذفت الوحدة");
     }
     else if ((e.ctrlKey || e.metaKey) && (e.key === "d" || e.key === "D")){ duplicateUnit(u); e.preventDefault(); }
+  });
+  $("btnExportFile").addEventListener("click", exportProjectFile);
+  var _sel = $("btnShareEditLink"); if (_sel) _sel.addEventListener("click", shareEditLink);
+  $("btnImportFile").addEventListener("click", function(){ $("fileImport").click(); });
+  $("fileImport").addEventListener("change", function(){
+    var f = $("fileImport").files && $("fileImport").files[0];
+    $("fileImport").value = "";
+    if (f) importProjectFile(f);
+  });
+  $("btnDup").addEventListener("click", function(){
+    if (!state.projectId) return;
+    var list = loadProjects();
+    var src = null;
+    list.forEach(function(p){ if (p.id === state.projectId) src = p; });
+    if (!src) return;
+    var copy = { id: "p" + Date.now().toString(36), name: src.name + " — نسخة", clientName: src.clientName,
+      data: JSON.parse(JSON.stringify(src.data)), updatedAt: Date.now() };
+    list.unshift(copy);
+    if (storeProjects(list)) setStatus("تم نسخ المشروع على هذا الجهاز", "ok");
+    renderProjectBar();
+    loadProjectById(copy.id);
+  });
+  $("btnDel").addEventListener("click", function(){
+    if (!state.projectId) return;
+    if (!state.confirmDelete){ state.confirmDelete = true; renderProjectBar(); return; }
+    var list = loadProjects().filter(function(p){ return p.id !== state.projectId; });
+    storeProjects(list);
+    state.confirmDelete = false;
+    newProject();
+    setStatus("تم حذف المشروع من هذا الجهاز", "ok");
+  });
+  $("inpName").addEventListener("input", function(){ state.projectName = $("inpName").value; state.confirmDelete = false; renderProjectBar(); renderQuote(); saveDraft(); });
+  $("inpClient").addEventListener("input", function(){ state.clientName = $("inpClient").value; renderQuote(); saveDraft(); });
+  $("inpNotes").addEventListener("input", function(){ state.data.notes = $("inpNotes").value; renderQuote(); saveDraft(); });
+  // viewport tools (sandwich: show/hide the toolbar)
+  $("btnToolsToggle").addEventListener("click", function(){
+    var vt = $("vtools");
+    var collapsed = vt.classList.toggle("collapsed");
+    var b = $("btnToolsToggle");
+    b.textContent = collapsed ? "☰ الأدوات" : "☰";
+    b.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    if (window.GL3D && GL3D.reframe) GL3D.reframe();
+  });
+  $("viewPersp").addEventListener("click", function(){ if (window.GL3D) GL3D.setView("perspective", state.data.room); });
+  $("btnFloatEdit").addEventListener("click", function(){ floatToggle("edit"); });
+  $("btnFloatCatalog").addEventListener("click", function(){ floatToggle("catalog"); });
+  $("btnArrange").addEventListener("click", function(){
+    ["back","left","right","front"].forEach(function(wall){
+      ["base","wall","top","tall"].forEach(function(kind){
+        var list = state.data.units.filter(function(u){ return u.wall === wall && unitKind(u) === kind && !u.locked; })
+          .sort(function(a,b){ return a.offset - b.offset; });
+        var locked = state.data.units.filter(function(u){ return u.wall === wall && unitKind(u) === kind && u.locked; });
+        var pos = 0;
+        list.forEach(function(u){
+          var guard = 0;
+          while (locked.some(function(l){ return pos < l.offset + l.width && pos + u.width > l.offset; }) && guard++ < 20){
+            var hit = locked.filter(function(l){ return pos < l.offset + l.width && pos + u.width > l.offset; })[0];
+            pos = hit.offset + hit.width;
+          }
+          u.offset = pos;
+          pos += u.width;
+        });
+      });
+    });
+    afterChange();
+    toast("اترتّبت الوحدات جنب بعض على كل حيطة (المقفولة ثابتة)");
   });
   $("fpClose").addEventListener("click", floatClose);
   $("viewFront").addEventListener("click", function(){ if (window.GL3D) GL3D.setView("front", state.data.room); });
