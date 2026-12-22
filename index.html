@@ -708,7 +708,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.27</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.28</b></p>
   </footer>
 </main>
 
@@ -3158,12 +3158,14 @@ function sanitizePs(list){
   return list.filter(function(p){ return p && typeof p === "object"; }).map(function(p){
     function pick(v, allowed, dflt){ return allowed.indexOf(v) >= 0 ? v : dflt; }
     function num(v, max){ v = Number(v); return (isFinite(v) && v > 0) ? Math.min(v, max) : 0; }
+    var kind = pick(p.kind, ["slide","hinge","flip","door"], "slide");
     return {
-      kind: pick(p.kind, ["slide","hinge","door"], "slide"),
+      kind: kind,
       frame: pick(p.frame, ["std","rev"], "std"),
       sash: pick(p.sash, ["closed","open"], "closed"),
-      sashes: pick(String(p.sashes), ["1","2"], "2"),
-      panda: pick(p.panda, ["yes","no"], "no"),
+      // v88.28 (Ahmed): flip window is always one sash, never panda
+      sashes: kind === "flip" ? "1" : pick(String(p.sashes), ["1","2"], "2"),
+      panda: kind === "flip" ? "no" : pick(p.panda, ["yes","no"], "no"),
       pandaZ: pick(p.pandaZ, ["open","closed"], "closed"),
       t: pick(p.t, ["yes","none"], "yes"),
       w: num(p.w, 1000), h: num(p.h, 1000),
@@ -3172,7 +3174,7 @@ function sanitizePs(list){
   });
 }
 function psItemName(p){
-  var nm = p.kind === "slide" ? "شباك جرار" : p.kind === "door" ? "باب" : "شباك مفصلي";
+  var nm = p.kind === "slide" ? "شباك جرار" : p.kind === "door" ? "باب" : p.kind === "flip" ? "شباك قلاب" : "شباك مفصلي";
   if (p.kind === "hinge") nm += p.sashes === "1" ? " درفة واحدة" : " درفتين";
   if (p.kind === "hinge" && p.panda === "yes") nm += " باندا";
   if (p.kind === "door") nm += p.frame === "rev" ? " حلق مقلوب" : " حلق معدول";
@@ -3189,9 +3191,12 @@ function cutPs(data, ded){
   // Sheet angle (زاوية صاج): frame 4 large + 4 small, hinge sash/panda
   // 4 small each, sliding sash 8 medium each, door 2 (large, frame).
   // Sliding window takes NO عصفورة and NO ترا بيس (Ahmed's correction).
+  // v88.28 (Ahmed): flip window = single-sash hinge deductions, no panda,
+  // no صداد/ترباس; accessories swap flash hinges for 2 دراع قلاب مرحلة
+  // and سباليونة for 1 أوكرة / عصفورة.
   var accKeys = ["cornerSlide","cornerHinge","screenConn","screenFixedConn","zawyaLarge","zawyaMedium","zawyaSmall",
     "wheels","sakak","tarbas","hingesWindow","pandaHinges","hingesDoor",
-    "sabaliona","locks","handleSets","brushM","gasketM"];
+    "sabaliona","flipArms","flipHandle","locks","handleSets","brushM","gasketM"];
   var acc = {}, accDetail = [];
   accKeys.forEach(function(k){ acc[k] = 0; });
   var sc = Math.max(0, Math.round(Number(ded.psScreenQty) || 0)); // screen sashes per sliding window
@@ -3231,12 +3236,13 @@ function cutPs(data, ded){
       a.brushM = (2 * 2 * (sw + sh) + sc * 2 * (sw + scrH)) * n / 100;
       a.gasketM = (2 * 2 * (sw + sh)) * n / 100;
       accDone();
-    } else if (p.kind === "hinge"){
-      var two = p.sashes !== "1";
+    } else if (p.kind === "hinge" || p.kind === "flip"){
+      var flip = p.kind === "flip";
+      var two = !flip && p.sashes !== "1";
       var hw = two ? (w - PS_K.i) / 2 : w - PS_K.h;
       var hh = h - PS_K.h, sad = h - PS_K.j;
       var gw = hw - PS_K.l, gh = hh - PS_K.l;
-      var panda = p.panda === "yes";
+      var panda = !flip && p.panda === "yes";
       if (hw <= 0 || hh <= 0 || (two && sad <= 0) || gw <= 0 || gh <= 0){ bad("المقاسات صغيرة جدًا — راجع العرض والارتفاع"); return; }
       if (panda && (hw - PS_K.m - PS_K.l <= 0 || hh - PS_K.m - PS_K.l <= 0)){ bad("الدرفة صغيرة جدًا للباندا — راجع المقاسات"); return; }
       add(p.frame === "rev" ? "psFrameRev" : "psFrameStd", "حلق: عرض", w + PS_K.f, 2 * n);
@@ -3259,17 +3265,23 @@ function cutPs(data, ded){
           add("psBakita", "باكيتا: عرض — تقريبي", pw - PS_K.o, 2 * sashCount * n);
         }
       } else {
-        addSheet(glass, "زجاج شباك مفصلي", gw * 10, gh * 10, sashCount * n, "glass", nm);
+        addSheet(glass, flip ? "زجاج شباك قلاب" : "زجاج شباك مفصلي", gw * 10, gh * 10, sashCount * n, "glass", nm);
       }
       a.cornerHinge = (4 + sashCount * 4 + (panda ? sashCount * 4 : 0)) * n;
       a.zawyaLarge = 4 * n;
       a.zawyaSmall = (4 + sashCount * 4 + (panda ? sashCount * 4 : 0)) * n;
-      // flash hinges: 2 per sash, 3 when the window is taller than 120 cm (Ahmed)
-      a.hingesWindow = sashCount * (h > 120 ? 3 : 2) * n;
-      if (panda) a.pandaHinges = sashCount * 2 * n;
-      if (panda) a.screenFixedConn = 4 * sashCount * n; // عضمة سلك ثابت 4/درفة (Ahmed v88.27)
-      a.sabaliona = n;
-      if (two) a.tarbas = 2 * n; // Ahmed: two-sash hinge window takes 2 bolts
+      if (flip){
+        // Ahmed v88.28: 2 staged flip arms instead of hinges,
+        // 1 أوكرة / عصفورة instead of سباليونة
+        a.flipArms = 2 * n; a.flipHandle = n;
+      } else {
+        // flash hinges: 2 per sash, 3 when the window is taller than 120 cm (Ahmed)
+        a.hingesWindow = sashCount * (h > 120 ? 3 : 2) * n;
+        if (panda) a.pandaHinges = sashCount * 2 * n;
+        if (panda) a.screenFixedConn = 4 * sashCount * n; // عضمة سلك ثابت 4/درفة (Ahmed v88.27)
+        a.sabaliona = n;
+        if (two) a.tarbas = 2 * n; // Ahmed: two-sash hinge window takes 2 bolts
+      }
       // EPDM gasket: sash perimeters (+ panda perimeters when present), metres
       a.gasketM = (sashCount * 2 * (hw + hh) + (panda ? sashCount * 2 * ((hw - PS_K.m) + (hh - PS_K.m)) : 0)) * n / 100;
       accDone();
@@ -3312,6 +3324,7 @@ function psAccRows(a){
     ["عجل جرار", a.wheels], ["سكاك جرار", a.sakak], ["ترباس", a.tarbas],
     ["مفصلات فلاشة (شبابيك)", a.hingesWindow], ["مفصلات باندا", a.pandaHinges],
     ["مفصلات باب", a.hingesDoor], ["سباليونة", a.sabaliona],
+    ["دراع قلاب مرحلة", a.flipArms], ["أوكرة / عصفورة", a.flipHandle],
     ["كالون بالسلندر", a.locks], ["طقم أوكرة باب", a.handleSets],
     ["فرش عازل", a.brushM > 0 ? fmt2(a.brushM) + " م" : 0],
     ["جوان (زجاج / EPDM)", a.gasketM > 0 ? fmt2(a.gasketM) + " م" : 0]
@@ -3352,7 +3365,7 @@ function renderPs(){
   }
   if (!list.length){
     var em = document.createElement("p"); em.className = "small dim";
-    em.textContent = "لسه مفيش أبواب ولا شبابيك — ضيف من الأزرار اللي تحت. المفصلي (درفة أو درفتين) فيه اختيار باندا، والباب فيه اختيار الدلفة مفتوحة أو مقفولة.";
+    em.textContent = "لسه مفيش أبواب ولا شبابيك — ضيف من الأزرار اللي تحت. المفصلي (درفة أو درفتين) فيه اختيار باندا، والقلاب درفة واحدة من غير باندا، والباب فيه اختيار الدلفة مفتوحة أو مقفولة.";
     host.appendChild(em);
   }
   list.forEach(function(p, idx){
@@ -3369,9 +3382,9 @@ function renderPs(){
     head.appendChild(title); head.appendChild(del); card.appendChild(head);
     var grid = document.createElement("div"); grid.className = "grid2";
     grid.appendChild(selectField("النوع", p.kind,
-      [["slide","شباك جرار"],["hinge","شباك مفصلي"],["door","باب"]],
-      function(v){ set("kind", v); }));
-    if (p.kind === "hinge" || p.kind === "door")
+      [["slide","شباك جرار"],["hinge","شباك مفصلي"],["flip","شباك قلاب"],["door","باب"]],
+      function(v){ if (v === "flip"){ p.sashes = "1"; p.panda = "no"; } set("kind", v); }));
+    if (p.kind === "hinge" || p.kind === "flip" || p.kind === "door")
       grid.appendChild(selectField("قطاع الحلق", p.frame, [["std","معدول"],["rev","مقلوب"]],
         function(v){ set("frame", v); }));
     if (p.kind === "hinge")
@@ -3387,7 +3400,7 @@ function renderPs(){
           function(v){ set("pandaZ", v); }));
     }
     var pandaOn = p.kind === "hinge" && p.panda === "yes";
-    if ((p.kind === "hinge" && !pandaOn) || p.kind === "door")
+    if ((p.kind === "hinge" && !pandaOn) || p.kind === "flip" || p.kind === "door")
       grid.appendChild(selectField("قطاع الدلفة", p.sash, [["closed","مقفول"],["open","مفتوح"]],
         function(v){ set("sash", v); }));
     if (p.kind === "door" && p.sash === "open")
@@ -3401,7 +3414,7 @@ function renderPs(){
     host.appendChild(card);
   });
   var addRow = document.createElement("div"); addRow.className = "btnrow";
-  [["slide","＋ شباك جرار"],["hinge","＋ شباك مفصلي"],["door","＋ باب"]].forEach(function(pair){
+  [["slide","＋ شباك جرار"],["hinge","＋ شباك مفصلي"],["flip","＋ شباك قلاب"],["door","＋ باب"]].forEach(function(pair){
     var b = document.createElement("button");
     b.type = "button"; b.className = "btn"; b.textContent = pair[1];
     b.addEventListener("click", function(){
@@ -10696,7 +10709,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.27 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.28 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
