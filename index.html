@@ -708,7 +708,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.28</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.29</b></p>
   </footer>
 </main>
 
@@ -2094,6 +2094,15 @@ function loadLeftovers(){
 }
 function saveLeftovers(list){ lsSet(LS_LEFT, list); }
 function hasBays(u){ return !!(u && Array.isArray(u.bays) && u.bays.length); } // v87 (Ahmed): custom openings
+function notchBaysDoors(u){ // v88.29 (Ahmed): notch-only unit, front face is straight
+  // and the notch is at the back, so door/open custom openings cut on the
+  // front width exactly like a rectangular unit. Drawer/fixed bays and the
+  // other polygon shapes keep the old behaviour (and the warning).
+  if (!u || u.cornerL || u.corner2d || unitDiagonal(u) || (u.footprint && u.footprint.length >= 3)) return false;
+  var n = getNotch(u);
+  if (!(n.w > 0 && n.d > 0) || !hasBays(u)) return false;
+  return u.bays.every(function(b){ return b.kind === "doors" || b.kind === "open"; });
+}
 function bayDividers(u){ // v88.11 (Ahmed): a fixed bay (ثابت) replaces the divider beside it
   if (!hasBays(u)) return 0;
   var n = 0;
@@ -2617,18 +2626,37 @@ function cutUnitPolygon(u, data, ded, poly){
     // order is viewer-left first (small x on the back wall, large x on sides)
     doorEdges.sort(function(a, b){ return (u.wall === "back" || u.wall === "front") ? a.midX - b.midX : b.midX - a.midX; });
   }
-  var doorCount = doorEdges.length;
-  var rows = (kind === "tall" && doorCount > 1 && !poly.drawn) ? 2 : 1;
+  var _nb = notchBaysDoors(u); // v88.29: notch front openings cut like rectangular
+  var doorCount = _nb ? bayTotals(u).doors : doorEdges.length;
+  var rows = (!_nb && kind === "tall" && doorCount > 1 && !poly.drawn) ? 2 : 1;
   var doorH = (rows === 2 ? H / 2 : H) - (isGola ? 31.75 : 0);
-  var _uMount = (poly.cornerL && u.corner2d) ? Object.assign({}, u, { dividerAfter:[0] }) : u;
-  var mountSizes = doorMountSizes(_uMount, data, doorEdges.map(function(e){ return e.len; }), H, conn2, rows, isGola);
-  doorEdges.forEach(function(e, di){
+  var mountSizes;
+  if (_nb){
+    // same formula as the rectangular bay path: (net opening + 2.3) / doors
+    // in the opening, height builtin = frame height, normal = +2.3
+    mountSizes = [];
+    bayLayout(u).forEach(function(b){
+      if (b.kind !== "doors" || !(b.count > 0) || !(b.width > 0)) return;
+      for (var _bd = 0; _bd < b.count; _bd++){
+        var _di = mountSizes.length;
+        var _type = (Array.isArray(u.doorTypes) && u.doorTypes[_di]) || data.doorMount ||
+          (typeof state !== "undefined" && state.dedSet && state.dedSet.doorMountDefault) || "builtin";
+        mountSizes.push({ w: (b.width + 23) / b.count,
+                          h: (H - conn2) + (_type === "normal" ? 23 : 0) - (isGola ? 31.75 : 0) });
+      }
+    });
+    doorCount = mountSizes.length;
+  } else {
+    var _uMount = (poly.cornerL && u.corner2d) ? Object.assign({}, u, { dividerAfter:[0] }) : u;
+    mountSizes = doorMountSizes(_uMount, data, doorEdges.map(function(e){ return e.len; }), H, conn2, rows, isGola);
+  }
+  for (var di = 0; di < doorCount; di++){
     var ds = doorSizeOf(u, di, mountSizes[di].w, mountSizes[di].h);
     addCut(doors, "عرض — ضلفة", ds.w, rows * 2);
     addCut(doors, "ارتفاع — ضلفة", ds.h, rows * 2);
     if (doorGlazed(u, di)) addSheet(glass, "زجاج ضلفة", ds.w - gap, ds.h - gap, rows, "glass");
     else addSheet(infill, "ضلفة — حشو", ds.w - gap, ds.h - gap, rows * ded.doorFaces, sheet);
-  });
+  }
   if (u.shelves > 0 && (u.openEdges || []).length && !u.shelfMats){
     addSheet(glass, "رف زجاج (جنب مفتوح)", W - gap, D - gap, u.shelves, "glass");
   } else if (u.shelves > 0 && !unitCarousel(u)){
@@ -2694,7 +2722,7 @@ function cutUnitPolygon(u, data, ded, poly){
   var handleScrews = handleCount * (hStyle === "knob" ? 1 : 2);
   if (!isGola && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather" || hStyle === "full")){
     var hDed = hStyle === "full" ? 4 : 0; // built-in handle: door width - 4mm, one per door
-    doorEdges.forEach(function(e, di){ addCut(handles, "مقبض — ضلفة", doorSizeOf(u, di, mountSizes[di].w, mountSizes[di].h).w - hDed, rows); });
+    for (var _hi = 0; _hi < doorCount; _hi++) addCut(handles, "مقبض — ضلفة", doorSizeOf(u, _hi, mountSizes[_hi].w, mountSizes[_hi].h).w - hDed, rows);
     if (u.drawers > 0) addCut(handles, "مقبض — درج", drawerFrontSize(u, H, conn2, isGola, !doorCount).w - hDed, drawerHandles);
   }
   // infill: top/bottom cut to the polygon shape (packed by bounding box);
@@ -6207,7 +6235,7 @@ function renderCut(){
     _warns.push("قطع ما اتحسبتش لأن مقاسها صفر أو سالب (راجع مقاسات الوحدة): " + cut.droppedPieces.join("، "));
   data.units.forEach(function(u){
     var _poly = u.cornerL || u.corner2d || unitDiagonal(u) || (u.footprint && u.footprint.length >= 3) || (getNotch(u).w > 0 && getNotch(u).d > 0);
-    if (_poly && hasBays(u)) _warns.push(unitLabel(u) + ": تخصيص الفتحات مش بيتحسب في تقطيع الوحدات الخاصة/المخلوة — التقطيع على الشكل الحقيقي");
+    if (_poly && hasBays(u) && !notchBaysDoors(u)) _warns.push(unitLabel(u) + ": تخصيص الفتحات مش بيتحسب في تقطيع الوحدات الخاصة/المخلوة — التقطيع على الشكل الحقيقي");
     if (_poly && unitStructure(u) !== "full") _warns.push(unitLabel(u) + ": الهيكل الجزئي مش بيتحسب في تقطيع الوحدات الخاصة/المخلوة");
     if ((u.drawers || 0) > 0 && u.depth < 250) _warns.push(unitLabel(u) + ": عمق " + (u.depth / 10) + " سم أقل من أصغر مجرى درج (25 سم) — المجرى ما اتحسبش");
     if ((u.cornerL || u.corner2d) && armW(u) >= u.width) _warns.push(unitLabel(u) + ": عرض الذراع أكبر من أو يساوي عرض الوحدة");
@@ -10709,7 +10737,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.28 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.29 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
