@@ -708,7 +708,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.30</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.31</b></p>
   </footer>
 </main>
 
@@ -2488,11 +2488,11 @@ function chamferPieces(c){
   var n = 0;
   // v88.20: every shelf piece is dafn (incl. notch/corner faces «شطف على
   // الواقع» the old name match missed); frame only divider pieces (the
-  // diagonal frame piece is NOT dafn); doors sector only fixed panels.
+  // diagonal frame piece is NOT dafn); fixed panels sit in the frame
+  // sector with the dividers (Ahmed 2026-12-23: الثابت من ضمن العضم والفواصل).
   (c.sectors.shelves || []).forEach(function(p){ n += p.count; });
-  (c.sectors.frame || []).forEach(function(p){ if (p.label.indexOf("فاصل") >= 0) n += p.count; });
+  (c.sectors.frame || []).forEach(function(p){ if (p.label.indexOf("فاصل") >= 0 || p.label.indexOf("ثابت") >= 0) n += p.count; });
   (c.sectors.frameDepth || []).forEach(function(p){ if (p.label.indexOf("فاصل") >= 0) n += p.count; });
-  (c.sectors.doors || []).forEach(function(p){ if (p.label.indexOf("ثابت") >= 0) n += p.count; });
   return n;
 }
 // v88.10 (Ahmed): partial-structure units — face only / face+floor /
@@ -2661,14 +2661,15 @@ function cutUnitPolygon(u, data, ded, poly){
     // v88.30 (Ahmed): fixed bay on a notch unit cuts like the rectangular
     // path (v88.11) — width = bay net width, height H-conn2, 45 chamfer,
     // manual fw/fh override, no handle/hinges; its عضمة دفن comes from
-    // chamferPieces matching the ثابت label, and bayDividers already
+    // chamferPieces matching the ثابت label in the frame sector (v88.31:
+    // Ahmed — fixed is frame/dividers, not doors), and bayDividers already
     // drops the divider beside it (nDiv above).
     bayLayout(u).forEach(function(b){
       if (b.kind !== "fixed" || !(b.width > 0 || b.fw > 0)) return;
       var _fxw = b.fw > 0 ? b.fw : b.width;
       var _fxh = b.fh > 0 ? b.fh : (H - conn2);
-      addCut(doors, "عرض — ثابت (شطف 45°)", _fxw, 2);
-      addCut(doors, "ارتفاع — ثابت (شطف 45°)", _fxh, 2);
+      addCut(frame, "عرض — ثابت (شطف 45°)", _fxw, 2);
+      addCut(frame, "ارتفاع — ثابت (شطف 45°)", _fxh, 2);
       addSheet(infill, "ثابت — حشو", _fxw - gap, _fxh - gap, ded.doorFaces, sheet);
     });
   }
@@ -2858,8 +2859,8 @@ function cutUnit(u, data, ded){
         // (H - frame), 45 chamfer; manual fw/fh override; no handle/hinges
         var _fxw = b.fw > 0 ? b.fw : b.width;
         var _fxh = b.fh > 0 ? b.fh : (H - conn2);
-        addCut(doors, "عرض — ثابت (شطف 45°)", _fxw, 2);
-        addCut(doors, "ارتفاع — ثابت (شطف 45°)", _fxh, 2);
+        addCut(frame, "عرض — ثابت (شطف 45°)", _fxw, 2);
+        addCut(frame, "ارتفاع — ثابت (شطف 45°)", _fxh, 2);
         addSheet(infill, "ثابت — حشو", _fxw - gap, _fxh - gap, ded.doorFaces, sheet);
       } else if (b.kind === "drawers" && b.count > 0 && b.width > 0){
         var _fw = b.width + 23;
@@ -2911,8 +2912,8 @@ function cutUnit(u, data, ded){
   if (!_bays && getFixed(u).w > 0){
     // v88.20: side fixed panel pieces (its width was deducted from doors
     // but the panel itself was never cut)
-    addCut(doors, "عرض — ثابت (شطف 45°)", getFixed(u).w, 2);
-    addCut(doors, "ارتفاع — ثابت (شطف 45°)", H - conn2, 2);
+    addCut(frame, "عرض — ثابت (شطف 45°)", getFixed(u).w, 2);
+    addCut(frame, "ارتفاع — ثابت (شطف 45°)", H - conn2, 2);
     addSheet(infill, "ثابت — حشو", getFixed(u).w - gap, H - conn2 - gap, ded.doorFaces, sheet);
   }
   if (_st === "full" && u.shelves > 0 && !unitCarousel(u)){
@@ -10752,7 +10753,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.30 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.31 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
