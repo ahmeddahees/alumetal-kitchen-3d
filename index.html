@@ -708,7 +708,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.25</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.26</b></p>
   </footer>
 </main>
 
@@ -3183,11 +3183,12 @@ function cutPs(data, ded){
   PS_SECTOR_KEYS.forEach(function(k){ sectors[k] = []; });
   var glass = [], invalid = [], count = 0;
   // v88.24 (Ahmed): PS accessories. Corner: frame 4, sash 4 each (panda +4
-  // per panda sash, sliding screen sash like a sash), door 2 only (no sill).
+  // per panda sash), door 2 only (no sill). Sliding screen sash takes
+  // 4 عضمة سلك, NO corner and NO sheet angle (Ahmed correction v88.26).
   // Sheet angle (زاوية صاج): frame 4 large + 4 small, hinge sash/panda
-  // 4 small each, sliding sash/screen 8 medium each, door 2 (large, frame).
+  // 4 small each, sliding sash 8 medium each, door 2 (large, frame).
   // Sliding window takes NO عصفورة and NO ترا بيس (Ahmed's correction).
-  var accKeys = ["cornerSlide","cornerHinge","zawyaLarge","zawyaMedium","zawyaSmall",
+  var accKeys = ["cornerSlide","cornerHinge","screenConn","zawyaLarge","zawyaMedium","zawyaSmall",
     "wheels","sakak","tarbas","hingesWindow","pandaHinges","hingesDoor",
     "sabaliona","locks","handleSets","brushM","gasketM"];
   var acc = {}, accDetail = [];
@@ -3217,10 +3218,11 @@ function cutPs(data, ded){
         add("psScreen", "درفة سلك: عرض", sw, 2 * sc * n);
         add("psScreen", "درفة سلك: ارتفاع", scrH, 2 * sc * n);
       }
-      // 2 sashes + sc screen sashes, each 4 corners / 8 medium sheet angles
-      a.cornerSlide = (4 + 2 * 4 + sc * 4) * n;
+      // frame 4 + 2 sashes x4 corners; screen sash: 4 عضمة سلك, no corner/zawya
+      a.cornerSlide = (4 + 2 * 4) * n;
+      a.screenConn = sc * 4 * n;
       a.zawyaLarge = 4 * n; a.zawyaSmall = 4 * n;
-      a.zawyaMedium = (2 * 8 + sc * 8) * n;
+      a.zawyaMedium = (2 * 8) * n;
       a.wheels = 4 * n; a.sakak = n;
       // brush: perimeters of the 2 sashes + screen sashes; glass gasket:
       // perimeters of the 2 sash glass areas (sash size, no glass deduction
@@ -3302,7 +3304,7 @@ function cutPs(data, ded){
 function psAccRows(a){
   if (!a) return [];
   var rows = [
-    ["كورنر جرار", a.cornerSlide], ["كورنر مفصلي", a.cornerHinge],
+    ["كورنر جرار", a.cornerSlide], ["كورنر مفصلي", a.cornerHinge], ["عضمة سلك", a.screenConn],
     ["زاوية صاج كبيرة", a.zawyaLarge], ["زاوية صاج وسط", a.zawyaMedium],
     ["زاوية صاج صغيرة", a.zawyaSmall],
     ["عجل جرار", a.wheels], ["سكاك جرار", a.sakak], ["ترباس", a.tarbas],
@@ -10692,7 +10694,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.25 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.26 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
