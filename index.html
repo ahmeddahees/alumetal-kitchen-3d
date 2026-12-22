@@ -708,7 +708,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.26</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.27</b></p>
   </footer>
 </main>
 
@@ -3185,10 +3185,11 @@ function cutPs(data, ded){
   // v88.24 (Ahmed): PS accessories. Corner: frame 4, sash 4 each (panda +4
   // per panda sash), door 2 only (no sill). Sliding screen sash takes
   // 4 عضمة سلك, NO corner and NO sheet angle (Ahmed correction v88.26).
+  // Panda fixed screen: 4 عضمة سلك ثابت per sash, no corner/zawya (v88.27).
   // Sheet angle (زاوية صاج): frame 4 large + 4 small, hinge sash/panda
   // 4 small each, sliding sash 8 medium each, door 2 (large, frame).
   // Sliding window takes NO عصفورة and NO ترا بيس (Ahmed's correction).
-  var accKeys = ["cornerSlide","cornerHinge","screenConn","zawyaLarge","zawyaMedium","zawyaSmall",
+  var accKeys = ["cornerSlide","cornerHinge","screenConn","screenFixedConn","zawyaLarge","zawyaMedium","zawyaSmall",
     "wheels","sakak","tarbas","hingesWindow","pandaHinges","hingesDoor",
     "sabaliona","locks","handleSets","brushM","gasketM"];
   var acc = {}, accDetail = [];
@@ -3266,6 +3267,7 @@ function cutPs(data, ded){
       // flash hinges: 2 per sash, 3 when the window is taller than 120 cm (Ahmed)
       a.hingesWindow = sashCount * (h > 120 ? 3 : 2) * n;
       if (panda) a.pandaHinges = sashCount * 2 * n;
+      if (panda) a.screenFixedConn = 4 * sashCount * n; // عضمة سلك ثابت 4/درفة (Ahmed v88.27)
       a.sabaliona = n;
       if (two) a.tarbas = 2 * n; // Ahmed: two-sash hinge window takes 2 bolts
       // EPDM gasket: sash perimeters (+ panda perimeters when present), metres
@@ -3304,7 +3306,7 @@ function cutPs(data, ded){
 function psAccRows(a){
   if (!a) return [];
   var rows = [
-    ["كورنر جرار", a.cornerSlide], ["كورنر مفصلي", a.cornerHinge], ["عضمة سلك", a.screenConn],
+    ["كورنر جرار", a.cornerSlide], ["كورنر مفصلي", a.cornerHinge], ["عضمة سلك", a.screenConn], ["عضمة سلك ثابت", a.screenFixedConn],
     ["زاوية صاج كبيرة", a.zawyaLarge], ["زاوية صاج وسط", a.zawyaMedium],
     ["زاوية صاج صغيرة", a.zawyaSmall],
     ["عجل جرار", a.wheels], ["سكاك جرار", a.sakak], ["ترباس", a.tarbas],
@@ -10694,7 +10696,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.26 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.27 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
