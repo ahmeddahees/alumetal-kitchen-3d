@@ -708,7 +708,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.29</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.30</b></p>
   </footer>
 </main>
 
@@ -2094,14 +2094,14 @@ function loadLeftovers(){
 }
 function saveLeftovers(list){ lsSet(LS_LEFT, list); }
 function hasBays(u){ return !!(u && Array.isArray(u.bays) && u.bays.length); } // v87 (Ahmed): custom openings
-function notchBaysDoors(u){ // v88.29 (Ahmed): notch-only unit, front face is straight
-  // and the notch is at the back, so door/open custom openings cut on the
-  // front width exactly like a rectangular unit. Drawer/fixed bays and the
+function notchBaysDoors(u){ // v88.29+v88.30 (Ahmed): notch-only unit, front face is straight
+  // and the notch is at the back, so door/open/fixed custom openings cut on
+  // the front width exactly like a rectangular unit. Drawer bays and the
   // other polygon shapes keep the old behaviour (and the warning).
   if (!u || u.cornerL || u.corner2d || unitDiagonal(u) || (u.footprint && u.footprint.length >= 3)) return false;
   var n = getNotch(u);
   if (!(n.w > 0 && n.d > 0) || !hasBays(u)) return false;
-  return u.bays.every(function(b){ return b.kind === "doors" || b.kind === "open"; });
+  return u.bays.every(function(b){ return b.kind === "doors" || b.kind === "open" || b.kind === "fixed"; });
 }
 function bayDividers(u){ // v88.11 (Ahmed): a fixed bay (ثابت) replaces the divider beside it
   if (!hasBays(u)) return 0;
@@ -2656,6 +2656,21 @@ function cutUnitPolygon(u, data, ded, poly){
     addCut(doors, "ارتفاع — ضلفة", ds.h, rows * 2);
     if (doorGlazed(u, di)) addSheet(glass, "زجاج ضلفة", ds.w - gap, ds.h - gap, rows, "glass");
     else addSheet(infill, "ضلفة — حشو", ds.w - gap, ds.h - gap, rows * ded.doorFaces, sheet);
+  }
+  if (_nb){
+    // v88.30 (Ahmed): fixed bay on a notch unit cuts like the rectangular
+    // path (v88.11) — width = bay net width, height H-conn2, 45 chamfer,
+    // manual fw/fh override, no handle/hinges; its عضمة دفن comes from
+    // chamferPieces matching the ثابت label, and bayDividers already
+    // drops the divider beside it (nDiv above).
+    bayLayout(u).forEach(function(b){
+      if (b.kind !== "fixed" || !(b.width > 0 || b.fw > 0)) return;
+      var _fxw = b.fw > 0 ? b.fw : b.width;
+      var _fxh = b.fh > 0 ? b.fh : (H - conn2);
+      addCut(doors, "عرض — ثابت (شطف 45°)", _fxw, 2);
+      addCut(doors, "ارتفاع — ثابت (شطف 45°)", _fxh, 2);
+      addSheet(infill, "ثابت — حشو", _fxw - gap, _fxh - gap, ded.doorFaces, sheet);
+    });
   }
   if (u.shelves > 0 && (u.openEdges || []).length && !u.shelfMats){
     addSheet(glass, "رف زجاج (جنب مفتوح)", W - gap, D - gap, u.shelves, "glass");
@@ -10737,7 +10752,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.29 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.30 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
