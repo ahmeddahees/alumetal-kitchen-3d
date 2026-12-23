@@ -708,7 +708,7 @@ main{padding-bottom:40px}
   </section>
 
   <footer>
-    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.31</b></p>
+    <p class="tiny dim">المشاريع والأسعار محفوظة في ذاكرة هذا الجهاز فقط (Local Storage) — لو مسحت بيانات المتصفح أو غيّرت الجهاز، صدّر نسخة من مشاريعك أولًا من جدول التقطيع وعرض السعر. · <b>النسخة v88.32</b></p>
   </footer>
 </main>
 
@@ -2094,14 +2094,14 @@ function loadLeftovers(){
 }
 function saveLeftovers(list){ lsSet(LS_LEFT, list); }
 function hasBays(u){ return !!(u && Array.isArray(u.bays) && u.bays.length); } // v87 (Ahmed): custom openings
-function notchBaysDoors(u){ // v88.29+v88.30 (Ahmed): notch-only unit, front face is straight
-  // and the notch is at the back, so door/open/fixed custom openings cut on
-  // the front width exactly like a rectangular unit. Drawer bays and the
+function notchBaysDoors(u){ // v88.29+v88.30+v88.32 (Ahmed): notch-only unit, front face
+  // is straight and the notch is at the back, so door/open/fixed/drawer custom
+  // openings cut on the front width exactly like a rectangular unit. The
   // other polygon shapes keep the old behaviour (and the warning).
   if (!u || u.cornerL || u.corner2d || unitDiagonal(u) || (u.footprint && u.footprint.length >= 3)) return false;
   var n = getNotch(u);
   if (!(n.w > 0 && n.d > 0) || !hasBays(u)) return false;
-  return u.bays.every(function(b){ return b.kind === "doors" || b.kind === "open" || b.kind === "fixed"; });
+  return u.bays.every(function(b){ return b.kind === "doors" || b.kind === "open" || b.kind === "fixed" || b.kind === "drawers"; });
 }
 function bayDividers(u){ // v88.11 (Ahmed): a fixed bay (ثابت) replaces the divider beside it
   if (!hasBays(u)) return 0;
@@ -2519,12 +2519,12 @@ function unitAccessories(u, doorTotal, vertices, rows){
   }
   return {
     runnerSize: runner,
-    runners: runner > 0 ? (u.drawers || 0) * 2 : 0,
+    runners: runner > 0 ? (hasBays(u) ? bayTotals(u).drawers : (u.drawers || 0)) * 2 : 0,
     gasArms: flapDoors * (rows || 1) * 2,
     conn25: unitStructure(u) === "face" ? 4 : unitStructure(u) !== "full" ? 6
       : 8 + Math.max(0, (vertices || 4) - 4), // v69.1 (Ahmed): 2.5 connectors are for units only
     connDouble: (doorTotal + (hasBays(u) ? bayTotals(u).drawers : (u.drawers || 0))) * 4, // real doors + drawer fronts: عضمة ضلفة دبل
-    conn28: (u.drawers || 0) * 4
+    conn28: (hasBays(u) ? bayTotals(u).drawers : (u.drawers || 0)) * 4
   };
 }
 function cutUnitPolygon(u, data, ded, poly){
@@ -2720,26 +2720,54 @@ function cutUnitPolygon(u, data, ded, poly){
       });
     }
   }
-  for (var dri = 0; dri < u.drawers; dri++){
-    var drs = drawerSizeOf(u, dri, W - conn2 - dwDed, D - ddDed);
-    addCut(drawers, "عرض — درج", drs.w, 2);
-    addCut(drawers, "عمق — درج", drs.d, 2);
-  }
-  if (u.drawers > 0){
-    var _frp = drawerFrontSize(u, H, conn2, isGola, !doorCount);
-    addCut(doors, "عرض — وش درج", _frp.w, u.drawers * 2);
-    addCut(doors, "ارتفاع — وش درج", _frp.h, u.drawers * 2);
-    addSheet(infill, "وش درج — حشو", _frp.w - gap, _frp.h - gap, u.drawers * ded.doorFaces, sheet);
+  var drawerTotal = _nb ? bayTotals(u).drawers : (u.drawers || 0);
+  var _bayChassis = [], _bayFrontW = []; // v88.32: notch drawer bays, rectangular rule
+  if (_nb){
+    // Ahmed's settled bay rule (2026-12-16): front = opening + 2.3 wide,
+    // ((H-conn2)+2.3)/count high (gola share estimate unchanged), chassis
+    // (2x8) = opening - 2.6, depth = unit depth like rectangular (assumption
+    // flagged to Ahmed: a drawer sitting over the notch keeps full depth),
+    // manual chassis size wins.
+    bayLayout(u).forEach(function(b){
+      if (b.kind !== "drawers" || !(b.count > 0) || !(b.width > 0)) return;
+      var _fw = b.width + 23;
+      var _fh = ((H - conn2) + 23) / b.count - (isGola ? 31.75 / b.count : 0);
+      addCut(doors, "عرض — وش درج", _fw, b.count * 2);
+      addCut(doors, "ارتفاع — وش درج", _fh, b.count * 2);
+      addSheet(infill, "وش درج — حشو", _fw - gap, _fh - gap, b.count * ded.doorFaces, sheet);
+      for (var br = 0; br < b.count; br++){
+        var _crs = drawerSizeOf(u, _bayChassis.length, b.width - dwDed, D - ddDed);
+        _bayChassis.push({ w: _crs.w, d: _crs.d });
+        _bayFrontW.push(_fw);
+      }
+    });
+    _bayChassis.forEach(function(c){
+      addCut(drawers, "عرض — درج", c.w, 2);
+      addCut(drawers, "عمق — درج", c.d, 2);
+    });
+  } else {
+    for (var dri = 0; dri < u.drawers; dri++){
+      var drs = drawerSizeOf(u, dri, W - conn2 - dwDed, D - ddDed);
+      addCut(drawers, "عرض — درج", drs.w, 2);
+      addCut(drawers, "عمق — درج", drs.d, 2);
+    }
+    if (u.drawers > 0){
+      var _frp = drawerFrontSize(u, H, conn2, isGola, !doorCount);
+      addCut(doors, "عرض — وش درج", _frp.w, u.drawers * 2);
+      addCut(doors, "ارتفاع — وش درج", _frp.h, u.drawers * 2);
+      addSheet(infill, "وش درج — حشو", _frp.w - gap, _frp.h - gap, u.drawers * ded.doorFaces, sheet);
+    }
   }
   var twoPull = W > 900 && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather");
-  var drawerHandles = u.drawers * (twoPull ? 2 : 1);
+  var drawerHandles = drawerTotal * (twoPull ? 2 : 1);
   var fronts = unitDrawerFronts(u);
   var handleCount = (isGola || hStyle === "push") ? 0 : doorCount * rows + drawerHandles;
   var handleScrews = handleCount * (hStyle === "knob" ? 1 : 2);
   if (!isGola && (hStyle === "bar" || hStyle === "edge" || hStyle === "leather" || hStyle === "full")){
     var hDed = hStyle === "full" ? 4 : 0; // built-in handle: door width - 4mm, one per door
     for (var _hi = 0; _hi < doorCount; _hi++) addCut(handles, "مقبض — ضلفة", doorSizeOf(u, _hi, mountSizes[_hi].w, mountSizes[_hi].h).w - hDed, rows);
-    if (u.drawers > 0) addCut(handles, "مقبض — درج", drawerFrontSize(u, H, conn2, isGola, !doorCount).w - hDed, drawerHandles);
+    if (_nb) _bayFrontW.forEach(function(fw){ addCut(handles, "مقبض — درج", fw - hDed, twoPull ? 2 : 1); });
+    else if (u.drawers > 0) addCut(handles, "مقبض — درج", drawerFrontSize(u, H, conn2, isGola, !doorCount).w - hDed, drawerHandles);
   }
   // infill: top/bottom cut to the polygon shape (packed by bounding box);
   // one closing panel per non-door edge
@@ -2758,7 +2786,9 @@ function cutUnitPolygon(u, data, ded, poly){
     else addSheet(infill, "وجه — حشو", H - conn2 - gap, e.len - conn2 - gap, 1, sheet);
   });
   if (nDiv > 0) addSheet(infill, "فاصل — حشو", H - conn2 * 2 - gap, D - conn2 - gap, nDiv, sheet);
-  for (var dri2 = 0; dri2 < u.drawers; dri2++){
+  if (_nb){
+    _bayChassis.forEach(function(c){ addSheet(infill, "أرضية درج — حشو", c.w - 10, c.d - 10, 1, sheet); });
+  } else for (var dri2 = 0; dri2 < u.drawers; dri2++){
     var drs2 = drawerSizeOf(u, dri2, W - conn2 - dwDed, D - ddDed);
     addSheet(infill, "أرضية درج — حشو", drs2.w - 10, drs2.d - 10, 1, sheet);
   }
@@ -2772,7 +2802,7 @@ function cutUnitPolygon(u, data, ded, poly){
     infill:infill, glass:glass,
     hinges: fronts ? 0 : (function(){ var hn = 0; for (var hi3 = 0; hi3 < doorCount; hi3++) if (doorMode(u, hi3) !== "slide") hn += rows * 2; return hn; })(),
     handles: handleCount, handleScrews: handleScrews,
-    runners:u.drawers, legs: kind === "base" ? 4 : 0,
+    runners:drawerTotal, legs: kind === "base" ? 4 : 0,
     golaMm: isGola ? doors.reduce(function(a, p){ return a + ((p.label.indexOf("عرض — ضلفة") === 0 || p.label.indexOf("عرض — وش درج") === 0) ? p.length * p.count / 2 / rows : 0); }, 0) : 0,
     shelfSupports: (unitCarousel(u) || (u.openEdges || []).length) ? 0 : u.shelves * 4, carousels: unitCarousel(u) ? 1 : 0,
     acc: unitAccessories(u, doorCount * rows, merged.length, rows),
@@ -10753,7 +10783,7 @@ var GL3D = (function(){
     setInterval(function(){
       try {
         var cp = camera.position, tg = controls.target;
-        _dbg.textContent = 'v88.31 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
+        _dbg.textContent = 'v88.32 | cam ' + cp.x.toFixed(2) + ',' + cp.y.toFixed(2) + ',' + cp.z.toFixed(2)
           + ' | tgt ' + tg.x.toFixed(2) + ',' + tg.y.toFixed(2) + ',' + tg.z.toFixed(2)
           + '\nview ' + curView + ' | frames ' + (window.__glDiag ? window.__glDiag.frames : 0)
           + ' | rec ' + (videoRec ? 'YES' : 'no')
